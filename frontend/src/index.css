@@ -1,0 +1,350 @@
+:root {
+  /* Theme variables - Light Mode (White, Yellow, Black) */
+  --bg-color: #f8f9fa;
+  --bg-card: #ffffff;
+  --bg-nav: rgba(255, 255, 255, 0.95);
+  --bg-welcome: linear-gradient(135deg, #fffbeb 0%, #f3f4f6 100%);
+  
+  --text-primary: #0f172a;
+  --text-secondary: #334155;
+  --text-muted: #64748b;
+  
+  --primary-color: #facc15; /* Vibrant Premium Yellow */
+  --primary-hover: #eab308;
+  --primary-contrast: #0f172a; /* Dark text for readability on yellow */
+  
+  --dark-color: #0f172a;
+  --light-color: #ffffff;
+  
+  --card-border: rgba(15, 23, 42, 0.08);
+  --shadow-color: rgba(15, 23, 42, 0.05);
+  --transition-speed: 0.3s;
+
+  /* MyJourney header specific colors */
+  --journey-header-bg: linear-gradient(120deg, #0f172a 0%, #020617 100%);
+  --journey-header-text: #ffffff;
+  --journey-header-subtitle: #facc15;
+  
+  /* Bootstrap overrides */
+  --bs-body-bg: var(--bg-color);
+  --bs-body-color: var(--text-primary);
+  --bs-primary: var(--primary-color);
+  --bs-primary-rgb: 250, 204, 21;
+}
+
+[data-theme='dark'] {
+  /* Theme variables - Dark Mode (Black, Yellow, Dark Gray) */
+  --bg-color: #09090b; /* True Dark/Black */
+  --bg-card: #18181b; /* Sleek dark card background */
+  --bg-nav: rgba(9, 9, 9, 0.95);
+  --bg-welcome: linear-gradient(135deg, #18181b 0%, #09090b 100%);
+  
+  --text-primary: #f4f4f5;
+  --text-secondary: #e4e4e7;
+  --text-muted: #a1a1aa;
+  
+  --primary-color: #facc15; /* Vibrant Premium Yellow */
+  --primary-hover: #fde047;
+  --primary-contrast: #09090b; /* Dark text for yellow */
+  
+  --dark-color: #f4f4f5;
+  --light-color: #09090b;
+  
+  --card-border: rgba(255, 255, 255, 0.08);
+  --shadow-color: rgba(0, 0, 0, 0.4);
+
+  /* MyJourney header specific colors - Dark Mode */
+  --journey-header-bg: linear-gradient(120deg, #18181b 0%, #020617 100%);
+  --journey-header-text: #f4f4f5;
+  --journey-header-subtitle: #facc15;
+  
+  /* Bootstrap overrides */
+  --bs-body-bg: var(--bg-color);
+  --bs-body-color: var(--text-primary);
+  --bs-primary: var(--primary-color);
+  --bs-primary-rgb: 250, 204, 21;
+}
+
+body {
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  background-color: var(--bg-color);
+  color: var(--text-primary);
+  transition: background-color var(--transition-speed) ease, color var(--transition-speed) ease;
+}
+
+/* Base element transitions */
+div, section, nav, footer, header, main, .card, .btn, span, p, h1, h2, h3, h4, h5, h6, i, a {
+  transition: background-color var(--transition-speed) ease, 
+              border-color var(--transition-speed) ease, 
+              color var(--transition-speed) ease, 
+              box-shadow var(--transition-speed) ease,
+              transform var(--transition-speed) ease;
+}
+
+/* Ensure background color helpers adapt to theme */
+.bg-white {
+  background-color: var(--bg-card) !important;
+}
+
+.bg-light {
+  background-color: var(--bg-color) !important;
+}
+
+.bg-dark {
+  background-color: #000000 !important; /* Keep footer/dark sections black */
+}
+
+/* Text overrides */
+.text-dark {
+  color: var(--text-primary) !important;
+}
+
+.text-secondary {
+  color: var(--text-muted) !important;
+}
+
+.text-muted {
+  color: var(--text-muted) !important;
+}
+
+/* Bootstrap Primary color overrides */
+.bg-primary {
+  background-color: var(--primary-color) !important;
+  color: var(--primary-contrast) !important;
+}
+
+.text-primary {
+  color: var(--primary-color) !important;
+}
+
+.border-primary {
+  border-color: var(--primary-color) !important;
+}
+
+/* Button stylings */
+.btn-primary {
+  background-color: var(--primary-color) !important;
+  border-color: var(--primary-color) !important;
+  color: var(--primary-contrast) !important;
+  box-shadow: 0 4px 12px rgba(250, 204, 21, 0.2);
+}
+
+.btn-primary:hover, .btn-primary:focus, .btn-primary:active {
+  background-color: var(--primary-hover) !important;
+  border-color: var(--primary-hover) !important;
+  color: var(--primary-contrast) !important;
+  box-shadow: 0 6px 16px rgba(250, 204, 21, 0.3) !important;
+}
+
+.btn-outline-primary {
+  color: var(--primary-color) !important;
+  border-color: var(--primary-color) !important;
+}
+
+.btn-outline-primary:hover, .btn-outline-primary:focus, .btn-outline-primary:active {
+  background-color: var(--primary-color) !important;
+  border-color: var(--primary-color) !important;
+  color: var(--primary-contrast) !important;
+}
+
+.btn-outline-dark {
+  color: var(--text-primary) !important;
+  border-color: var(--text-primary) !important;
+}
+
+.btn-outline-dark:hover {
+  background-color: var(--text-primary) !important;
+  color: var(--bg-card) !important;
+}
+
+/* Custom Utilities */
+.bg-gradient-primary {
+  background: linear-gradient(135deg, var(--primary-color) 0%, var(--dark-color) 100%);
+  color: var(--primary-contrast);
+}
+
+.text-gradient {
+  background: linear-gradient(135deg, var(--text-primary) 0%, var(--primary-color) 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.hover-primary:hover {
+  color: var(--primary-color) !important;
+}
+
+/* Cards */
+.hover-card {
+  border: 1px solid var(--card-border) !important;
+  border-radius: 1rem;
+  overflow: hidden;
+  box-shadow: 0 4px 6px var(--shadow-color) !important;
+}
+
+.hover-card:hover {
+  transform: translateY(-5px);
+  box-shadow: 0 10px 20px var(--shadow-color) !important;
+}
+
+.card-img-top-wrapper {
+  overflow: hidden;
+  position: relative;
+}
+
+.card-img-top-wrapper img {
+  transition: transform var(--transition-speed);
+}
+
+.hover-card:hover .card-img-top-wrapper img {
+  transform: scale(1.05);
+}
+
+/* Buttons */
+.btn-modern {
+  border-radius: 0.5rem;
+  padding: 0.5rem 1.5rem;
+  font-weight: 500;
+}
+
+.btn-modern:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(250, 204, 21, 0.2);
+}
+
+/* Navbar */
+.navbar {
+  backdrop-filter: blur(10px);
+  background-color: var(--bg-nav) !important;
+  box-shadow: 0 2px 10px var(--shadow-color);
+  border-bottom: 1px solid var(--card-border) !important;
+}
+
+.nav-link {
+  font-weight: 500;
+  color: var(--text-secondary) !important;
+}
+
+.nav-link:hover, .nav-link.active {
+  color: var(--primary-color) !important;
+}
+
+/* Hero Section */
+.hero-section {
+  padding: 100px 0;
+  position: relative;
+  overflow: hidden;
+}
+
+/* Dashboard UI */
+.dashboard-card {
+  border-radius: 1rem;
+  background: var(--bg-card);
+  box-shadow: 0 4px 15px var(--shadow-color) !important;
+}
+
+/* Progress bars */
+.progress {
+  border-radius: 1rem;
+  height: 0.5rem;
+  background-color: var(--bg-color) !important;
+}
+
+.progress-bar {
+  background-color: var(--primary-color) !important;
+}
+
+/* Icons */
+.icon-circle {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.5rem;
+}
+
+.icon-circle-lg {
+  width: 64px;
+  height: 64px;
+  font-size: 2rem;
+}
+
+/* Review Cards */
+.review-card {
+  background: var(--bg-card);
+  border-radius: 1rem;
+  padding: 2rem;
+  box-shadow: 0 5px 15px var(--shadow-color) !important;
+  height: 100%;
+}
+
+.avatar {
+  width: 50px;
+  height: 50px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+/* Badges */
+.badge-modern {
+  padding: 0.5em 1em;
+  border-radius: 2rem;
+  font-weight: 500;
+}
+
+/* Floating Dock Nav */
+.nav-dock-link {
+  color: var(--text-muted);
+}
+
+.nav-dock-link:hover, .nav-dock-link.active {
+  color: var(--primary-color) !important;
+  transform: translateY(-3px);
+}
+
+/* Theme toggle icon rotate */
+.hover-rotate {
+  transition: transform 0.5s ease;
+}
+
+.hover-rotate:hover {
+  transform: rotate(45deg);
+}
+
+/* Dock Animation */
+@keyframes slideUpFade {
+  from {
+    transform: translateY(100%);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+.dock-animation {
+  animation: slideUpFade 0.8s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Waving Avatar Styles */
+@keyframes wave-hand {
+  0% { transform: rotate(0deg); }
+  50% { transform: rotate(-15deg); }
+  100% { transform: rotate(0deg); }
+}
+
+.waving-arm {
+  transform-origin: 30px 85px;
+  animation: wave-hand 1.2s ease-in-out infinite;
+}
+
+.welcome-banner {
+  background: var(--bg-welcome);
+  border-bottom: 1px solid var(--card-border) !important;
+}
+
+
+
+
