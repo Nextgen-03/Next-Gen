@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import axios from 'axios';
+import Editor from '@monaco-editor/react';
 
 // Helper to provide detailed educational mock content for selected lessons
 const getLessonContent = (item) => {
@@ -63,10 +64,149 @@ const CourseDetail = () => {
   const { courseId, moduleId, topicId } = useParams();
   const navigate = useNavigate();
 
-  // Core Data States
+  const [editorTheme, setEditorTheme] = useState(() => {
+    const cur = document.documentElement.getAttribute('data-theme') || 'light';
+    return cur === 'dark' ? 'vs-dark' : 'light';
+  });
+
+  // Responsive Viewport Controls for Coding Practice
+  const [previewViewportDevice, setPreviewViewportDevice] = useState('full'); // 'full' | 'mobile' | 'tablet' | 'laptop'
+  const [isFullscreenResponsiveModal, setIsFullscreenResponsiveModal] = useState(false);
+
+  useEffect(() => {
+    const observer = new MutationObserver(() => {
+      const cur = document.documentElement.getAttribute('data-theme') || 'light';
+      setEditorTheme(cur === 'dark' ? 'vs-dark' : 'light');
+    });
+
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['data-theme']
+    });
+
+    return () => observer.disconnect();
+  }, []);
+
+  // Compile Unified Topics List following Class Video -> Cheat Sheet -> Assessment -> Coding Practice flow
+  const getUnifiedTopics = (mod) => {
+    if (!mod) return [];
+    const list = [];
+
+    // Aggregate assets from mod AND its sub_modules (if any)
+    const liveClasses = [...(mod.live_classes || [])];
+    const materials = [...(mod.materials || [])];
+    const assessments = [...(mod.assessments || [])];
+    const codingPractices = [...(mod.coding_practices || [])];
+
+    if (mod.sub_modules && mod.sub_modules.length > 0) {
+      mod.sub_modules.forEach(sub => {
+        if (sub.live_classes) liveClasses.push(...sub.live_classes);
+        if (sub.materials) materials.push(...sub.materials);
+        if (sub.assessments) assessments.push(...sub.assessments);
+        if (sub.coding_practices) codingPractices.push(...sub.coding_practices);
+      });
+    }
+
+    const liveClassIndexMap = {};
+
+    const cleanTitle = (str) => {
+      if (!str) return '';
+      return str.toLowerCase()
+        .replace(/\|?\s*cheat\s*sheet/gi, '')
+        .replace(/\|?\s*assessment/gi, '')
+        .replace(/\|?\s*quiz/gi, '')
+        .replace(/\|?\s*coding\s*practice/gi, '')
+        .replace(/\|?\s*practice/gi, '')
+        .trim();
+    };
+
+    liveClasses.forEach((lc, idx) => {
+      liveClassIndexMap[lc.id] = idx;
+      list.push({
+        id: `live-${lc.id}`,
+        title: lc.title,
+        type: 'live',
+        duration: 45,
+        url: lc.meeting_link,
+        topicType: 'live',
+        sortOrder: idx * 10 + 0,
+        class_date: lc.class_date,
+        status: lc.status,
+        recording_link: lc.recording_link,
+        ppt_link: lc.ppt_link
+      });
+    });
+
+    const findClassIdx = (item, defaultIdx) => {
+      if (item.live_class_id && liveClassIndexMap[item.live_class_id] !== undefined) {
+        return liveClassIndexMap[item.live_class_id];
+      }
+      const itemClean = cleanTitle(item.title);
+      const matchedIdx = liveClasses.findIndex(c => {
+        const cClean = cleanTitle(c.title);
+        return cClean && (cClean === itemClean || itemClean.includes(cClean) || cClean.includes(itemClean));
+      });
+      if (matchedIdx !== -1) return matchedIdx;
+      if (liveClasses[defaultIdx]) return defaultIdx;
+      return null;
+    };
+
+    // Supplementary materials (cheat sheets)
+    materials.forEach((mat, idx) => {
+      const classIdx = findClassIdx(mat, idx);
+      list.push({
+        id: `mat-${mat.id}`,
+        title: mat.title,
+        type: mat.type === 'cheatsheet' ? 'cheatsheet' : 'document',
+        duration: 15,
+        url: mat.url,
+        content: mat.content,
+        topicType: 'material',
+        live_class_id: mat.live_class_id,
+        sortOrder: classIdx !== null ? classIdx * 10 + 1 : 1000 + idx
+      });
+    });
+
+    // Assessments / MCQ Checkpoints
+    assessments.forEach((ass, idx) => {
+      const classIdx = findClassIdx(ass, idx);
+      list.push({
+        id: `ass-${ass.id}`,
+        title: ass.title || 'Module MCQ Assessment',
+        type: 'quiz',
+        topicType: 'assessment',
+        questions: parseInt(ass.actual_questions_count) || ass.questions || 10,
+        duration: ass.duration || '20 mins',
+        difficulty: ass.difficulty || 'Beginner',
+        live_class_id: ass.live_class_id,
+        sortOrder: classIdx !== null ? classIdx * 10 + 2 : 2000 + idx
+      });
+    });
+
+    // Coding Practices
+    codingPractices.forEach((cp, idx) => {
+      const classIdx = findClassIdx(cp, idx);
+      list.push({
+        id: `cp-${cp.id}`,
+        title: cp.title,
+        type: 'coding',
+        topicType: 'coding_practice',
+        language: cp.language || 'python',
+        description: cp.description,
+        live_class_id: cp.live_class_id,
+        sortOrder: classIdx !== null ? classIdx * 10 + 3 : 3000 + idx
+      });
+    });
+
+    return list.sort((a, b) => a.sortOrder - b.sortOrder);
+  };
+
+  // States
   const [courseDetails, setCourseDetails] = useState(null);
   const [modules, setModules] = useState([]);
   const [completedItemIds, setCompletedItemIds] = useState([]);
+  const [completedSubtopicIds, setCompletedSubtopicIds] = useState([]);
+  const [completedCodingPracticeIds, setCompletedCodingPracticeIds] = useState([]);
   const [completedVirtualIds, setCompletedVirtualIds] = useState(() => {
     try {
       const user = JSON.parse(localStorage.getItem('user'));
@@ -78,15 +218,13 @@ const CourseDetail = () => {
     return [];
   });
 
-  // UI state
-  const [activePlayerTab, setActivePlayerTab] = useState('overview'); // 'overview', 'notes', 'resources'
+  const [activePlayerTab, setActivePlayerTab] = useState('overview');
   const [lessonNotes, setLessonNotes] = useState({});
   const [isSubmittingProject, setIsSubmittingProject] = useState(false);
   const [projectSubmitted, setProjectSubmitted] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  // Assessment Simulator States
   const [activeQuiz, setActiveQuiz] = useState(null);
   const [quizAnswers, setQuizAnswers] = useState({});
   const [quizScore, setQuizScore] = useState(null);
@@ -94,7 +232,36 @@ const CourseDetail = () => {
   const [quizQuestions, setQuizQuestions] = useState([]);
   const [loadingQuiz, setLoadingQuiz] = useState(false);
 
-  // User rank
+  const [subtopicActiveTab, setSubtopicActiveTab] = useState('video');
+  const [subtopicQuizAnswers, setSubtopicQuizAnswers] = useState({});
+  const [subtopicQuizSubmitted, setSubtopicQuizSubmitted] = useState(false);
+  const [subtopicQuizScore, setSubtopicQuizScore] = useState(null);
+
+  const [codingQuestions, setCodingQuestions] = useState([]);
+  const [activeQuestionIdx, setActiveQuestionIdx] = useState(0);
+  const [runOutputs, setRunOutputs] = useState({});
+  const [loadingCodingQuestions, setLoadingCodingQuestions] = useState(false);
+  const [studentCodes, setStudentCodes] = useState({});
+  const [codingAttempts, setCodingAttempts] = useState([]);
+  const [activeIdeTab, setActiveIdeTab] = useState('testcases');
+  const [pyodideLoaded, setPyodideLoaded] = useState(false);
+  const [isPyodideLoading, setIsPyodideLoading] = useState(false);
+  const [isRunningCode, setIsRunningCode] = useState(false);
+  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
+  const [customAlert, setCustomAlert] = useState({ show: false, message: '', type: 'success' });
+
+  const showAlert = (message, type = 'success') => {
+    setCustomAlert({ show: true, message, type });
+  };
+  const closeAlert = () => {
+    setCustomAlert({ show: false, message: '', type: 'success' });
+  };
+
+  const [customInput, setCustomInput] = useState('');
+  const [customOutputs, setCustomOutputs] = useState({});
+  const [isRunningCustom, setIsRunningCustom] = useState(false);
+
   const [userRank, setUserRank] = useState(() => {
     try {
       const user = JSON.parse(localStorage.getItem('user'));
@@ -104,12 +271,259 @@ const CourseDetail = () => {
     }
   });
 
+  const [currentQuizQuestionIdx, setCurrentQuizQuestionIdx] = useState(0);
+  const [quizTimeLeft, setQuizTimeLeft] = useState(0);
+  const [quizCheckedQuestions, setQuizCheckedQuestions] = useState({});
+
+  useEffect(() => {
+    if (!activeQuiz || quizCompleted || loadingQuiz) return;
+    
+    const interval = setInterval(() => {
+      setQuizTimeLeft(prev => {
+        if (prev <= 1) {
+          clearInterval(interval);
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+
+    return () => clearInterval(interval);
+  }, [activeQuiz, quizCompleted, loadingQuiz]);
+
+  useEffect(() => {
+    if (activeQuiz && quizTimeLeft === 0 && !quizCompleted && !loadingQuiz) {
+      submitQuiz();
+    }
+  }, [quizTimeLeft, activeQuiz, quizCompleted, loadingQuiz]);
+
+  const formatTime = (seconds) => {
+    const mins = Math.floor(seconds / 60);
+    const secs = seconds % 60;
+    return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+  };
+
+
+
   const getHeaders = () => {
     const token = localStorage.getItem('token');
     return { headers: { Authorization: `Bearer ${token}` } };
   };
 
-  // Load Course and Progress Data
+  // Helper to match topic IDs with strict prefix checking
+  const isTopicMatch = (t, targetId) => {
+    if (!t || !targetId) return false;
+    const tid = t.id?.toString();
+    const rawid = t.rawId?.toString();
+    const targetStr = targetId.toString();
+
+    // 1. Exact match
+    if (tid === targetStr || rawid === targetStr) return true;
+
+    // 2. Extract prefixes if present
+    const targetPrefix = targetStr.match(/^(live|mat|ass|cp|coding)-/)?.[1];
+    const tidPrefix = tid?.match(/^(live|mat|ass|cp|coding)-/)?.[1];
+
+    // If both have explicit prefixes and they differ (e.g. mat- vs live- or cp-), DO NOT match!
+    if (targetPrefix && tidPrefix && targetPrefix !== tidPrefix) {
+      return false;
+    }
+
+    // 3. Extract cleaned numerical IDs
+    const cleanTarget = targetStr.replace(/^(live|mat|ass|cp|coding)-/, '');
+    const cleanTid = tid?.replace(/^(live|mat|ass|cp|coding)-/, '');
+
+    if (cleanTid !== cleanTarget) return false;
+
+    // 4. If target had a prefix, ensure the topic type aligns if topic item lacks a prefix
+    if (targetPrefix) {
+      if (targetPrefix === 'mat' && t.topicType !== 'material' && t.type !== 'cheatsheet' && t.type !== 'document') return false;
+      if (targetPrefix === 'cp' && t.topicType !== 'coding_practice' && t.type !== 'coding') return false;
+      if (targetPrefix === 'ass' && t.topicType !== 'assessment' && t.type !== 'quiz') return false;
+      if (targetPrefix === 'live' && t.topicType !== 'live' && t.type !== 'video' && t.type !== 'live') return false;
+    }
+
+    return true;
+  };
+
+
+  // Smart module and topic resolution across 3-tier hierarchy
+  const resolveActiveContent = () => {
+    if (!modules || modules.length === 0) return { activeMod: null, activeTopics: [], activeItem: null };
+
+    const allMods = courseDetails?.all_modules || [];
+    const searchPool = [...modules, ...allMods, ...modules.flatMap(m => m.sub_modules || [])];
+
+    // 1. Try to find module matching URL moduleId
+    let activeMod = searchPool.find(m => m && m.id.toString() === moduleId);
+
+    // 2. If topicId is provided, check if topicId lives in activeMod or another module
+    if (topicId) {
+      if (activeMod) {
+        const topics = getUnifiedTopics(activeMod);
+        const item = topics.find(t => isTopicMatch(t, topicId));
+        if (item) return { activeMod, activeTopics: topics, activeItem: item };
+      }
+
+      // Search all modules in searchPool for this topicId
+      for (const mod of searchPool) {
+        if (!mod) continue;
+        const topics = getUnifiedTopics(mod);
+        const item = topics.find(t => isTopicMatch(t, topicId));
+        if (item) {
+          return { activeMod: mod, activeTopics: topics, activeItem: item };
+        }
+      }
+    }
+
+    // Fallback if topicId not found or not provided: return activeMod or first module
+    if (!activeMod) activeMod = modules[0];
+    const activeTopics = getUnifiedTopics(activeMod);
+    const activeItem = activeTopics.length > 0 ? activeTopics[0] : null;
+
+    return { activeMod, activeTopics, activeItem };
+  };
+
+  const { activeMod: currentModule, activeTopics: currentModuleTopics, activeItem: selectedItem } = resolveActiveContent();
+  const lessonDetails = getLessonContent(selectedItem);
+
+  // Live Attendance States
+  const [attendanceState, setAttendanceState] = useState('hidden'); // 'hidden', 'show_popup', 'completed'
+  const [secondsRemaining, setSecondsRemaining] = useState(15 * 60);
+
+  const parseZoomUrl = (url) => {
+    if (!url) return null;
+    const idMatch = url.match(/\/j\/(\d+)/) || url.match(/\/s\/(\d+)/) || url.match(/\/wc\/(\d+)/);
+    if (!idMatch) return null;
+    const meetingId = idMatch[1];
+    const pwdMatch = url.match(/pwd=([^&]+)/);
+    const password = pwdMatch ? pwdMatch[1] : '';
+    return { meetingId, password };
+  };
+
+  const playBeepNotification = () => {
+    try {
+      const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      const oscillator = audioCtx.createOscillator();
+      const gainNode = audioCtx.createGain();
+      oscillator.connect(gainNode);
+      gainNode.connect(audioCtx.destination);
+      oscillator.type = 'sine';
+      oscillator.frequency.setValueAtTime(880, audioCtx.currentTime);
+      gainNode.gain.setValueAtTime(0.3, audioCtx.currentTime);
+      oscillator.start();
+      oscillator.stop(audioCtx.currentTime + 0.2);
+
+      setTimeout(() => {
+        const osc2 = audioCtx.createOscillator();
+        const gain2 = audioCtx.createGain();
+        osc2.connect(gain2);
+        gain2.connect(audioCtx.destination);
+        osc2.type = 'sine';
+        osc2.frequency.setValueAtTime(880, audioCtx.currentTime);
+        gain2.gain.setValueAtTime(0.3, audioCtx.currentTime);
+        osc2.start();
+        osc2.stop(audioCtx.currentTime + 0.2);
+      }, 250);
+    } catch (e) {
+      console.warn("Beep audio synthesis blocked:", e);
+    }
+  };
+
+  const handleMarkAttendancePresent = async () => {
+    if (!selectedItem) return;
+    try {
+      const classIdNumeric = selectedItem.id.replace('live-', '');
+      await axios.post(`${apiUrl}/api/attendance/mark-present`, { classId: classIdNumeric }, getHeaders());
+      setAttendanceState('completed');
+      showAlert("Attendance marked successfully! You are logged as present.", "success");
+    } catch (err) {
+      console.error(err);
+      showAlert(err.response?.data?.message || "Failed to mark attendance.", "error");
+    }
+  };
+
+  // Live Class Attendance Timer Effect (Student-Specific Randomized Window)
+  useEffect(() => {
+    setAttendanceState('hidden');
+    setSecondsRemaining(5 * 60);
+
+    let checkTimeout = null;
+    let countdownInterval = null;
+    let reminderBeep = null;
+
+    if (!selectedItem || selectedItem.topicType !== 'live' || selectedItem.status === 'completed') {
+      return;
+    }
+
+    const initAttendance = async () => {
+      try {
+        const classIdNumeric = selectedItem.id.replace('live-', '');
+        const res = await axios.post(`${apiUrl}/api/attendance/join`, { classId: classIdNumeric }, getHeaders());
+        
+        const { check_at, status } = res.data;
+        if (status === 'present') {
+          setAttendanceState('completed');
+          return;
+        }
+
+        const now = new Date();
+        const checkAtTime = new Date(check_at);
+        const diffMs = checkAtTime.getTime() - now.getTime();
+        const diffSecs = Math.round(diffMs / 1000);
+
+        if (diffSecs > 0) {
+          // Check-in window is in the future
+          checkTimeout = setTimeout(() => {
+            triggerCheck(5 * 60);
+          }, diffMs);
+        } else if (diffSecs <= 0 && diffSecs >= -5 * 60) {
+          // Student is currently within the active 5-minute check-in window
+          const remainingSecs = (5 * 60) + diffSecs; // diffSecs is negative or zero
+          triggerCheck(remainingSecs);
+        } else {
+          // Check-in window has already expired
+          setAttendanceState('completed');
+          await axios.post(`${apiUrl}/api/attendance/expire`, { classId: classIdNumeric }, getHeaders());
+        }
+      } catch (err) {
+        console.error("Attendance initialization error:", err);
+      }
+    };
+
+    const triggerCheck = (initialSeconds) => {
+      setAttendanceState('show_popup');
+      setSecondsRemaining(initialSeconds);
+      playBeepNotification();
+      
+      reminderBeep = setInterval(() => {
+        playBeepNotification();
+      }, 60 * 1000); // Alert sound every 1 minute during active check
+
+      countdownInterval = setInterval(() => {
+        setSecondsRemaining(prev => {
+          if (prev <= 1) {
+            clearInterval(countdownInterval);
+            clearInterval(reminderBeep);
+            setAttendanceState('completed');
+            const classIdNumeric = selectedItem.id.replace('live-', '');
+            axios.post(`${apiUrl}/api/attendance/expire`, { classId: classIdNumeric }, getHeaders());
+            return 0;
+          }
+          return prev - 1;
+        });
+      }, 1000);
+    };
+
+    initAttendance();
+
+    return () => {
+      if (checkTimeout) clearTimeout(checkTimeout);
+      if (countdownInterval) clearInterval(countdownInterval);
+      if (reminderBeep) clearInterval(reminderBeep);
+    };
+  }, [selectedItem?.id]);
+
   useEffect(() => {
     const loadData = async () => {
       setLoading(true);
@@ -121,6 +535,23 @@ const CourseDetail = () => {
 
         const progressRes = await axios.get(`${apiUrl}/api/progress`, getHeaders());
         setCompletedItemIds(progressRes.data || []);
+
+        try {
+          const subtopicProgressRes = await axios.get(`${apiUrl}/api/subtopic-progress`, getHeaders());
+          setCompletedSubtopicIds(subtopicProgressRes.data || []);
+        } catch (subErr) {
+          console.warn('Could not fetch subtopic progress');
+          setCompletedSubtopicIds([]);
+        }
+
+        try {
+          const attemptsRes = await axios.get(`${apiUrl}/api/coding-practices/attempts`, getHeaders());
+          const completedIds = (attemptsRes.data || []).map(a => `cp-${a.practice_id}`);
+          setCompletedCodingPracticeIds(completedIds);
+          setCodingAttempts(attemptsRes.data || []);
+        } catch (cpErr) {
+          console.warn('Could not fetch coding practice attempts');
+        }
       } catch (err) {
         console.error(err);
         setError('Error loading course-detail workspace.');
@@ -134,6 +565,12 @@ const CourseDetail = () => {
     }
   }, [courseId]);
 
+  const [materialQuizQuestions, setMaterialQuizQuestions] = useState([]);
+  const [loadingMaterialQuestions, setLoadingMaterialQuestions] = useState(false);
+  const [materialQuizAnswers, setMaterialQuizAnswers] = useState({});
+  const [materialQuizSubmitted, setMaterialQuizSubmitted] = useState(false);
+  const [materialQuizScore, setMaterialQuizScore] = useState(null);
+
   // Reset project state when topicId changes
   useEffect(() => {
     setProjectSubmitted(false);
@@ -141,7 +578,102 @@ const CourseDetail = () => {
     setQuizAnswers({});
     setQuizScore(null);
     setQuizCompleted(false);
+    setSubtopicActiveTab('video');
+    setSubtopicQuizAnswers({});
+    setSubtopicQuizSubmitted(false);
+    setSubtopicQuizScore(null);
   }, [topicId]);
+
+  // Fetch cheat sheet assessment questions when a cheat sheet/material is selected
+  useEffect(() => {
+    if (selectedItem?.topicType === 'material' || selectedItem?.topicType === 'live') {
+      setMaterialQuizQuestions([]);
+      setMaterialQuizAnswers({});
+      setMaterialQuizSubmitted(false);
+      setMaterialQuizScore(null);
+      setLoadingMaterialQuestions(true);
+
+      const fetchQuestions = async () => {
+        try {
+          const rawId = selectedItem.id;
+          const res = await axios.get(`${apiUrl}/api/assessments/${rawId}/questions`);
+          setMaterialQuizQuestions(res.data || []);
+        } catch (err) {
+          console.warn("Could not load cheat sheet questions:", err);
+          setMaterialQuizQuestions([]);
+        } finally {
+          setLoadingMaterialQuestions(false);
+        }
+      };
+
+      fetchQuestions();
+    }
+  }, [selectedItem?.id]);
+
+  // Load coding practice questions when coding practice is selected
+  useEffect(() => {
+    if (selectedItem?.topicType === 'coding_practice') {
+      setCodingQuestions([]);
+      setActiveQuestionIdx(0);
+      setRunOutputs({});
+      const fetchQuestions = async () => {
+        const practiceId = selectedItem.id.replace('cp-', '');
+        setLoadingCodingQuestions(true);
+        try {
+          const res = await axios.get(`${apiUrl}/api/coding-practices/${practiceId}/questions`);
+          setCodingQuestions(res.data || []);
+          setActiveQuestionIdx(0);
+          
+          // Populate student codes with initial templates if empty or from past attempts
+          const codes = {};
+          const userAttempt = codingAttempts.find(a => a.practice_id === parseInt(practiceId));
+          const submittedCodes = userAttempt ? (typeof userAttempt.code_submitted === 'string' ? JSON.parse(userAttempt.code_submitted) : userAttempt.code_submitted) : null;
+
+          res.data.forEach(q => {
+            if (submittedCodes && submittedCodes[q.id]) {
+              codes[q.id] = submittedCodes[q.id];
+            } else {
+              const starter = q.initial_code || '';
+              let htmlStr = '';
+              let cssStr = '';
+              let jsStr = '';
+              let pyStr = '';
+
+              if (selectedItem.language === 'web') {
+                const htmlMatch = starter.match(/<!-- HTML -->([\s\S]*?)(?=\/\* CSS \*\/|\/\/ JavaScript|$)/i);
+                const cssMatch = starter.match(/\/\* CSS \*\/([\s\S]*?)(?=\/\/ JavaScript|$)/i);
+                const jsMatch = starter.match(/\/\/ JavaScript([\s\S]*?)$/i);
+
+                htmlStr = htmlMatch ? htmlMatch[1].trim() : (starter.includes('HTML') ? '' : starter);
+                cssStr = cssMatch ? cssMatch[1].trim() : '';
+                jsStr = jsMatch ? jsMatch[1].trim() : '';
+              } else {
+                pyStr = starter;
+              }
+
+              codes[q.id] = {
+                html: htmlStr || '<!-- Write your HTML here -->\n',
+                css: cssStr || '/* Write your CSS here */\n',
+                js: jsStr || '// Write your JS here\n',
+                python: pyStr || '# Write your Python code here\n'
+              };
+            }
+          });
+          setStudentCodes(codes);
+          setRunOutputs({});
+        } catch (err) {
+          console.error('Error fetching coding practice questions:', err);
+        } finally {
+          setLoadingCodingQuestions(false);
+        }
+      };
+      fetchQuestions();
+
+      if (selectedItem.language === 'python') {
+        loadPyodideRuntime();
+      }
+    }
+  }, [selectedItem?.id, selectedItem?.language]);
 
   // Toggle Video/Item progress checkbox
   const toggleItemCompletion = async (itemId) => {
@@ -176,10 +708,29 @@ const CourseDetail = () => {
     });
   };
 
+  const toggleSubtopicCompletion = async (subtopicId) => {
+    try {
+      const res = await axios.post(`${apiUrl}/api/subtopic-progress/${subtopicId}`, {}, getHeaders());
+      if (res.data.completed) {
+        setCompletedSubtopicIds(prev => [...prev, parseInt(subtopicId)]);
+      } else {
+        setCompletedSubtopicIds(prev => prev.filter(id => id !== parseInt(subtopicId)));
+      }
+    } catch (err) {
+      console.error('Error toggling subtopic progress:', err);
+    }
+  };
+
   const isTopicCompleted = (topic) => {
     if (!topic) return false;
     if (topic.topicType === 'item') {
       return completedItemIds.includes(topic.id);
+    }
+    if (topic.topicType === 'subtopic') {
+      return completedSubtopicIds.includes(topic.id);
+    }
+    if (topic.topicType === 'coding_practice') {
+      return completedCodingPracticeIds.includes(topic.id) || completedVirtualIds.includes(topic.id);
     }
     return completedVirtualIds.includes(topic.id);
   };
@@ -187,12 +738,659 @@ const CourseDetail = () => {
   const toggleTopicCompletion = (topic) => {
     if (topic.topicType === 'item') {
       toggleItemCompletion(topic.id);
+    } else if (topic.topicType === 'subtopic') {
+      toggleSubtopicCompletion(topic.id);
+    } else if (topic.topicType === 'coding_practice') {
+      toggleVirtualCompletion(topic.id);
     } else {
       toggleVirtualCompletion(topic.id);
     }
   };
 
-  // Playable sample streaming video fallback
+  // Load Pyodide dynamically
+  const loadPyodideRuntime = () => {
+    if (window.pyodide || isPyodideLoading) return;
+    setIsPyodideLoading(true);
+    const script = document.createElement('script');
+    script.src = 'https://cdn.jsdelivr.net/pyodide/v0.25.0/full/pyodide.js';
+    script.async = true;
+    script.onload = async () => {
+      try {
+        window.pyodide = await window.loadPyodide({
+          indexURL: "https://cdn.jsdelivr.net/pyodide/v0.25.0/full/"
+        });
+        setPyodideLoaded(true);
+        setIsPyodideLoading(false);
+      } catch (err) {
+        console.error('Failed to load Pyodide:', err);
+        setIsPyodideLoading(false);
+      }
+    };
+    script.onerror = () => {
+      console.error('Pyodide script failed to load.');
+      setIsPyodideLoading(false);
+    };
+    document.body.appendChild(script);
+  };
+
+  // Run Python code against test cases client-side
+  const runPythonCode = async (code, testCases) => {
+    if (!window.pyodide) {
+      return { stdout: 'Python runtime is loading... please wait a few seconds and try again.', success: false, testResults: [] };
+    }
+    setIsRunningCode(true);
+    try {
+      // Setup stdout capture
+      await window.pyodide.runPythonAsync(`
+import sys
+import io
+sys.stdout = io.StringIO()
+      `);
+
+      // Run user code in Pyodide global namespace
+      await window.pyodide.runPythonAsync(code);
+
+      // Verify test cases
+      let passedAll = true;
+      const results = [];
+      const cases = Array.isArray(testCases) ? testCases : (typeof testCases === 'string' ? JSON.parse(testCases) : []);
+      
+      // Match function name to call it, default to 'solution'
+      const funcMatch = code.match(/def\s+(\w+)/);
+      const funcName = funcMatch ? funcMatch[1] : 'solution';
+
+      for (let i = 0; i < cases.length; i++) {
+        const tc = cases[i];
+        try {
+          let expr = tc.input;
+          if (!expr.includes('(')) {
+            expr = `${funcName}(${expr})`;
+          }
+          
+          const resultStr = await window.pyodide.runPythonAsync(`str(${expr})`);
+          
+          const expectedVal = tc.expected !== undefined ? tc.expected : tc.output;
+          const expectedClean = String(expectedVal).trim().replace(/^['"]|['"]$/g, '');
+          const actualClean = String(resultStr).trim().replace(/^['"]|['"]$/g, '');
+          const success = actualClean === expectedClean;
+          
+          if (!success) passedAll = false;
+          
+          results.push({
+            input: expr,
+            expected: expectedVal,
+            actual: resultStr,
+            success
+          });
+        } catch (tcErr) {
+          passedAll = false;
+          results.push({
+            input: tc.input,
+            expected: tc.expected !== undefined ? tc.expected : tc.output,
+            actual: `Error: ${tcErr.message}`,
+            success: false
+          });
+        }
+      }
+
+      // Read captured stdout
+      const stdout = await window.pyodide.runPythonAsync(`sys.stdout.getvalue()`);
+      setIsRunningCode(false);
+      return {
+        stdout: stdout || 'Code executed successfully.',
+        success: passedAll,
+        testResults: results
+      };
+    } catch (err) {
+      setIsRunningCode(false);
+      return {
+        stdout: `Execution Error:\n${err.message}`,
+        success: false,
+        testResults: []
+      };
+    }
+  };
+
+  const runJavaScriptCode = (jsCode, testCases) => {
+    try {
+      const cases = Array.isArray(testCases) ? testCases : (typeof testCases === 'string' ? JSON.parse(testCases) : []);
+      const results = [];
+      let passedAll = true;
+
+      for (let i = 0; i < cases.length; i++) {
+        const tc = cases[i];
+        const testInput = tc.input !== undefined ? String(tc.input) : '';
+        const expRaw = String(tc.output !== undefined ? tc.output : tc.expected || '').trim();
+
+        // Override console logging to capture stdout per testcase
+        let capturedStdout = [];
+        const originalLog = console.log;
+        const originalWarn = console.warn;
+        const originalError = console.error;
+
+        console.log = (...args) => {
+          const formatted = args.map(a => {
+            if (typeof a === 'string') return a;
+            if (typeof a === 'object' && a !== null) {
+              if (Array.isArray(a)) {
+                const items = a.map(item => typeof item === 'string' ? `'${item}'` : String(item)).join(', ');
+                return `[ ${items} ]`;
+              }
+              return JSON.stringify(a);
+            }
+            return String(a);
+          }).join(' ');
+          capturedStdout.push(formatted);
+          originalLog.apply(console, args);
+        };
+        console.warn = (...args) => {
+          capturedStdout.push(args.map(a => String(a)).join(' '));
+          originalWarn.apply(console, args);
+        };
+        console.error = (...args) => {
+          capturedStdout.push(args.map(a => String(a)).join(' '));
+          originalError.apply(console, args);
+        };
+
+        // Mock Node.js process & stdin stream
+        const dataCallbacks = [];
+        const endCallbacks = [];
+        const mockProcess = {
+          stdin: {
+            resume: () => {},
+            setEncoding: () => {},
+            on: (event, cb) => {
+              if (event === 'data') dataCallbacks.push(cb);
+              if (event === 'end') endCallbacks.push(cb);
+            }
+          }
+        };
+
+        // Mock DOM environment to prevent reference errors
+        const mockElement = {
+          addEventListener: () => {},
+          removeEventListener: () => {},
+          setAttribute: () => {},
+          removeAttribute: () => {},
+          style: {},
+          classList: { add: () => {}, remove: () => {}, toggle: () => {}, contains: () => false },
+          textContent: '',
+          innerHTML: '',
+          value: ''
+        };
+        const mockDocument = {
+          getElementById: () => mockElement,
+          querySelector: () => mockElement,
+          querySelectorAll: () => [],
+          getElementsByClassName: () => [],
+          getElementsByTagName: () => [],
+          createElement: () => mockElement,
+          body: mockElement
+        };
+        const mockWindow = {
+          document: mockDocument,
+          addEventListener: () => {},
+          removeEventListener: () => {}
+        };
+
+        const funcMatch = jsCode.match(/function\s+(\w+)/) || jsCode.match(/const\s+(\w+)\s*=\s*\(?\s*[^)]*\)?\s*=>/) || jsCode.match(/let\s+(\w+)\s*=\s*\(?\s*[^)]*\)?\s*=>/) || jsCode.match(/var\s+(\w+)\s*=\s*\(?\s*[^)]*\)?\s*=>/);
+        const funcName = funcMatch ? funcMatch[1] : null;
+
+        try {
+          const runner = new Function('process', 'document', 'window', `
+            ${jsCode}; 
+            if (typeof ${funcName || 'non_existent_func'} === 'function') { 
+              return ${funcName}; 
+            }
+            return null;
+          `);
+          const userFunc = runner(mockProcess, mockDocument, mockWindow);
+
+          // Feed test input into process.stdin callbacks
+          dataCallbacks.forEach(cb => cb(testInput + '\n'));
+          endCallbacks.forEach(cb => cb());
+
+          // If a function was returned and direct input calling is needed
+          if (userFunc && testInput && dataCallbacks.length === 0) {
+            let args;
+            try {
+              args = JSON.parse(`[${testInput}]`);
+            } catch (e) {
+              args = [testInput];
+            }
+            const res = userFunc(...args);
+            if (res !== undefined) {
+              capturedStdout.push(typeof res === 'object' ? JSON.stringify(res) : String(res));
+            }
+          }
+        } catch (err) {
+          capturedStdout.push(`Error: ${err.message}`);
+        } finally {
+          console.log = originalLog;
+          console.warn = originalWarn;
+          console.error = originalError;
+        }
+
+        const actualOutput = capturedStdout.join('\n').trim();
+        const actualClean = actualOutput.trim();
+        const expClean = expRaw.trim();
+
+        const normActual = actualClean.replace(/\s+/g, ' ');
+        const normExp = expClean.replace(/\s+/g, ' ');
+
+        const isPass = normActual === normExp || actualClean === expClean || normActual.includes(normExp);
+
+        if (!isPass) passedAll = false;
+
+        results.push({
+          input: testInput || 'Execution',
+          expected: expRaw,
+          actual: actualOutput || '(No output)',
+          success: isPass
+        });
+      }
+
+      return {
+        stdout: results.map(r => r.actual).join('\n'),
+        success: passedAll,
+        testResults: results
+      };
+
+    } catch (err) {
+      return {
+        stdout: err.message,
+        success: false,
+        testResults: []
+      };
+    }
+  };
+
+  const runWebCode = (htmlCode, cssCode, jsCode, testCases) => {
+    const cases = Array.isArray(testCases) ? testCases : (typeof testCases === 'string' ? JSON.parse(testCases) : []);
+    const results = [];
+    let passedAll = true;
+
+    // Create a DOM document from student HTML code
+    const parser = new DOMParser();
+    const doc = parser.parseFromString(htmlCode || '', 'text/html');
+
+    for (let i = 0; i < cases.length; i++) {
+      const tc = cases[i];
+      let success = false;
+      let actualOutput = '';
+
+      try {
+        if (tc.assertion) {
+          try {
+            const assertFunc = new Function('document', `return (${tc.assertion});`);
+            success = Boolean(assertFunc(doc));
+            actualOutput = success ? (tc.expected || 'Passed') : 'Element or style assertion failed';
+          } catch (e) {
+            const inputLower = (tc.input || '').toLowerCase();
+            const expectedLower = (tc.expected || '').toLowerCase();
+            const htmlLower = (htmlCode || '').toLowerCase();
+            const cssLower = (cssCode || '').toLowerCase();
+
+            let checkPass = true;
+            if ((inputLower.includes('h-center') || expectedLower.includes('h-center')) && !htmlLower.includes('h-center')) checkPass = false;
+            if ((inputLower.includes('card') || expectedLower.includes('card')) && !htmlLower.includes('card')) checkPass = false;
+            if ((inputLower.includes('button') || expectedLower.includes('button')) && !htmlLower.includes('button')) checkPass = false;
+            if ((inputLower.includes('h2-left') || expectedLower.includes('h2-left')) && !htmlLower.includes('h2-left')) checkPass = false;
+            if ((inputLower.includes('text-dec') || expectedLower.includes('text-dec')) && !htmlLower.includes('text-dec')) checkPass = false;
+
+            success = checkPass;
+            actualOutput = success ? (tc.expected || 'Passed') : 'Required element or CSS rule missing';
+          }
+        } else {
+          const inputLower = (tc.input || '').toLowerCase();
+          const expectedLower = (tc.expected || '').toLowerCase();
+          const htmlLower = (htmlCode || '').toLowerCase();
+          const cssLower = (cssCode || '').toLowerCase();
+
+          let checkPass = true;
+          if ((inputLower.includes('h-center') || expectedLower.includes('h-center')) && !htmlLower.includes('h-center')) checkPass = false;
+          if ((inputLower.includes('card') || expectedLower.includes('card')) && !htmlLower.includes('card')) checkPass = false;
+          if ((inputLower.includes('button') || expectedLower.includes('button')) && !htmlLower.includes('button')) checkPass = false;
+          if ((inputLower.includes('h2-left') || expectedLower.includes('h2-left')) && !htmlLower.includes('h2-left')) checkPass = false;
+          if ((inputLower.includes('text-dec') || expectedLower.includes('text-dec')) && !htmlLower.includes('text-dec')) checkPass = false;
+
+          success = checkPass;
+          actualOutput = success ? (tc.expected || 'Passed') : 'Required element or CSS rule missing';
+        }
+      } catch (err) {
+        success = false;
+        actualOutput = err.message;
+      }
+
+      if (!success) passedAll = false;
+
+      results.push({
+        input: tc.input || `Test Case #${i+1}`,
+        expected: tc.expected || 'Passed',
+        actual: actualOutput,
+        success
+      });
+    }
+
+    return {
+      stdout: passedAll ? 'All Web Test Cases Passed Successfully!' : 'Some test cases failed. Please check your HTML/CSS structure.',
+      success: passedAll,
+      testResults: results
+    };
+  };
+
+  const runCustomInput = async () => {
+    const q = codingQuestions[activeQuestionIdx];
+    if (!q) return;
+    const codes = studentCodes[q.id] || { html: '', css: '', js: '', python: '' };
+    
+    setIsRunningCustom(true);
+    setCustomOutputs(prev => ({
+      ...prev,
+      [q.id]: { stdout: '', actual: '', error: 'Running...', success: false }
+    }));
+
+    if (selectedItem.language === 'python') {
+      if (!window.pyodide) {
+        setCustomOutputs(prev => ({
+          ...prev,
+          [q.id]: { stdout: '', actual: '', error: 'Python runtime is loading... please wait a few seconds and try again.', success: false }
+        }));
+        setIsRunningCustom(false);
+        return;
+      }
+
+      try {
+        await window.pyodide.runPythonAsync(`
+import sys
+import io
+sys.stdout = io.StringIO()
+        `);
+
+        await window.pyodide.runPythonAsync(codes.python);
+
+        const funcMatch = codes.python.match(/def\s+(\w+)/);
+        const funcName = funcMatch ? funcMatch[1] : 'solution';
+
+        let expr = customInput.trim();
+        if (!expr.includes('(')) {
+          expr = `${funcName}(${expr})`;
+        }
+
+        const resultStr = await window.pyodide.runPythonAsync(`str(${expr})`);
+        const stdout = await window.pyodide.runPythonAsync(`sys.stdout.getvalue()`);
+
+        setCustomOutputs(prev => ({
+          ...prev,
+          [q.id]: {
+            stdout: stdout || '',
+            actual: resultStr,
+            error: '',
+            success: true
+          }
+        }));
+      } catch (err) {
+        setCustomOutputs(prev => ({
+          ...prev,
+          [q.id]: {
+            stdout: '',
+            actual: '',
+            error: err.message,
+            success: false
+          }
+        }));
+      } finally {
+        setIsRunningCustom(false);
+      }
+    } else {
+      try {
+        const jsCode = codes.js;
+        const funcMatch = jsCode.match(/function\s+(\w+)/) || jsCode.match(/const\s+(\w+)\s*=\s*\(?\s*[^)]*\)?\s*=>/) || jsCode.match(/let\s+(\w+)\s*=\s*\(?\s*[^)]*\)?\s*=>/) || jsCode.match(/var\s+(\w+)\s*=\s*\(?\s*[^)]*\)?\s*=>/);
+        const funcName = funcMatch ? funcMatch[1] : null;
+
+        let capturedStdout = [];
+        const originalLog = console.log;
+        const originalWarn = console.warn;
+        const originalError = console.error;
+        
+        console.log = (...args) => {
+          const formatted = args.map(a => {
+            if (typeof a === 'string') return a;
+            if (typeof a === 'object' && a !== null) {
+              if (Array.isArray(a)) {
+                const items = a.map(item => typeof item === 'string' ? `'${item}'` : String(item)).join(', ');
+                return `[ ${items} ]`;
+              }
+              return JSON.stringify(a);
+            }
+            return String(a);
+          }).join(' ');
+          capturedStdout.push(formatted);
+          originalLog.apply(console, args);
+        };
+        console.warn = (...args) => {
+          capturedStdout.push('[Warn] ' + args.map(a => String(a)).join(' '));
+          originalWarn.apply(console, args);
+        };
+        console.error = (...args) => {
+          capturedStdout.push('[Error] ' + args.map(a => String(a)).join(' '));
+          originalError.apply(console, args);
+        };
+
+        let resultStr = '';
+        let errMessage = '';
+        let runSuccess = true;
+
+        try {
+          const runner = new Function(`
+            ${jsCode}; 
+            if (typeof ${funcName || 'non_existent_func'} === 'function') { 
+              return ${funcName}; 
+            }
+            return null;
+          `);
+          const userFunc = runner();
+
+          if (userFunc && customInput && customInput.trim() !== '') {
+            let args;
+            const inputVal = customInput.trim();
+            try {
+              args = JSON.parse(`[${inputVal}]`);
+            } catch (e) {
+              args = [inputVal];
+            }
+            const result = userFunc(...args);
+            resultStr = typeof result === 'object' ? JSON.stringify(result) : String(result);
+          } else {
+            resultStr = capturedStdout.join('\n');
+          }
+        } catch (execErr) {
+          runSuccess = false;
+          errMessage = execErr.message;
+        } finally {
+          console.log = originalLog;
+          console.warn = originalWarn;
+          console.error = originalError;
+        }
+
+        setCustomOutputs(prev => ({
+          ...prev,
+          [q.id]: {
+            stdout: capturedStdout.join('\n') || '',
+            actual: resultStr,
+            error: errMessage,
+            success: runSuccess
+          }
+        }));
+      } catch (err) {
+        setCustomOutputs(prev => ({
+          ...prev,
+          [q.id]: {
+            stdout: '',
+            actual: '',
+            error: err.message,
+            success: false
+          }
+        }));
+      } finally {
+        setIsRunningCustom(false);
+      }
+    }
+  };
+
+  const handleRunCode = async () => {
+    const q = codingQuestions[activeQuestionIdx];
+    if (!q) return;
+    const codes = studentCodes[q.id] || { html: '', css: '', js: '', python: '' };
+
+    if (selectedItem.language === 'python') {
+      setActiveIdeTab('console');
+      const res = await runPythonCode(codes.python, q.test_cases);
+      setRunOutputs(prev => ({
+        ...prev,
+        [q.id]: res
+      }));
+      setActiveIdeTab('testcases');
+    } else if (selectedItem.language === 'web') {
+      let res;
+      const cases = q.test_cases && (typeof q.test_cases === 'string' ? JSON.parse(q.test_cases) : q.test_cases);
+      if (cases && cases.length > 0) {
+        res = runWebCode(codes.html, codes.css, codes.js, q.test_cases);
+      } else {
+        res = { stdout: 'IFrame updated with your HTML/CSS/JS code.', success: true, testResults: [] };
+      }
+      setRunOutputs(prev => ({
+        ...prev,
+        [q.id]: res
+      }));
+      setActiveIdeTab(cases && cases.length > 0 ? 'testcases' : 'console');
+    } else {
+      let res;
+      const cases = q.test_cases && (typeof q.test_cases === 'string' ? JSON.parse(q.test_cases) : q.test_cases);
+      if (cases && cases.length > 0) {
+        res = runJavaScriptCode(codes.js, q.test_cases);
+      } else {
+        res = { stdout: 'Code executed successfully.', success: true, testResults: [] };
+      }
+      setRunOutputs(prev => ({
+        ...prev,
+        [q.id]: res
+      }));
+      setActiveIdeTab(cases && cases.length > 0 ? 'testcases' : 'console');
+    }
+  };
+
+  const handleSubmitPractice = async () => {
+    const practiceId = selectedItem.id.replace('cp-', '');
+    // Calculate score: how many questions passed?
+    let passedQuestions = 0;
+    codingQuestions.forEach(q => {
+      const output = runOutputs[q.id];
+      const cases = q.test_cases && (typeof q.test_cases === 'string' ? JSON.parse(q.test_cases) : q.test_cases);
+      const hasTestCases = cases && cases.length > 0;
+
+      if (hasTestCases) {
+        if (output && output.success) passedQuestions++;
+      } else {
+        if (selectedItem.language === 'python') {
+          if (output && output.success) passedQuestions++;
+        } else {
+          // For web with no test cases, completing/submitting is assumed self-correct
+          passedQuestions++;
+        }
+      }
+    });
+
+    const scorePct = codingQuestions.length > 0 ? Math.round((passedQuestions / codingQuestions.length) * 100) : 100;
+
+    // Check if they want to submit anyway or if there are errors
+    if (scorePct < 100) {
+      const confirmSub = window.confirm(`You have only passed ${passedQuestions} out of ${codingQuestions.length} questions. Submit anyway?`);
+      if (!confirmSub) return;
+    }
+
+    try {
+      const res = await axios.post(
+        `${apiUrl}/api/coding-practices/${practiceId}/attempt`,
+        {
+          code_submitted: studentCodes,
+          score: scorePct
+        },
+        getHeaders()
+      );
+      
+      setUserRank(res.data.newRank);
+
+      // Add to completed list
+      if (!completedCodingPracticeIds.includes(selectedItem.id)) {
+        setCompletedCodingPracticeIds(prev => [...prev, selectedItem.id]);
+      }
+      setCodingAttempts(prev => {
+        const existingIdx = prev.findIndex(a => a.practice_id === parseInt(practiceId));
+        const newAttempt = { practice_id: parseInt(practiceId), code_submitted: studentCodes, score: scorePct };
+        if (existingIdx > -1) {
+          const updated = [...prev];
+          updated[existingIdx] = newAttempt;
+          return updated;
+        }
+        return [...prev, newAttempt];
+      });
+      if (!completedVirtualIds.includes(selectedItem.id)) {
+        // Toggle in virtual progress as well for immediate checkmark
+        setCompletedVirtualIds(prev => {
+          const updated = [...prev, selectedItem.id];
+          try {
+            const user = JSON.parse(localStorage.getItem('user'));
+            if (user?.id) {
+              localStorage.setItem(`completed_virtual_${user.id}`, JSON.stringify(updated));
+            }
+          } catch {}
+          return updated;
+        });
+      }
+      showAlert('Coding practice submitted successfully! Your global rank has improved!', 'success');
+    } catch (err) {
+      console.error('Error submitting coding practice:', err);
+      showAlert('Error submitting practice. Make sure you are logged in.', 'error');
+    }
+  };
+
+  const getIframeSrcDoc = (qId) => {
+    const code = studentCodes[qId] || { html: '', css: '', js: '' };
+    return `
+      <!DOCTYPE html>
+      <html>
+        <head>
+          <style>
+            body { font-family: sans-serif; padding: 10px; margin: 0; color: #333; }
+            ${code.css}
+          </style>
+        </head>
+        <body>
+          ${code.html}
+          <script>
+            // Intercept console logs
+            const originalLog = console.log;
+            console.log = function(...args) {
+              originalLog.apply(console, args);
+              parent.postMessage({ type: 'console_log', data: args.join(' ') }, '*');
+            };
+            window.onerror = function(msg, url, line) {
+              parent.postMessage({ type: 'console_error', data: msg + " (line " + line + ")" }, '*');
+            };
+          </script>
+          <script>
+            try {
+              ${code.js}
+            } catch(err) {
+              parent.postMessage({ type: 'console_error', data: err.message }, '*');
+            }
+          </script>
+        </body>
+      </html>
+    `;
+  };
+
   const getWorkingUrl = (url) => {
     if (!url) return '';
     if (url.includes('example.com') || url.includes('transformers.mp4')) {
@@ -207,6 +1405,30 @@ const CourseDetail = () => {
     return url;
   };
 
+  const getEmbedUrl = (url) => {
+    if (!url) return '';
+    try {
+      const slidesMatch = url.match(/\/presentation\/d\/([a-zA-Z0-9-_]+)/);
+      if (slidesMatch) {
+        return `https://docs.google.com/presentation/d/${slidesMatch[1]}/embed?start=false&loop=false&delayms=3000`;
+      }
+      const sheetsMatch = url.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
+      if (sheetsMatch) {
+        return `https://docs.google.com/spreadsheets/d/${sheetsMatch[1]}/preview`;
+      }
+      const docsMatch = url.match(/\/document\/d\/([a-zA-Z0-9-_]+)/);
+      if (docsMatch) {
+        return `https://docs.google.com/document/d/${docsMatch[1]}/preview`;
+      }
+      if (url.includes('drive.google.com')) {
+        return url.replace(/\/view\?usp=sharing|\/edit\?usp=sharing|\/view|\/edit/g, '/preview');
+      }
+      return url;
+    } catch (e) {
+      return url;
+    }
+  };
+
   // Start Assessment Quiz
   const startQuiz = async (assessment) => {
     setActiveQuiz(assessment);
@@ -215,8 +1437,17 @@ const CourseDetail = () => {
     setQuizCompleted(false);
     setQuizQuestions([]);
     setLoadingQuiz(true);
+    setCurrentQuizQuestionIdx(0);
+    setQuizCheckedQuestions({});
+    
+    const durationMins = parseInt(assessment.duration) || 30;
+    setQuizTimeLeft(durationMins * 60);
+
     try {
-      const res = await axios.get(`${apiUrl}/api/assessments/${assessment.id}/questions`);
+      const rawId = typeof assessment.id === 'string' && assessment.id.startsWith('ass-') 
+        ? assessment.id.replace('ass-', '') 
+        : assessment.id;
+      const res = await axios.get(`${apiUrl}/api/assessments/${rawId}/questions`);
       setQuizQuestions(res.data || []);
     } catch (err) {
       console.error("Error fetching questions:", err);
@@ -251,7 +1482,11 @@ const CourseDetail = () => {
     setQuizCompleted(true);
 
     try {
-      const res = await axios.post(`${apiUrl}/api/assessments/${activeQuiz.id}/attempt`, {
+      const rawId = typeof activeQuiz.id === 'string' && activeQuiz.id.startsWith('ass-') 
+        ? activeQuiz.id.replace('ass-', '') 
+        : activeQuiz.id;
+
+      const res = await axios.post(`${apiUrl}/api/assessments/${rawId}/attempt`, {
         score: correctCount,
         total_questions: questions.length
       }, getHeaders());
@@ -262,8 +1497,12 @@ const CourseDetail = () => {
       setUserRank(res.data.newRank);
 
       // Track completion
-      if (!completedVirtualIds.includes(`ass-${activeQuiz.id}`)) {
-        toggleVirtualCompletion(`ass-${activeQuiz.id}`);
+      const virtualId = typeof activeQuiz.id === 'string' && activeQuiz.id.startsWith('ass-')
+        ? activeQuiz.id
+        : `ass-${activeQuiz.id}`;
+
+      if (!completedVirtualIds.includes(virtualId)) {
+        toggleVirtualCompletion(virtualId);
       }
 
       window.dispatchEvent(new Event('authChange'));
@@ -286,78 +1525,6 @@ const CourseDetail = () => {
     }, 1500);
   };
 
-  // Compile Unified Topics List
-  const getUnifiedTopics = (mod) => {
-    if (!mod) return [];
-    const list = [];
-    
-    // Standard Items
-    if (mod.items) {
-      mod.items.forEach(item => {
-        list.push({
-          ...item,
-          topicType: 'item',
-          sortOrder: item.display_order || 0
-        });
-      });
-    }
-    
-    // Live Classes
-    if (mod.live_classes) {
-      mod.live_classes.forEach((lc, idx) => {
-        list.push({
-          id: `live-${lc.id}`,
-          title: lc.title,
-          type: 'live',
-          duration: 45,
-          url: lc.meeting_link,
-          topicType: 'live',
-          sortOrder: 100 + idx,
-          class_date: lc.class_date
-        });
-      });
-    }
-    
-    // Supplementary materials (cheat sheets)
-    if (mod.materials) {
-      mod.materials.forEach((mat, idx) => {
-        list.push({
-          id: `mat-${mat.id}`,
-          title: mat.title,
-          type: mat.type === 'cheatsheet' ? 'cheatsheet' : 'document',
-          duration: 15,
-          url: mat.url,
-          topicType: 'material',
-          sortOrder: 200 + idx
-        });
-      });
-    }
-    
-    // Quizzes / Assessments
-    if (mod.assessments) {
-      mod.assessments.forEach((ass, idx) => {
-        list.push({
-          id: `ass-${ass.id}`,
-          title: ass.title,
-          type: 'assessment',
-          duration: parseInt(ass.duration) || 30,
-          topicType: 'assessment',
-          sortOrder: 300 + idx,
-          questions: ass.questions,
-          difficulty: ass.difficulty,
-          icon: ass.icon,
-          color: ass.color
-        });
-      });
-    }
-    
-    return list.sort((a, b) => a.sortOrder - b.sortOrder);
-  };
-
-  const currentModule = modules.find(m => m.id.toString() === moduleId);
-  const currentModuleTopics = getUnifiedTopics(currentModule);
-  const selectedItem = currentModuleTopics.find(t => t.id.toString() === topicId);
-  const lessonDetails = getLessonContent(selectedItem);
 
   if (loading) {
     return (
@@ -390,7 +1557,10 @@ const CourseDetail = () => {
       {styleRules}
 
       {/* Left sidebar: Contents index */}
-      <div className="col-lg-3 col-md-4 player-sidebar d-flex flex-column text-white" style={{ height: '100vh' }}>
+      <div 
+        className={`${isSidebarCollapsed ? 'd-none' : 'col-lg-3 col-md-4'} player-sidebar d-flex flex-column text-white ${isSidebarOpen ? 'sidebar-open' : ''}`} 
+        style={{ height: '100vh', transition: 'all 0.3s ease' }}
+      >
         
         {/* CONTENTS Back Button */}
         <button 
@@ -402,54 +1572,75 @@ const CourseDetail = () => {
 
         {/* Module Details Header */}
         <div className="p-3 border-bottom border-secondary bg-dark">
-          <div className="text-uppercase small text-muted font-bold" style={{ fontSize: '0.65rem', letterSpacing: '1px' }}>
-            Active Module
+          <div className="d-flex align-items-center justify-content-between mb-1">
+            <span className="badge bg-primary text-white px-2 py-0.5 rounded-2 fw-semibold" style={{ fontSize: '0.68rem' }}>
+              Goal {modules.findIndex(m => m.id === currentModule?.id) + 1 || 1}
+            </span>
+            <span className="text-uppercase small text-muted font-bold" style={{ fontSize: '0.62rem', letterSpacing: '1px' }}>
+              Active Module
+            </span>
           </div>
           <h6 className="fw-bold text-white mb-0 text-truncate" title={currentModule.title}>
             {currentModule.title}
           </h6>
         </div>
 
-        {/* Timeline contents timeline index */}
         <div className="flex-grow-1 overflow-y-auto p-2 position-relative" style={{ maxHeight: 'calc(100vh - 180px)' }}>
           <div className="sidebar-timeline-line"></div>
-
           <div className="d-flex flex-column gap-2.5 mt-2">
             {currentModuleTopics.map((topic, index) => {
               const isActive = selectedItem.id === topic.id;
               const completed = isTopicCompleted(topic);
+              const isChild = topic.live_class_id !== undefined && topic.live_class_id !== null;
 
               return (
                 <div 
                   key={topic.id || index}
-                  className={`player-sidebar-item p-2.5 rounded d-flex align-items-center justify-content-between position-relative cursor-pointer ${isActive ? 'active' : ''}`}
-                  onClick={() => navigate(`/course-detail/${courseId}/${moduleId}/${topic.id}`)}
+                  className={`player-sidebar-item p-2.5 rounded-2 d-flex align-items-center justify-content-between position-relative cursor-pointer ${isChild ? 'ms-3 border-start border-secondary border-opacity-35 ps-3' : ''} ${isActive ? 'active' : ''}`}
+                  onClick={() => {
+                    navigate(`/course-detail/${courseId}/${moduleId}/${topic.id}`);
+                    setIsSidebarOpen(false);
+                  }}
                 >
                   <div className="d-flex align-items-center gap-2.5 text-truncate" style={{ zIndex: 2 }}>
                     {/* Line check tick */}
                     <div className="flex-shrink-0">
                       {completed ? (
-                        <i className="bi bi-check-circle-fill text-success fs-6 bg-white rounded-circle"></i>
+                        <span className="d-inline-flex align-items-center justify-content-center bg-white rounded-circle shadow-2xs" style={{ width: '16px', height: '16px' }}>
+                          <i className="bi bi-check-circle-fill text-success" style={{ fontSize: '16px', lineHeight: '1' }}></i>
+                        </span>
                       ) : (
-                        <div className="rounded-circle border border-secondary" style={{ width: '14px', height: '14px', backgroundColor: '#334155' }}></div>
+                        <div className="rounded-circle border border-secondary" style={{ width: '15px', height: '15px', backgroundColor: '#334155' }}></div>
                       )}
                     </div>
                     <div className="text-truncate">
-                      <div className="fw-semibold small text-truncate text-white" style={{ fontSize: '0.82rem' }}>
+                      <div className={`topic-item-title small text-truncate ${isActive ? 'text-white fw-bold' : 'text-slate-200 fw-semibold'}`} style={{ fontSize: '0.84rem', color: isActive ? '#ffffff' : '#e2e8f0' }}>
                         {topic.title}
                       </div>
-                      <span className="text-muted" style={{ fontSize: '0.68rem' }}>
-                        {topic.duration} Mins • <span className="text-uppercase">{topic.type || topic.topicType}</span>
+                      <span className={`topic-item-sub ${isActive ? 'text-info fw-semibold' : 'text-muted'}`} style={{ fontSize: '0.68rem', color: isActive ? '#7dd3fc' : '#94a3b8' }}>
+                        {isChild ? (
+                          topic.topicType === 'material' ? 'STEP 1 • STUDY GUIDE' :
+                          topic.topicType === 'assessment' ? 'STEP 2 • MCQ ASSESSMENT' :
+                          topic.topicType === 'coding_practice' ? 'STEP 3 • CODING LAB' : 'STEP ASSET'
+                        ) : (
+                          topic.topicType === 'subtopic' ? 'VIDEO • CHEATSHEET • MCQ' : 
+                          topic.topicType === 'coding_practice' ? `CODING PRACTICE • ${topic.language.toUpperCase()}` : 
+                          `${topic.duration} Mins • ${topic.type || topic.topicType}`
+                        )}
                       </span>
                     </div>
                   </div>
-                  <div className="flex-shrink-0 z-index-2 text-muted">
-                    {topic.type === 'video' || topic.topicType === 'live' ? (
-                      <i className="bi bi-camera-video-fill"></i>
+                  <div className="flex-shrink-0 z-index-2 ms-2">
+                    {topic.topicType === 'subtopic' ? (
+                      <i className="bi bi-layers-fill text-info"></i>
+                    ) : topic.type === 'video' || topic.topicType === 'live' ? (
+                      <i className="bi bi-camera-video-fill text-info"></i>
                     ) : topic.topicType === 'assessment' ? (
-                      <i className="bi bi-clipboard2-check-fill"></i>
+                      <i className="bi bi-clipboard2-check-fill text-danger"></i>
+                    ) : topic.topicType === 'coding_practice' ? (
+                      <i className="bi bi-code-slash text-success"></i>
                     ) : (
-                      <i className="bi bi-file-earmark-text-fill"></i>
+                      <i className="bi bi-file-earmark-text-fill" style={{ color: '#c084fc' }}></i>
                     )}
                   </div>
                 </div>
@@ -459,74 +1650,411 @@ const CourseDetail = () => {
         </div>
       </div>
 
+      {/* Mobile Sidebar backdrop overlay */}
+      {isSidebarOpen && (
+        <div 
+          className="sidebar-backdrop d-md-none" 
+          onClick={() => setIsSidebarOpen(false)}
+        />
+      )}
+
       {/* Right content display area */}
-      <div className="col-lg-9 col-md-8 p-4 bg-light d-flex flex-column" style={{ height: '100vh', overflowY: 'auto' }}>
+      <div 
+        className={`${isSidebarCollapsed ? 'col-12' : 'col-lg-9 col-md-8'} p-4 bg-light d-flex flex-column`} 
+        style={{ height: '100vh', overflowY: 'auto', transition: 'all 0.3s ease' }}
+      >
         
         {/* Header Action Bar */}
         <div className="d-flex align-items-center justify-content-between mb-3.5 pb-2 border-bottom">
-          <div>
-            <span className="badge bg-warning text-dark text-uppercase fw-bold px-2 py-0.5" style={{ fontSize: '0.6rem' }}>
-              {selectedItem.type || selectedItem.topicType}
-            </span>
-            <h5 className="fw-bold text-dark mt-1 mb-0">{selectedItem.title}</h5>
+          <div className="d-flex align-items-center text-truncate">
+            {/* Mobile Sidebar toggler */}
+            <button
+              type="button"
+              className="btn btn-outline-secondary d-md-none me-3 d-flex align-items-center justify-content-center"
+              style={{ width: '40px', height: '40px', borderRadius: '8px' }}
+              onClick={() => setIsSidebarOpen(!isSidebarOpen)}
+            >
+              <i className={`bi ${isSidebarOpen ? 'bi-x-lg' : 'bi-list'} fs-5`}></i>
+            </button>
+
+            {/* Desktop Sidebar collapse toggle */}
+            <button
+              type="button"
+              className="btn btn-outline-secondary d-none d-md-flex me-3 align-items-center justify-content-center"
+              style={{ width: '40px', height: '40px', borderRadius: '8px' }}
+              onClick={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
+              title={isSidebarCollapsed ? "Expand Sidebar" : "Collapse Sidebar"}
+            >
+              <i className={`bi ${isSidebarCollapsed ? 'bi-layout-sidebar-inset' : 'bi-layout-sidebar'} fs-5`}></i>
+            </button>
+            <div className="text-truncate">
+              <div className="d-flex align-items-center gap-2 mb-0.5">
+                <span className="badge bg-primary text-white px-2 py-0.5 rounded-2 fw-semibold" style={{ fontSize: '0.65rem' }}>
+                  Goal {modules.findIndex(m => m.id === currentModule?.id) + 1 || 1}
+                </span>
+                <span className="badge bg-info text-dark text-uppercase fw-bold px-2 py-0.5" style={{ fontSize: '0.6rem' }}>
+                  {selectedItem.topicType === 'subtopic' ? '3-Layered Topic' : (selectedItem.type || selectedItem.topicType)}
+                </span>
+              </div>
+              <h5 className="fw-bold text-dark mt-0.5 mb-0 text-truncate">{selectedItem.title}</h5>
+            </div>
           </div>
           
           {/* Interactive toggle status check */}
-          <button 
-            className={`btn btn-sm ${isTopicCompleted(selectedItem) ? 'btn-success' : 'btn-outline-dark'} fw-bold px-3 py-1`}
-            style={{ fontSize: '0.8rem' }}
-            onClick={() => toggleTopicCompletion(selectedItem)}
-          >
-            {isTopicCompleted(selectedItem) ? (
-              <>Completed <i className="bi bi-check-circle-fill ms-1"></i></>
-            ) : (
-              <>Mark Complete <i className="bi bi-circle ms-1"></i></>
-            )}
-          </button>
+          {selectedItem.topicType === 'assessment' ? (
+            isTopicCompleted(selectedItem) ? (
+              <div 
+                className="badge bg-success text-white fw-bold px-3 py-2 rounded-pill"
+                style={{ fontSize: '0.78rem' }}
+              >
+                <i className="bi bi-check-circle-fill me-1"></i> Completed
+              </div>
+            ) : null
+          ) : (
+            <button 
+              className={`btn btn-sm ${isTopicCompleted(selectedItem) ? 'btn-success' : 'btn-outline-dark'} fw-bold px-3 py-1`}
+              style={{ fontSize: '0.8rem' }}
+              onClick={() => toggleTopicCompletion(selectedItem)}
+            >
+              {isTopicCompleted(selectedItem) ? (
+                <>Completed <i className="bi bi-check-circle-fill ms-1"></i></>
+              ) : (
+                <>Mark Complete <i className="bi bi-circle ms-1"></i></>
+              )}
+            </button>
+          )}
         </div>
 
         {/* Dynamic Content Player Views */}
         <div className="flex-grow-1 mb-4">
           
+          {/* SUBTOPIC 3-LAYERED WORKSPACE */}
+          {selectedItem.topicType === 'subtopic' && (
+            <div className="subtopic-workspace-panel d-flex flex-column h-100 bg-white border rounded shadow-sm overflow-hidden mb-3">
+              {/* Tabs selector */}
+              <div className="d-flex border-bottom bg-light">
+                <button
+                  type="button"
+                  className={`btn flex-grow-1 py-2.5 fw-bold rounded-0 border-0 ${subtopicActiveTab === 'video' ? 'bg-white border-bottom border-primary text-primary' : 'text-secondary'}`}
+                  style={{ borderBottomWidth: subtopicActiveTab === 'video' ? '3px' : '0px' }}
+                  onClick={() => setSubtopicActiveTab('video')}
+                >
+                  <i className="bi bi-play-circle-fill me-2"></i>1. Video Lecture
+                </button>
+                <button
+                  type="button"
+                  className={`btn flex-grow-1 py-2.5 fw-bold rounded-0 border-0 ${subtopicActiveTab === 'cheatsheet' ? 'bg-white border-bottom border-primary text-primary' : 'text-secondary'}`}
+                  style={{ borderBottomWidth: subtopicActiveTab === 'cheatsheet' ? '3px' : '0px' }}
+                  onClick={() => setSubtopicActiveTab('cheatsheet')}
+                >
+                  <i className="bi bi-file-earmark-text-fill me-2"></i>2. Cheat Sheet
+                </button>
+                <button
+                  type="button"
+                  className={`btn flex-grow-1 py-2.5 fw-bold rounded-0 border-0 ${subtopicActiveTab === 'mcq' ? 'bg-white border-bottom border-primary text-primary' : 'text-secondary'}`}
+                  style={{ borderBottomWidth: subtopicActiveTab === 'mcq' ? '3px' : '0px' }}
+                  onClick={() => setSubtopicActiveTab('mcq')}
+                >
+                  <i className="bi bi-patch-question-fill me-2"></i>3. MCQ Practice
+                </button>
+              </div>
+
+              {/* Tab contents */}
+              <div className="p-4 flex-grow-1 overflow-y-auto" style={{ maxHeight: '550px' }}>
+                {/* Video Tab */}
+                {subtopicActiveTab === 'video' && (
+                  <div className="d-flex flex-column gap-3">
+                    <div className="video-wrapper border rounded overflow-hidden shadow-sm">
+                      <video
+                        src={getWorkingUrl(selectedItem.video_url)}
+                        controls
+                        className="w-100"
+                        style={{ maxHeight: '420px', backgroundColor: '#000' }}
+                        poster="https://images.unsplash.com/photo-1516321318423-f06f85e504b3?auto=format&fit=crop&w=800&q=80"
+                      />
+                    </div>
+                    <div className="mt-2">
+                      <h6 className="fw-bold text-dark">{selectedItem.title} - Video Lecture</h6>
+                      <p className="text-secondary small">
+                        Watch this guided explanation video to master the core concepts. Make sure to review the cheat sheet and complete the MCQ quiz after watching to register your completion!
+                      </p>
+                    </div>
+                  </div>
+                )}
+
+                {/* Cheat Sheet Tab */}
+                {subtopicActiveTab === 'cheatsheet' && (
+                  <div className="d-flex flex-column gap-3">
+                    <div className="d-flex align-items-center justify-content-between p-3 border rounded bg-light">
+                      <div className="d-flex align-items-center gap-2">
+                        <i className="bi bi-file-earmark-check-fill text-success fs-3"></i>
+                        <div>
+                          <h6 className="fw-bold mb-0 text-dark">Quick Reference Cheat Sheet</h6>
+                          <small className="text-secondary">Summary notes and syntax references</small>
+                        </div>
+                      </div>
+                      <button
+                        className="btn btn-sm btn-dark"
+                        onClick={() => {
+                          navigator.clipboard.writeText(selectedItem.cheatsheet_content || "");
+                          showAlert('Notes copied to clipboard!', 'success');
+                        }}
+                      >
+                        <i className="bi bi-clipboard me-1.5"></i>Copy Notes
+                      </button>
+                    </div>
+                    <div className="p-4 border rounded bg-white" style={{ minHeight: '200px', lineHeight: '1.6' }}>
+                      <pre className="mb-0 text-secondary" style={{ whiteSpace: 'pre-wrap', fontFamily: 'inherit', fontSize: '0.9rem' }}>
+                        {selectedItem.cheatsheet_content || "Study guide notes are loading..."}
+                      </pre>
+                    </div>
+                  </div>
+                )}
+
+                {/* MCQ Tab */}
+                {subtopicActiveTab === 'mcq' && (() => {
+                  const questions = selectedItem.mcq_questions || [];
+                  if (questions.length === 0) {
+                    return (
+                      <div className="text-center py-5 text-muted">
+                        <i className="bi bi-slash-circle display-4 mb-2"></i>
+                        <p>No questions configured for this subtopic.</p>
+                      </div>
+                    );
+                  }
+
+                  if (subtopicQuizSubmitted) {
+                    return (
+                      <div className="text-center py-4">
+                        <i className="bi bi-check-circle-fill text-success display-6 mb-2 d-block"></i>
+                        <h6 className="fw-bold text-dark fs-5">Practice Quiz Completed!</h6>
+                        <div className="row g-2 justify-content-center my-3" style={{ maxWidth: '300px', margin: '0 auto' }}>
+                          <div className="col-12">
+                            <div className="bg-light p-3 border rounded shadow-none">
+                              <div className="text-muted small">Your Score</div>
+                              <div className="fw-bold text-success fs-3">{subtopicQuizScore}%</div>
+                              <div className="text-secondary small mt-1">({questions.filter((q, idx) => subtopicQuizAnswers[idx] === q.correct_option).length} / {questions.length} correct)</div>
+                            </div>
+                          </div>
+                        </div>
+                        
+                        <p className="text-secondary small mb-4">
+                          Good job! Your completion checkmark has been registered. You can navigate back to lessons or review answers below.
+                        </p>
+                        
+                        <div className="text-start mt-4 border-top pt-4">
+                          <h6 className="fw-bold text-dark mb-3">Answer Key Review:</h6>
+                          {questions.map((q, idx) => {
+                            const isCorrect = subtopicQuizAnswers[idx] === q.correct_option;
+                            return (
+                              <div key={idx} className={`p-3 rounded border mb-2.5 ${isCorrect ? 'bg-success bg-opacity-10 border-success' : 'bg-danger bg-opacity-10 border-danger'}`}>
+                                <h6 className="fw-bold text-dark small mb-1">Q{idx + 1}. {q.question}</h6>
+                                <div className="small text-secondary mb-2">
+                                  Your answer: <strong className={isCorrect ? 'text-success' : 'text-danger'}>{q.options[subtopicQuizAnswers[idx]]}</strong>
+                                  {!isCorrect && (
+                                    <div className="mt-1">Correct answer: <strong className="text-success">{q.options[q.correct_option]}</strong></div>
+                                  )}
+                                </div>
+                                {q.explanation && (
+                                  <div className="p-2.5 bg-white bg-opacity-70 rounded border-start border-3 border-info small text-secondary mt-1">
+                                    <strong className="text-info"><i className="bi bi-info-circle-fill me-1"></i>Explanation:</strong> {q.explanation}
+                                  </div>
+                                )}
+                              </div>
+                            );
+                          })}
+                        </div>
+
+                        <button 
+                          type="button" 
+                          className="btn btn-outline-dark btn-sm px-4 mt-3"
+                          onClick={() => {
+                            setSubtopicQuizSubmitted(false);
+                            setSubtopicQuizAnswers({});
+                          }}
+                        >
+                          Retry Quiz
+                        </button>
+                      </div>
+                    );
+                  }
+
+                  return (
+                    <div className="d-flex flex-column gap-3">
+                      <div className="alert alert-info py-2 px-3 small border mb-1">
+                        <i className="bi bi-lightbulb-fill me-2"></i>
+                        Answer all questions below and submit to unlock completion.
+                      </div>
+                      
+                      {questions.map((q, idx) => (
+                        <div key={idx} className="card border p-3 bg-light shadow-none">
+                          <h6 className="fw-bold text-dark mb-2.5 small">Q{idx + 1}. {q.question}</h6>
+                          <div className="d-flex flex-column gap-2">
+                            {q.options.map((opt, optIdx) => (
+                              <button
+                                key={optIdx}
+                                type="button"
+                                className={`btn btn-sm text-start py-2 px-3 border bg-white ${subtopicQuizAnswers[idx] === optIdx ? 'border-primary text-primary fw-bold' : 'text-secondary'}`}
+                                onClick={() => {
+                                  setSubtopicQuizAnswers(prev => ({
+                                    ...prev,
+                                    [idx]: optIdx
+                                  }));
+                                }}
+                              >
+                                {subtopicQuizAnswers[idx] === optIdx ? (
+                                  <i className="bi bi-record-circle-fill text-primary me-2"></i>
+                                ) : (
+                                  <i className="bi bi-circle text-muted me-2"></i>
+                                )}
+                                {opt}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      ))}
+
+                      <div className="text-end mt-3">
+                        <button
+                          type="button"
+                          className="btn btn-primary fw-bold px-4"
+                          disabled={Object.keys(subtopicQuizAnswers).length < questions.length}
+                          onClick={async () => {
+                            let correct = 0;
+                            questions.forEach((q, idx) => {
+                              if (subtopicQuizAnswers[idx] === q.correct_option) correct++;
+                            });
+                            const scorePct = Math.round((correct / questions.length) * 100);
+                            setSubtopicQuizScore(scorePct);
+                            setSubtopicQuizSubmitted(true);
+
+                            // Auto mark completed when student submits the quiz
+                            if (!completedSubtopicIds.includes(selectedItem.id)) {
+                              await toggleSubtopicCompletion(selectedItem.id);
+                            }
+                          }}
+                        >
+                          Submit Answers <i className="bi bi-arrow-right-short ms-1"></i>
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })()}
+              </div>
+            </div>
+          )}
+
           {/* A. RECORDED VIDEO PLAYER OR LIVE CLASSES PANEL */}
           {(selectedItem.type === 'video' || selectedItem.topicType === 'live') && (
             <div>
-              {selectedItem.topicType === 'live' && (
-                <div className="alert alert-info py-2 px-3 small border mb-3">
-                  <i className="bi bi-camera-video-fill me-2"></i>
-                  This is a Virtual Live Class session. You can launch the virtual workspace room below.
-                </div>
-              )}
-              
-              {selectedItem.url && !selectedItem.url.includes('meet.google.com') ? (
-                <div className="video-wrapper mb-3 border">
-                  <video 
-                    src={getWorkingUrl(selectedItem.url)} 
-                    controls 
-                    preload="auto"
-                    poster="https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=800&q=80"
-                  />
+              {selectedItem.topicType === 'live' && selectedItem.status === 'completed' && selectedItem.recording_link ? (
+                <div>
+                  <div className="alert alert-success py-2 px-3 small border mb-3">
+                    <i className="bi bi-play-btn-fill me-2"></i>
+                    This Live Class has concluded. You can watch the recorded session below.
+                  </div>
+                  {selectedItem.recording_link.endsWith('.mp4') || selectedItem.recording_link.includes('/uploads/') ? (
+                    <div className="video-wrapper mb-3 border">
+                      <video 
+                        src={getWorkingUrl(selectedItem.recording_link)} 
+                        controls 
+                        preload="auto"
+                        poster="https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=800&q=80"
+                      />
+                    </div>
+                  ) : (
+                    <div className="text-center p-4 border rounded bg-white shadow-sm my-3">
+                      <i className="bi bi-play-circle-fill text-success display-4 mb-3 d-block"></i>
+                      <h6 className="fw-bold text-dark">Watch Class Recording</h6>
+                      <p className="small text-secondary mb-3">The recording of this session is available on an external platform.</p>
+                      <a 
+                        href={selectedItem.recording_link} 
+                        target="_blank" 
+                        rel="noreferrer" 
+                        className="btn btn-sm btn-success px-4 fw-bold"
+                      >
+                        Watch Recorded Session <i className="bi bi-box-arrow-up-right ms-1"></i>
+                      </a>
+                    </div>
+                  )}
                 </div>
               ) : (
-                <div className="text-center p-4 border rounded bg-white shadow-sm my-3">
-                  <i className="bi bi-camera-video-fill text-primary display-4 mb-3 d-block"></i>
-                  <h6 className="fw-bold text-dark">Live Video Workspace</h6>
-                  <p className="small text-secondary mb-3">Launch this virtual class on the external provider page.</p>
-                  <a 
-                    href={selectedItem.url || 'https://meet.google.com'} 
-                    target="_blank" 
-                    rel="noreferrer" 
-                    className="btn btn-sm btn-primary px-4 fw-bold"
-                  >
-                    Launch Live Session Link <i className="bi bi-box-arrow-up-right ms-1"></i>
-                  </a>
+                <div>
+                  {selectedItem.topicType === 'live' && (
+                    <div className="alert alert-info py-2 px-3 small border mb-3">
+                      <i className="bi bi-camera-video-fill me-2"></i>
+                      This is a Virtual Live Class session. You can launch the virtual workspace room below.
+                    </div>
+                  )}
+                  
+                  {selectedItem.url && !selectedItem.url.includes('meet.google.com') && !selectedItem.url.includes('zoom.us') && !selectedItem.url.includes('teams.live.com') ? (
+                    <div className="video-wrapper mb-3 border">
+                      <video 
+                        src={getWorkingUrl(selectedItem.url)} 
+                        controls 
+                        preload="auto"
+                        poster="https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=800&q=80"
+                      />
+                    </div>
+                  ) : (() => {
+                    const zoomInfo = parseZoomUrl(selectedItem.url);
+                    if (zoomInfo) {
+                      const embedUrl = `https://zoom.us/wc/${zoomInfo.meetingId}/join?pwd=${zoomInfo.password}`;
+                      return (
+                        <div className="border rounded shadow-sm overflow-hidden mb-3 bg-light" style={{ height: '600px', position: 'relative' }}>
+                          <iframe 
+                            src={embedUrl} 
+                            allow="microphone; camera; display-capture; fullscreen" 
+                            style={{ width: '100%', height: '100%', border: 'none' }}
+                            title="Zoom Live Meeting"
+                          />
+                        </div>
+                      );
+                    }
+                    return (
+                      <div className="text-center p-5 border rounded bg-white shadow-sm my-3">
+                        <i className="bi bi-camera-video-fill text-primary display-3 mb-3 d-block"></i>
+                        <h6 className="fw-bold text-dark fs-5">Live Class External Session</h6>
+                        <p className="small text-secondary mb-4">Google Meet / Teams / External URL. The meeting will launch in a new tab. Please keep this portal tab open in the background to verify attendance check-in!</p>
+                        <a 
+                          href={selectedItem.url || 'https://meet.google.com'} 
+                          target="_blank" 
+                          rel="noreferrer" 
+                          className="btn btn-primary rounded-pill px-5 py-2.5 fw-bold text-white shadow-sm"
+                        >
+                          Join Meeting on Provider ↗
+                        </a>
+                      </div>
+                    );
+                  })()}
                 </div>
               )}
             </div>
           )}
 
           {/* B. PPT & CHEAT SHEETS READERS */}
-          {(selectedItem.type === 'practice' || selectedItem.topicType === 'material') && (
+          {selectedItem.topicType === 'material' && (
+            <div className="d-flex flex-column gap-3 mb-4">
+              <div className="bg-white p-4 rounded-4 border-0 shadow-sm" style={{ minHeight: '350px', boxShadow: '0 8px 30px rgba(0, 0, 0, 0.035)' }}>
+                <div className="cheat-sheet-content" style={{ fontSize: '1.05rem', lineHeight: '1.7', color: '#2d3748' }}>
+                  {selectedItem.content ? (
+                    <div dangerouslySetInnerHTML={{ __html: selectedItem.content }} />
+                  ) : selectedItem.url ? (
+                    <div className="text-center py-4">
+                      <p className="text-muted">This cheat sheet is uploaded as a file.</p>
+                      <a href={`${API_URL}${selectedItem.url}`} target="_blank" rel="noreferrer" className="btn btn-primary btn-sm fw-bold">
+                        <i className="bi bi-download me-1.5"></i> Download Attachment
+                      </a>
+                    </div>
+                  ) : (
+                    <p className="text-muted italic">No content available for this cheat sheet.</p>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {selectedItem.type === 'practice' && (
             <div className="bg-white p-3 rounded mb-3 border shadow-sm">
               <h6 className="fw-bold text-dark mb-2"><i className="bi bi-book me-2"></i>Study Outline & Guide</h6>
               <div className="doc-scroll-area">
@@ -545,7 +2073,7 @@ const CourseDetail = () => {
                       style={{ fontSize: '0.65rem' }}
                       onClick={() => {
                         navigator.clipboard.writeText(lessonDetails.code);
-                        alert('Code copied to clipboard!');
+                        showAlert('Code copied to clipboard!', 'success');
                       }}
                     >
                       <i className="bi bi-clipboard me-1"></i>Copy
@@ -609,22 +2137,76 @@ const CourseDetail = () => {
 
           {/* D. QUIZ ASSESSMENTS INLINE SIMULATOR */}
           {selectedItem.topicType === 'assessment' && (
-            <div className="bg-white p-3 rounded mb-3 border shadow-sm">
-              <h6 className="fw-bold text-dark mb-2"><i className="bi bi-clipboard-check me-2"></i>Assessment Quiz Simulator</h6>
+            <div className="bg-white p-4 rounded mb-3 border shadow-sm mx-auto" style={{ maxWidth: '900px' }}>
+              <h6 className="fw-bold text-dark mb-3"><i className="bi bi-clipboard-check me-2"></i>Assessment Quiz Simulator</h6>
               
               {!activeQuiz ? (
-                <div className="p-3 text-center bg-light rounded border">
-                  <i className="bi bi-patch-question-fill text-primary display-6 mb-2 d-block"></i>
-                  <h6 className="fw-bold text-dark">{selectedItem.title}</h6>
-                  <div className="small text-secondary mb-3">
-                    Includes {selectedItem.questions} questions • {selectedItem.duration} Mins limit.
+                <div className="p-4 bg-light rounded border">
+                  <div className="row g-4 align-items-center">
+                    {/* Left Column: Start Simulator Action */}
+                    <div className="col-lg-6 border-end border-secondary border-opacity-15 pe-lg-4 text-center">
+                      <div className="bg-warning bg-opacity-10 text-warning-emphasis rounded-circle p-3 d-inline-flex align-items-center justify-content-center mb-3" style={{ width: '60px', height: '60px' }}>
+                        <i className="bi bi-question-diamond-fill fs-3"></i>
+                      </div>
+                      <h5 className="fw-bold text-dark mb-1">{selectedItem.title}</h5>
+                      <span className="badge bg-secondary-subtle text-secondary mb-3 px-2 py-1" style={{ fontSize: '10px' }}>MCQ ASSESSMENT CHECKPOINT</span>
+                      
+                      <div className="d-flex justify-content-center gap-4 mb-4">
+                        <div className="text-center">
+                          <span className="small text-muted d-block" style={{ fontSize: '11px' }}>Questions</span>
+                          <span className="fw-bold text-dark fs-6">{selectedItem.questions} MCQs</span>
+                        </div>
+                        <div className="border-start" style={{ height: '35px' }}></div>
+                        <div className="text-center">
+                          <span className="small text-muted d-block" style={{ fontSize: '11px' }}>Time Limit</span>
+                          <span className="fw-bold text-dark fs-6">{selectedItem.duration} Mins</span>
+                        </div>
+                      </div>
+
+                      <button 
+                        className="btn btn-sm btn-dark w-100 py-2.5 fw-bold rounded-3 shadow-sm d-flex align-items-center justify-content-center gap-2"
+                        onClick={() => startQuiz(selectedItem)}
+                      >
+                        Start Assessment Simulator <i className="bi bi-arrow-right-circle fs-6"></i>
+                      </button>
+                    </div>
+
+                    {/* Right Column: Simulator Guidelines */}
+                    <div className="col-lg-6 ps-lg-4">
+                      <h6 className="fw-bold text-dark mb-3 d-flex align-items-center gap-1.5" style={{ fontSize: '0.86rem' }}>
+                        <i className="bi bi-shield-exclamation text-warning-emphasis"></i> Simulator Guidelines & Rules
+                      </h6>
+                      <ul className="list-unstyled mb-0 d-flex flex-column gap-3 small text-secondary">
+                        <li className="d-flex align-items-start gap-2.5">
+                          <div className="bg-light-subtle rounded p-1 border">
+                            <i className="bi bi-clock-history text-secondary fs-6"></i>
+                          </div>
+                          <div>
+                            <strong className="text-dark d-block">Automatic Submission</strong>
+                            If the timer runs out, your active selections will be submitted automatically.
+                          </div>
+                        </li>
+                        <li className="d-flex align-items-start gap-2.5">
+                          <div className="bg-light-subtle rounded p-1 border">
+                            <i className="bi bi-check2-circle text-success fs-6"></i>
+                          </div>
+                          <div>
+                            <strong className="text-dark d-block">Passing Score</strong>
+                            Aim for at least 70% correct answers to pass the module checkpoint.
+                          </div>
+                        </li>
+                        <li className="d-flex align-items-start gap-2.5">
+                          <div className="bg-light-subtle rounded p-1 border">
+                            <i className="bi bi-arrow-repeat text-info fs-6"></i>
+                          </div>
+                          <div>
+                            <strong className="text-dark d-block">Retake Policy</strong>
+                            You can retake this simulator as many times as needed to master the concepts.
+                          </div>
+                        </li>
+                      </ul>
+                    </div>
                   </div>
-                  <button 
-                    className="btn btn-sm btn-dark fw-bold px-4"
-                    onClick={() => startQuiz(selectedItem)}
-                  >
-                    Start Assessment Simulator <i className="bi bi-arrow-right-circle ms-1"></i>
-                  </button>
                 </div>
               ) : (
                 <div>
@@ -640,38 +2222,142 @@ const CourseDetail = () => {
                           <button className="btn btn-sm btn-outline-dark" onClick={() => setActiveQuiz(null)}>Cancel</button>
                         </div>
                       ) : (
-                        <div style={{ maxHeight: '350px', overflowY: 'auto', paddingRight: '8px' }}>
-                          {quizQuestions.map((q, idx) => {
+                        <div>
+                          {/* Top bar with progress and timer */}
+                          <div className="d-flex justify-content-between align-items-center mb-3 bg-light p-2.5 rounded border">
+                            <span className="small fw-semibold text-secondary">
+                              Question {currentQuizQuestionIdx + 1} of {quizQuestions.length}
+                            </span>
+                            <div className={`d-flex align-items-center gap-1.5 fw-bold small ${quizTimeLeft < 60 ? 'text-danger text-blink' : 'text-dark'}`}>
+                              <i className="bi bi-stopwatch-fill fs-6"></i>
+                              <span>{formatTime(quizTimeLeft)}</span>
+                            </div>
+                          </div>
+
+                          {/* Render the single current question */}
+                          {(() => {
+                            const q = quizQuestions[currentQuizQuestionIdx];
                             const opts = Array.isArray(q.options) ? q.options : (typeof q.options === 'string' ? JSON.parse(q.options) : []);
+                            const isChecked = !!quizCheckedQuestions[currentQuizQuestionIdx];
+                            const selectedOpt = quizAnswers[currentQuizQuestionIdx];
+                            
                             return (
-                              <div key={q.id || idx} className="card border p-2.5 mb-2.5 bg-light shadow-none">
-                                <h6 className="fw-bold text-dark mb-2 small">Q{idx + 1}. {q.question}</h6>
-                                <div>
-                                  {opts.map((opt, optIdx) => (
-                                    <button
-                                      key={optIdx}
-                                      type="button"
-                                      className={`quiz-option-btn py-1.5 px-3 mb-1.5 ${quizAnswers[idx] === optIdx ? 'selected' : ''}`}
-                                      style={{ fontSize: '0.8rem' }}
-                                      onClick={() => selectQuizOption(idx, optIdx)}
-                                    >
-                                      {opt}
-                                    </button>
-                                  ))}
+                              <div className="card border p-3.5 mb-3 bg-light shadow-none">
+                                <h6 className="fw-bold text-dark mb-3">Q{currentQuizQuestionIdx + 1}. {q.question}</h6>
+                                <div className="d-flex flex-column gap-2 mb-3">
+                                  {opts.map((opt, optIdx) => {
+                                    const isCorrect = q.correct_option === optIdx;
+                                    const isSelected = selectedOpt === optIdx;
+                                    
+                                    let btnClass = 'bg-white text-secondary';
+                                    let icon = <i className="bi bi-circle text-muted me-2"></i>;
+                                    
+                                    if (isChecked) {
+                                      if (isCorrect) {
+                                        btnClass = 'bg-success bg-opacity-10 border-success text-success fw-bold';
+                                        icon = <i className="bi bi-check-circle-fill text-success me-2"></i>;
+                                      } else if (isSelected) {
+                                        btnClass = 'bg-danger bg-opacity-10 border-danger text-danger fw-bold';
+                                        icon = <i className="bi bi-x-circle-fill text-danger me-2"></i>;
+                                      } else {
+                                        btnClass = 'bg-white text-secondary opacity-60';
+                                      }
+                                    } else if (isSelected) {
+                                      btnClass = 'border-primary text-primary fw-bold';
+                                      icon = <i className="bi bi-record-circle-fill text-primary me-2"></i>;
+                                    }
+                                    
+                                    return (
+                                      <button
+                                        key={optIdx}
+                                        type="button"
+                                        className={`btn btn-sm text-start py-2.5 px-3 border ${btnClass}`}
+                                        disabled={isChecked}
+                                        onClick={() => {
+                                          setQuizAnswers(prev => ({
+                                            ...prev,
+                                            [currentQuizQuestionIdx]: optIdx
+                                          }));
+                                        }}
+                                      >
+                                        {icon}
+                                        {opt}
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+
+                                {/* Explanation below options */}
+                                {isChecked && q.explanation && (
+                                  <div className="p-3 bg-white rounded border-start border-3 border-info small text-secondary mb-3 text-start">
+                                    <strong className="text-info d-block mb-1"><i className="bi bi-info-circle-fill me-1"></i>Explanation:</strong>
+                                    {q.explanation}
+                                  </div>
+                                )}
+
+                                {/* Action Buttons */}
+                                <div className="d-flex justify-content-between align-items-center mt-3 pt-3 border-top">
+                                  <div>
+                                    {!isChecked ? (
+                                      <button
+                                        type="button"
+                                        className="btn btn-dark btn-sm fw-bold px-4"
+                                        disabled={selectedOpt === undefined}
+                                        onClick={() => {
+                                          setQuizCheckedQuestions(prev => ({
+                                            ...prev,
+                                            [currentQuizQuestionIdx]: true
+                                          }));
+                                        }}
+                                      >
+                                        Check Answer
+                                      </button>
+                                    ) : (
+                                      <span className="small text-muted fw-semibold">
+                                        {selectedOpt === q.correct_option ? (
+                                          <span className="text-success"><i className="bi bi-check-lg me-1"></i>Correct!</span>
+                                        ) : (
+                                          <span className="text-danger"><i className="bi bi-x-lg me-1"></i>Incorrect</span>
+                                        )}
+                                      </span>
+                                    )}
+                                  </div>
+
+                                  <div className="d-flex gap-2">
+                                    {currentQuizQuestionIdx > 0 && (
+                                      <button
+                                        type="button"
+                                        className="btn btn-outline-secondary btn-sm fw-bold"
+                                        onClick={() => setCurrentQuizQuestionIdx(prev => prev - 1)}
+                                      >
+                                        Previous
+                                      </button>
+                                    )}
+                                    
+                                    {currentQuizQuestionIdx < quizQuestions.length - 1 ? (
+                                      <button
+                                        type="button"
+                                        className="btn btn-primary btn-sm fw-bold"
+                                        disabled={!isChecked}
+                                        onClick={() => setCurrentQuizQuestionIdx(prev => prev + 1)}
+                                      >
+                                        Next Question <i className="bi bi-arrow-right ms-1"></i>
+                                      </button>
+                                    ) : (
+                                      <button
+                                        type="button"
+                                        className="btn btn-success btn-sm fw-bold px-4"
+                                        disabled={!isChecked}
+                                        onClick={submitQuiz}
+                                      >
+                                        Submit Test <i className="bi bi-check2-circle ms-1"></i>
+                                      </button>
+                                    )}
+                                  </div>
                                 </div>
                               </div>
                             );
-                          })}
-                          
-                          <div className="text-end mt-3">
-                            <button 
-                              className="btn btn-primary btn-sm shadow fw-bold px-4"
-                              onClick={submitQuiz}
-                              disabled={Object.keys(quizAnswers).length < quizQuestions.length}
-                            >
-                              Submit Test
-                            </button>
-                          </div>
+                          })()}
                         </div>
                       )}
                     </div>
@@ -693,7 +2379,32 @@ const CourseDetail = () => {
                           </div>
                         </div>
                       </div>
-                      <button className="btn btn-dark btn-sm px-4" onClick={() => setActiveQuiz(null)}>
+
+                      <div className="text-start mt-4 border-top pt-4" style={{ maxHeight: '400px', overflowY: 'auto', paddingRight: '6px' }}>
+                        <h6 className="fw-bold text-dark mb-3">Answer Key & Explanations Review:</h6>
+                        {quizQuestions.map((q, idx) => {
+                          const isCorrect = quizAnswers[idx] === q.correct_option;
+                          const opts = Array.isArray(q.options) ? q.options : (typeof q.options === 'string' ? JSON.parse(q.options) : []);
+                          return (
+                            <div key={idx} className={`p-3 rounded border mb-2.5 ${isCorrect ? 'bg-success bg-opacity-10 border-success' : 'bg-danger bg-opacity-10 border-danger'}`}>
+                              <h6 className="fw-bold text-dark small mb-1.5">Q{idx + 1}. {q.question}</h6>
+                              <div className="small text-secondary mb-2">
+                                Your answer: <strong className={isCorrect ? 'text-success' : 'text-danger'}>{opts[quizAnswers[idx]] || 'Unanswered'}</strong>
+                                {!isCorrect && (
+                                  <div className="mt-1">Correct answer: <strong className="text-success">{opts[q.correct_option]}</strong></div>
+                                )}
+                              </div>
+                              {q.explanation && (
+                                <div className="p-2.5 bg-white bg-opacity-70 rounded border-start border-3 border-info small text-secondary mt-1">
+                                  <strong className="text-info"><i className="bi bi-info-circle-fill me-1"></i>Explanation:</strong> {q.explanation}
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+
+                      <button className="btn btn-dark btn-sm px-4 mt-3" onClick={() => setActiveQuiz(null)}>
                         Finish Simulator
                       </button>
                     </div>
@@ -703,82 +2414,843 @@ const CourseDetail = () => {
             </div>
           )}
 
-        </div>
-
-        {/* Sub tabs: notepad & resources */}
-        <div className="player-tabs mt-auto">
-          <button 
-            className={`player-tab-btn ${activePlayerTab === 'overview' ? 'active' : ''}`}
-            onClick={() => setActivePlayerTab('overview')}
-          >
-            Lesson Overview
-          </button>
-          <button 
-            className={`player-tab-btn ${activePlayerTab === 'notes' ? 'active' : ''}`}
-            onClick={() => setActivePlayerTab('notes')}
-          >
-            Notepad Notes
-          </button>
-          <button 
-            className={`player-tab-btn ${activePlayerTab === 'resources' ? 'active' : ''}`}
-            onClick={() => setActivePlayerTab('resources')}
-          >
-            Lesson Resources
-          </button>
-        </div>
-
-        <div className="mt-3">
-          {activePlayerTab === 'overview' && (
-            <p className="small text-secondary mb-0">{lessonDetails.description}</p>
-          )}
-          {activePlayerTab === 'notes' && (
-            <div>
-              <textarea
-                className="notes-textarea"
-                placeholder="Type your notes here..."
-                value={lessonNotes[selectedItem.id] !== undefined ? lessonNotes[selectedItem.id] : lessonDetails.notes}
-                onChange={(e) => {
-                  setLessonNotes(prev => ({
-                    ...prev,
-                    [selectedItem.id]: e.target.value
-                  }));
-                }}
-              />
-              <div className="text-end mt-1">
-                <span className="text-muted" style={{ fontSize: '0.72rem' }}>Saved locally during session</span>
+          {/* E. CODING PRACTICE PLAYGROUND */}
+          {selectedItem.topicType === 'coding_practice' && (
+            <div className="bg-white p-3 rounded mb-3 border shadow-sm" style={{ minHeight: '600px' }}>
+              <div className="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom">
+                <h6 className="fw-bold text-dark mb-0">
+                  <i className="bi bi-code-slash me-2 text-success"></i>
+                  Coding Practice: {selectedItem.title}
+                </h6>
+                <span className="badge bg-dark text-uppercase">
+                  {(selectedItem.language || '').toLowerCase() === 'web' 
+                    ? 'Web (HTML/CSS/JS)' 
+                    : ((selectedItem.language || '').toLowerCase() === 'javascript' || (selectedItem.language || '').toLowerCase() === 'js'
+                      ? 'JavaScript (Node.js)'
+                      : ((selectedItem.language || '').toLowerCase() === 'java' ? 'Java' : 'Python'))}
+                </span>
               </div>
-            </div>
-          )}
-          {activePlayerTab === 'resources' && (
-            <div>
-              {selectedItem.url ? (
-                <div className="d-flex align-items-center justify-content-between p-2 rounded border bg-white shadow-sm">
-                  <div className="d-flex align-items-center gap-2">
-                    <i className="bi bi-file-earmark-arrow-down-fill text-primary fs-5"></i>
-                    <div>
-                      <div className="fw-bold small text-dark">Lesson Resource Sheet</div>
-                      <div className="text-muted" style={{ fontSize: '0.72rem' }}>Format: {selectedItem.type === 'video' ? 'MP4 Video' : selectedItem.type === 'project' ? 'ZIP Package' : 'PDF Study Sheet'}</div>
-                    </div>
+
+              {loadingCodingQuestions ? (
+                <div className="d-flex justify-content-center align-items-center py-5">
+                  <div className="spinner-border text-success" role="status">
+                    <span className="visually-hidden">Loading questions...</span>
                   </div>
-                  <a 
-                    href={getWorkingUrl(selectedItem.url)} 
-                    download 
-                    target="_blank" 
-                    rel="noreferrer"
-                    className="btn btn-sm btn-outline-dark fw-bold"
-                  >
-                    <i className="bi bi-download me-1"></i>Download
-                  </a>
+                </div>
+              ) : codingQuestions.length === 0 ? (
+                <div className="alert alert-warning text-center">
+                  <i className="bi bi-exclamation-triangle-fill me-2"></i>
+                  No questions configured for this coding practice yet.
                 </div>
               ) : (
-                <span className="text-muted small">No attachment documents for this lesson.</span>
+                <div className="d-flex flex-column h-100">
+                  {/* Questions Tab Pill Bar */}
+                  <ul className="nav nav-tabs mb-3" style={{ fontSize: '0.86rem' }}>
+                    {codingQuestions.map((q, idx) => {
+                      const output = runOutputs[q.id];
+                      const passed = (selectedItem.language || '').toLowerCase() === 'python' ? (output && output.success) : true;
+                      return (
+                        <li className="nav-item" key={q.id}>
+                          <button
+                            type="button"
+                            className={`nav-link fw-bold ${activeQuestionIdx === idx ? 'active text-success' : 'text-secondary'}`}
+                            onClick={() => setActiveQuestionIdx(idx)}
+                          >
+                            Q{idx + 1}: {q.title}
+                            {(selectedItem.language || '').toLowerCase() === 'python' && output && (
+                              <i className={`bi ${passed ? 'bi-check-circle-fill text-success' : 'bi-x-circle-fill text-danger'} ms-2`}></i>
+                            )}
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+
+                  {/* Active Question Workspace */}
+                  {(() => {
+                    const q = codingQuestions[activeQuestionIdx];
+                    if (!q) return null;
+                    const codes = studentCodes[q.id] || { html: '', css: '', js: '', python: '', java: '' };
+                    const output = runOutputs[q.id] || { stdout: '', success: null, testResults: [] };
+                    const langLower = (selectedItem.language || '').toLowerCase();
+                    const isJsLang = langLower === 'javascript' || langLower === 'js';
+                    const isJavaLang = langLower === 'java';
+                    const isPythonLang = langLower === 'python';
+
+                    return (
+                      <div className="row g-4" style={{ minHeight: '740px' }}>
+                        {/* Left Pane: Full-Height Problem Description */}
+                        <div className="col-lg-6 col-12 d-flex flex-column">
+                          <div className="card shadow-sm border border-secondary border-opacity-10 rounded-3 h-100 d-flex flex-column" style={{ backgroundColor: 'var(--card-bg, #ffffff)' }}>
+                            <div className="card-header bg-dark text-white py-2.5 px-3 rounded-top-3 d-flex justify-content-between align-items-center">
+                              <span className="fw-bold small d-flex align-items-center">
+                                <i className="bi bi-file-earmark-text me-2 text-info"></i>Problem Description
+                              </span>
+                              <span className="badge bg-success fw-bold px-2.5 py-1">
+                                Question {activeQuestionIdx + 1}
+                              </span>
+                            </div>
+                            <div className="card-body p-3 overflow-auto flex-grow-1" style={{ maxHeight: '680px' }}>
+                              <h5 className="fw-bold mb-3 text-dark">{q.title}</h5>
+                              <div className="text-secondary small mb-0" style={{ lineHeight: '1.6', fontSize: '0.86rem' }} dangerouslySetInnerHTML={{ __html: q.description }} />
+
+                              {/* Target Design Reference Mockup Image */}
+                              {q.reference_image && (
+                                <div className="mt-3 p-3 rounded-3 border bg-light shadow-xs">
+                                  <div className="d-flex justify-content-between align-items-center mb-2">
+                                    <span className="fw-bold small text-dark d-flex align-items-center">
+                                      <i className="bi bi-image-fill text-primary me-1.5 fs-6"></i>Target Design Mockup
+                                    </span>
+                                    <span className="badge bg-primary-subtle text-primary fw-bold" style={{ fontSize: '9px' }}>Reference Design</span>
+                                  </div>
+                                  <div className="text-center overflow-hidden rounded border bg-white p-2">
+                                    <a href={q.reference_image} target="_blank" rel="noreferrer" title="Click to view full resolution mockup in new tab">
+                                      <img 
+                                        src={q.reference_image} 
+                                        alt="Target Design Reference" 
+                                        className="img-fluid rounded shadow-sm"
+                                        style={{ maxHeight: '350px', objectFit: 'contain' }}
+                                      />
+                                    </a>
+                                    <div className="mt-1.5 text-secondary font-monospace" style={{ fontSize: '10px' }}>
+                                      <i className="bi bi-zoom-in me-1"></i>Click image to view full resolution
+                                    </div>
+                                  </div>
+                                </div>
+                              )}
+
+                              {/* Input/Output Formats & Constraints */}
+                              {q.input_format && (
+                                <div className="mt-4">
+                                  <strong className="text-dark small d-block mb-1 font-monospace" style={{ fontSize: '0.76rem' }}>Input Format:</strong>
+                                  <div className="bg-light p-2 rounded border small text-secondary font-monospace" style={{ fontSize: '0.78rem' }}>
+                                    {q.input_format}
+                                  </div>
+                                </div>
+                              )}
+                              {q.output_format && (
+                                <div className="mt-3">
+                                  <strong className="text-dark small d-block mb-1 font-monospace" style={{ fontSize: '0.76rem' }}>Output Format:</strong>
+                                  <div className="bg-light p-2 rounded border small text-secondary font-monospace" style={{ fontSize: '0.78rem' }}>
+                                    {q.output_format}
+                                  </div>
+                                </div>
+                              )}
+                              {q.constraints && (
+                                <div className="mt-3">
+                                  <strong className="text-dark small d-block mb-1 font-monospace" style={{ fontSize: '0.76rem' }}>Constraints:</strong>
+                                  <div className="bg-light p-2 rounded border small text-secondary font-monospace" style={{ fontSize: '0.78rem' }}>
+                                    {q.constraints}
+                                  </div>
+                                </div>
+                              )}
+
+                              {/* Example Cases */}
+                              {(() => {
+                                const parsedExamples = typeof q.examples === 'string' ? JSON.parse(q.examples) : (q.examples || []);
+                                if (parsedExamples.length === 0) return null;
+                                return (
+                                  <div className="mt-4 border-top pt-3">
+                                    <strong className="text-dark small d-block mb-2.5 font-monospace" style={{ fontSize: '0.8rem' }}>Example Cases:</strong>
+                                    <div className="d-flex flex-column gap-3">
+                                      {parsedExamples.map((ex, exIdx) => (
+                                        <div key={exIdx} className="bg-light p-3 rounded border small text-secondary">
+                                          <div className="mb-2">
+                                            <span className="fw-bold text-dark font-monospace" style={{ fontSize: '0.74rem' }}>Example {exIdx + 1}:</span>
+                                          </div>
+                                          <div className="font-monospace text-dark" style={{ fontSize: '0.74rem', lineHeight: '1.6' }}>
+                                            <div><strong>Input:</strong> <code>{ex.input}</code></div>
+                                            <div><strong>Output:</strong> <code>{ex.output}</code></div>
+                                            {ex.explanation && (
+                                              <div className="mt-2 text-secondary"><strong>Explanation:</strong> {ex.explanation}</div>
+                                            )}
+                                          </div>
+                                        </div>
+                                      ))}
+                                    </div>
+                                  </div>
+                                );
+                              })()}
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Right Pane: Code Editor & Test Cases Console */}
+                        <div className="col-lg-6 col-12 d-flex flex-column gap-3">
+                          {/* Code Editor */}
+                          <div className="card shadow-sm border border-secondary border-opacity-10 rounded-3 overflow-hidden d-flex flex-column" style={{ height: langLower === 'web' ? '820px' : '420px' }}>
+                            {langLower === 'web' ? (
+                              <div className="d-flex flex-column h-100 flex-grow-1">
+                                {/* Web IDE Tabs */}
+                                <div className="bg-dark text-light p-2 border-bottom border-secondary d-flex justify-content-between align-items-center">
+                                  <div className="btn-group btn-group-sm">
+                                    {['html', 'css', 'js'].map(lang => (
+                                      <button
+                                        key={lang}
+                                        className={`btn btn-sm ${subtopicActiveTab === lang ? 'btn-secondary fw-bold text-white' : 'btn-dark text-white text-opacity-50'}`}
+                                        onClick={() => setSubtopicActiveTab(lang)}
+                                      >
+                                        {lang.toUpperCase()}
+                                      </button>
+                                    ))}
+                                  </div>
+                                  <span className="small text-white text-opacity-50 font-monospace" style={{ fontSize: '0.7rem' }}>
+                                    {subtopicActiveTab === 'html' ? 'index.html' : subtopicActiveTab === 'css' ? 'style.css' : 'script.js'}
+                                  </span>
+                                </div>
+
+                                <div className="flex-grow-1" style={{ height: '380px' }}>
+                                  <Editor
+                                    height="100%"
+                                    language={subtopicActiveTab === 'js' ? 'javascript' : subtopicActiveTab}
+                                    theme={editorTheme}
+                                    value={codes[subtopicActiveTab] || ''}
+                                    onChange={(val) => {
+                                      setStudentCodes(prev => ({
+                                        ...prev,
+                                        [q.id]: {
+                                          ...codes,
+                                          [subtopicActiveTab]: val || ''
+                                        }
+                                      }));
+                                    }}
+                                    options={{
+                                      minimap: { enabled: false },
+                                      fontSize: 14,
+                                      automaticLayout: true,
+                                      wordWrap: 'on',
+                                      scrollBeyondLastLine: false,
+                                      padding: { top: 10 }
+                                    }}
+                                  />
+                                </div>
+
+                                {/* IFrame Preview */}
+                                <div className="p-2 bg-light border-bottom d-flex align-items-center justify-content-between">
+                                  <span className="small fw-bold text-secondary d-flex align-items-center" style={{ fontSize: '0.76rem' }}>
+                                    <i className="bi bi-eye me-1.5 text-primary"></i>Live Render Preview
+                                  </span>
+                                  <button 
+                                    type="button"
+                                    className="btn btn-sm btn-link text-decoration-none text-muted p-0"
+                                    onClick={() => setIsFullscreenResponsiveModal(true)}
+                                    title="Fullscreen Preview"
+                                  >
+                                    <i className="bi bi-arrows-angle-expand fs-6"></i>
+                                  </button>
+                                </div>
+                                <div className="bg-white overflow-hidden shadow-inner flex-grow-1" style={{ height: '380px' }}>
+                                  <iframe
+                                    srcDoc={getIframeSrcDoc(q.id)}
+                                    title="Web Preview"
+                                    className="w-100 h-100 border-0"
+                                    sandbox="allow-scripts"
+                                  />
+                                </div>
+
+                                {/* Fullscreen Responsive Tester Overlay Modal */}
+                                {isFullscreenResponsiveModal && (
+                                  <div className="modal-backdrop-custom d-flex flex-column position-fixed top-0 start-0 w-100 h-100 bg-dark bg-opacity-75" style={{ zIndex: 9999, backdropFilter: 'blur(4px)' }}>
+                                    <div className="bg-dark text-white p-3 d-flex justify-content-between align-items-center border-bottom border-secondary border-opacity-30">
+                                      <div className="d-flex align-items-center gap-3">
+                                        <h6 className="fw-bold mb-0 text-info d-flex align-items-center gap-2">
+                                          <i className="bi bi-aspect-ratio-fill"></i> Responsive Viewport Tester
+                                        </h6>
+                                        <span className="badge bg-secondary font-monospace" style={{ fontSize: '11px' }}>
+                                          {previewViewportDevice === 'mobile' ? 'Mobile Viewport (375px)' : previewViewportDevice === 'tablet' ? 'Tablet Viewport (768px)' : previewViewportDevice === 'laptop' ? 'Laptop Viewport (1024px)' : 'Full Viewport (100%)'}
+                                        </span>
+                                      </div>
+
+                                      <div className="d-flex align-items-center gap-2">
+                                        <div className="btn-group border border-secondary rounded overflow-hidden">
+                                          <button 
+                                            type="button"
+                                            className={`btn btn-sm ${previewViewportDevice === 'mobile' ? 'btn-primary' : 'btn-dark text-white-50'}`}
+                                            onClick={() => setPreviewViewportDevice('mobile')}
+                                          >
+                                            <i className="bi bi-phone me-1.5"></i>Mobile (375px)
+                                          </button>
+                                          <button 
+                                            type="button"
+                                            className={`btn btn-sm ${previewViewportDevice === 'tablet' ? 'btn-primary' : 'btn-dark text-white-50'}`}
+                                            onClick={() => setPreviewViewportDevice('tablet')}
+                                          >
+                                            <i className="bi bi-tablet me-1.5"></i>Tablet (768px)
+                                          </button>
+                                          <button 
+                                            type="button"
+                                            className={`btn btn-sm ${previewViewportDevice === 'laptop' ? 'btn-primary' : 'btn-dark text-white-50'}`}
+                                            onClick={() => setPreviewViewportDevice('laptop')}
+                                          >
+                                            <i className="bi bi-laptop me-1.5"></i>Laptop (1024px)
+                                          </button>
+                                          <button 
+                                            type="button"
+                                            className={`btn btn-sm ${previewViewportDevice === 'full' ? 'btn-primary' : 'btn-dark text-white-50'}`}
+                                            onClick={() => setPreviewViewportDevice('full')}
+                                          >
+                                            <i className="bi bi-display me-1.5"></i>Full (100%)
+                                          </button>
+                                        </div>
+
+                                        <button 
+                                          type="button"
+                                          className="btn btn-outline-light btn-sm ms-3"
+                                          onClick={() => setIsFullscreenResponsiveModal(false)}
+                                        >
+                                          <i className="bi bi-x-lg me-1"></i> Close
+                                        </button>
+                                      </div>
+                                    </div>
+
+                                    <div className="flex-grow-1 p-4 d-flex justify-content-center align-items-center overflow-auto" style={{ backgroundColor: '#0f172a' }}>
+                                      <div 
+                                        className="h-100 bg-white shadow-2xl rounded overflow-hidden transition-all position-relative border border-secondary border-opacity-40"
+                                        style={{
+                                          width: previewViewportDevice === 'mobile' ? '375px' : previewViewportDevice === 'tablet' ? '768px' : previewViewportDevice === 'laptop' ? '1024px' : '100%',
+                                          maxWidth: '100%'
+                                        }}
+                                      >
+                                        <iframe
+                                          srcDoc={getIframeSrcDoc(q.id)}
+                                          title="Fullscreen Web Preview"
+                                          className="w-100 h-100 border-0"
+                                          sandbox="allow-scripts"
+                                        />
+                                      </div>
+                                    </div>
+                                  </div>
+                                )}
+                              </div>
+                            ) : (
+                              <div className="d-flex flex-column h-100 flex-grow-1">
+                                <div className="bg-dark text-light p-2 border-bottom border-secondary d-flex justify-content-between align-items-center">
+                                  <span className="small font-monospace text-white text-opacity-80" style={{ fontSize: '0.74rem' }}>
+                                    <i className={`bi ${isJsLang ? 'bi-filetype-js text-warning' : (isJavaLang ? 'bi-filetype-java text-danger' : 'bi-filetype-py text-warning')} me-1.5`}></i>
+                                    {isJsLang ? 'solution.js' : (isJavaLang ? 'Main.java' : 'solution.py')}
+                                  </span>
+                                  {isPythonLang && isPyodideLoading && (
+                                    <div className="d-flex align-items-center gap-1.5">
+                                      <span className="spinner-border spinner-border-sm text-warning" role="status" style={{ width: '12px', height: '12px' }}></span>
+                                      <span className="small text-warning" style={{ fontSize: '0.7rem' }}>Runtime Loading...</span>
+                                    </div>
+                                  )}
+                                </div>
+
+                                <div className="flex-grow-1" style={{ height: '360px' }}>
+                                  <Editor
+                                    height="100%"
+                                    language={isJsLang ? 'javascript' : (isJavaLang ? 'java' : 'python')}
+                                    theme={editorTheme}
+                                    value={(isJsLang ? codes.js : (isJavaLang ? codes.java : codes.python)) || ''}
+                                    onChange={(val) => {
+                                      setStudentCodes(prev => ({
+                                        ...prev,
+                                        [q.id]: {
+                                          ...codes,
+                                          [isJsLang ? 'js' : (isJavaLang ? 'java' : 'python')]: val || ''
+                                        }
+                                      }));
+                                    }}
+                                    options={{
+                                      minimap: { enabled: false },
+                                      fontSize: 14,
+                                      automaticLayout: true,
+                                      wordWrap: 'on',
+                                      scrollBeyondLastLine: false,
+                                      padding: { top: 10 }
+                                    }}
+                                  />
+                                </div>
+                              </div>
+                            )}
+                          </div>
+
+                          {/* Test Cases Console & Custom Test (HackerRank Layout) */}
+                          <div className="card shadow-sm border border-secondary border-opacity-10 rounded-3 flex-grow-1 d-flex flex-column" style={{ minHeight: '280px', maxHeight: '340px' }}>
+                            <div className="card-header bg-dark text-white p-0 rounded-top-3 border-bottom border-secondary border-opacity-20">
+                              <div className="nav nav-tabs border-0" id="ide-left-tabs" role="tablist">
+                                <button
+                                  className={`nav-link text-white border-0 py-2 px-3 fw-bold rounded-top-3 ${activeIdeTab === 'testcases' ? 'bg-secondary bg-opacity-20 text-info border-bottom border-2 border-info' : 'text-white text-opacity-50'}`}
+                                  onClick={() => setActiveIdeTab('testcases')}
+                                  type="button"
+                                >
+                                  <i className="bi bi-shield-check me-1.5 text-warning"></i>Test Cases
+                                </button>
+                                <button
+                                  className={`nav-link text-white border-0 py-2 px-3 fw-bold rounded-top-3 ${activeIdeTab === 'console' ? 'bg-secondary bg-opacity-20 text-info border-bottom border-2 border-info' : 'text-white text-opacity-50'}`}
+                                  onClick={() => setActiveIdeTab('console')}
+                                  type="button"
+                                >
+                                  <i className="bi bi-terminal me-1.5 text-info"></i>Console Output
+                                </button>
+                                <button
+                                  className={`nav-link text-white border-0 py-2 px-3 fw-bold rounded-top-3 ${activeIdeTab === 'customtest' ? 'bg-secondary bg-opacity-20 text-info border-bottom border-2 border-info' : 'text-white text-opacity-50'}`}
+                                  onClick={() => setActiveIdeTab('customtest')}
+                                  type="button"
+                                >
+                                  <i className="bi bi-play-circle me-1.5 text-success"></i>Custom Test
+                                </button>
+                              </div>
+                            </div>
+                            
+                            <div className="card-body p-3 flex-grow-1 overflow-auto d-flex flex-column" style={{ maxHeight: '280px' }}>
+                              {activeIdeTab === 'testcases' && (
+                                <div className="d-flex flex-column gap-2 flex-grow-1">
+                                  {q.test_cases && (typeof q.test_cases === 'string' ? JSON.parse(q.test_cases) : q.test_cases).length > 0 ? (
+                                    <>
+                                      {output.testResults && output.testResults.length > 0 ? (
+                                        <div className="d-flex flex-column gap-3">
+                                          {output.testResults.map((tr, idx) => (
+                                            <div key={idx} className="card border rounded-3 shadow-sm" style={{ borderColor: tr.success ? 'rgba(25, 135, 84, 0.2)' : 'rgba(220, 53, 69, 0.2)' }}>
+                                              <div className={`card-header d-flex justify-content-between align-items-center py-2 px-3 rounded-top-3 ${tr.success ? 'bg-success bg-opacity-10 text-success' : 'bg-danger bg-opacity-10 text-danger'}`}>
+                                                <span className="fw-bold small d-flex align-items-center" style={{ fontSize: '0.8rem' }}>
+                                                  <i className={`bi ${tr.success ? 'bi-check-circle-fill' : 'bi-x-circle-fill'} me-2`}></i>
+                                                  Test Case #{idx + 1}
+                                                </span>
+                                                <span className={`badge ${tr.success ? 'bg-success' : 'bg-danger'}`} style={{ fontSize: '0.7rem' }}>
+                                                  {tr.success ? 'Passed' : 'Failed'}
+                                                </span>
+                                              </div>
+                                              <div className="card-body p-3 bg-white rounded-bottom-3">
+                                                <div className="d-flex flex-column gap-2.5">
+                                                  <div>
+                                                    <span className="text-secondary small d-block mb-1 font-monospace" style={{ fontSize: '0.72rem' }}>Input (ip):</span>
+                                                    <pre className="bg-light p-2 rounded border font-monospace text-dark mb-0 small" style={{ fontSize: '0.78rem', whiteSpace: 'pre-wrap' }}>{tr.input}</pre>
+                                                  </div>
+                                                  <div className="row g-2">
+                                                    <div className="col-md-6 col-12">
+                                                      <span className="text-secondary small d-block mb-1 font-monospace" style={{ fontSize: '0.72rem' }}>Expected Output (op):</span>
+                                                      <pre className="bg-light p-2 rounded border font-monospace text-dark mb-0 small" style={{ fontSize: '0.78rem', whiteSpace: 'pre-wrap' }}>{tr.expected}</pre>
+                                                    </div>
+                                                    <div className="col-md-6 col-12">
+                                                      <span className="text-secondary small d-block mb-1 font-monospace" style={{ fontSize: '0.72rem' }}>Actual Output:</span>
+                                                      <pre className={`p-2 rounded border font-monospace mb-0 small ${tr.success ? 'bg-success bg-opacity-10 text-success border-success border-opacity-30' : 'bg-danger bg-opacity-10 text-danger border-danger border-opacity-30'}`} style={{ fontSize: '0.78rem', whiteSpace: 'pre-wrap' }}>{tr.actual}</pre>
+                                                    </div>
+                                                  </div>
+                                                </div>
+                                              </div>
+                                            </div>
+                                          ))}
+                                        </div>
+                                      ) : (
+                                        <div className="d-flex flex-column gap-3">
+                                          {(() => {
+                                            const cases = typeof q.test_cases === 'string' ? JSON.parse(q.test_cases) : q.test_cases;
+                                            const publicCases = Array.isArray(cases) ? cases.filter(c => c.is_public !== false) : [];
+                                            if (publicCases.length === 0) {
+                                              return <div className="text-muted small p-3 text-center border rounded bg-light">No public test cases configured.</div>;
+                                            }
+                                            return publicCases.map((tc, tcIdx) => (
+                                              <div key={tcIdx} className="card border border-secondary border-opacity-15 rounded-3 shadow-none bg-light bg-opacity-20">
+                                                <div className="card-header py-2 px-3 bg-secondary bg-opacity-5 text-secondary border-bottom rounded-top-3">
+                                                  <span className="fw-bold small font-monospace" style={{ fontSize: '0.78rem' }}>
+                                                    <i className="bi bi-gear-fill me-2"></i>Test Case #{tcIdx + 1} (Public)
+                                                  </span>
+                                                </div>
+                                                <div className="card-body p-3 bg-white rounded-bottom-3">
+                                                  <div className="d-flex flex-column gap-2">
+                                                    <div>
+                                                      <span className="text-secondary small d-block mb-1 font-monospace" style={{ fontSize: '0.72rem' }}>Input (ip):</span>
+                                                      <pre className="bg-light p-2 rounded border font-monospace text-dark mb-0 small" style={{ fontSize: '0.78rem', whiteSpace: 'pre-wrap' }}>{tc.input}</pre>
+                                                    </div>
+                                                    <div>
+                                                      <span className="text-secondary small d-block mb-1 font-monospace" style={{ fontSize: '0.72rem' }}>Expected Output (op):</span>
+                                                      <pre className="bg-light p-2 rounded border font-monospace text-dark mb-0 small" style={{ fontSize: '0.78rem', whiteSpace: 'pre-wrap' }}>{tc.expected !== undefined ? tc.expected : tc.output}</pre>
+                                                    </div>
+                                                  </div>
+                                                </div>
+                                              </div>
+                                            ));
+                                          })()}
+                                          <div className="alert alert-info border-0 bg-info bg-opacity-10 text-info py-2.5 px-3 rounded-3 mt-2 small d-flex align-items-center">
+                                            <i className="bi bi-info-circle-fill me-2.5 fs-5"></i>
+                                            <span>Click <strong>Run Code</strong> to validate your logic against the test cases.</span>
+                                          </div>
+                                        </div>
+                                      )}
+                                    </>
+                                  ) : (
+                                    <div className="text-center py-5 my-auto text-muted border rounded bg-light bg-opacity-40">
+                                      <i className="bi bi-shield-fill-check display-6 text-muted text-opacity-40 mb-2"></i>
+                                      <p className="small mb-0">Web coding practice sandbox. Edit code and view live rendering below the editor.</p>
+                                    </div>
+                                  )}
+                                </div>
+                              )}
+                              
+                              {activeIdeTab === 'console' && (
+                                <div className="d-flex flex-column flex-grow-1 font-monospace bg-dark text-white rounded-3 p-3 position-relative" style={{ minHeight: '200px', fontSize: '0.82rem' }}>
+                                  <div className="position-absolute top-0 end-0 mt-2 me-2" style={{ zIndex: 5 }}>
+                                    <button 
+                                      type="button" 
+                                      className="btn btn-sm btn-outline-secondary py-0.5 px-2 border-0 text-white text-opacity-50"
+                                      onClick={() => {
+                                        setRunOutputs(prev => ({
+                                          ...prev,
+                                          [q.id]: { ...output, stdout: '' }
+                                        }));
+                                      }}
+                                    >
+                                      Clear
+                                    </button>
+                                  </div>
+                                  <div className="flex-grow-1 overflow-auto pe-2" style={{ maxHeight: '280px' }}>
+                                    <pre className="mb-0 text-white" style={{ whiteSpace: 'pre-wrap', fontFamily: 'monospace' }}>
+                                      {selectedItem.language === 'python' && isPyodideLoading ? '> Initializing Python environment...\n' : ''}
+                                      {selectedItem.language === 'python' && pyodideLoaded && !output.stdout ? '> Python environment ready. Write code and click Run.\n' : ''}
+                                      {output.stdout ? `> ${output.stdout}` : ''}
+                                    </pre>
+                                  </div>
+                                </div>
+                              )}
+
+                              {activeIdeTab === 'customtest' && (
+                                <div className="d-flex flex-column gap-3 flex-grow-1">
+                                  <div>
+                                    <label htmlFor="custom-test-input" className="form-label fw-bold text-dark mb-1 small">
+                                      Custom Input (ip)
+                                    </label>
+                                    <span className="text-secondary d-block mb-2 small" style={{ fontSize: '0.75rem' }}>
+                                      {selectedItem.language === 'python'
+                                        ? "Provide comma-separated arguments for your function, or a call expression. E.g., 5 or [1, 2], 3"
+                                        : "Provide comma-separated arguments for your function. E.g., 5 or [1, 2], 3"}
+                                    </span>
+                                    <textarea
+                                      id="custom-test-input"
+                                      className="form-control font-monospace bg-light border-secondary border-opacity-20 text-dark p-2.5 small"
+                                      rows="3"
+                                      placeholder="e.g. 5"
+                                      value={customInput}
+                                      onChange={(e) => setCustomInput(e.target.value)}
+                                      style={{ fontSize: '0.85rem', resize: 'none' }}
+                                    />
+                                  </div>
+
+                                  <div className="d-flex justify-content-between align-items-center">
+                                    <button
+                                      type="button"
+                                      className="btn btn-dark fw-bold d-flex align-items-center gap-2 px-3 py-1.5 small"
+                                      onClick={runCustomInput}
+                                      disabled={isRunningCustom || (selectedItem.language === 'python' && !pyodideLoaded)}
+                                    >
+                                      {isRunningCustom ? (
+                                        <>
+                                          <span className="spinner-border spinner-border-sm" role="status"></span>
+                                          Running Custom Test...
+                                        </>
+                                      ) : (
+                                        <>
+                                          <i className="bi bi-play-circle-fill text-success"></i>
+                                          Run Custom Test
+                                        </>
+                                      )}
+                                    </button>
+
+                                    {selectedItem.language === 'python' && !pyodideLoaded && (
+                                      <span className="small text-muted font-monospace" style={{ fontSize: '0.72rem' }}>
+                                        Python runtime loading...
+                                      </span>
+                                    )}
+                                  </div>
+
+                                  {customOutputs[q.id] && (
+                                    <div className="d-flex flex-column gap-3 mt-1 border-top pt-3">
+                                      <div className={`card border rounded-3 shadow-sm ${customOutputs[q.id].success ? 'border-success border-opacity-20' : 'border-danger border-opacity-20'}`}>
+                                        <div className={`card-header d-flex justify-content-between align-items-center py-2 px-3 rounded-top-3 ${customOutputs[q.id].success ? 'bg-success bg-opacity-10 text-success' : 'bg-danger bg-opacity-10 text-danger'}`}>
+                                          <span className="fw-bold small d-flex align-items-center" style={{ fontSize: '0.8rem' }}>
+                                            <i className={`bi ${customOutputs[q.id].success ? 'bi-check-circle-fill' : 'bi-x-circle-fill'} me-2`}></i>
+                                            Execution Result
+                                          </span>
+                                          <span className={`badge ${customOutputs[q.id].success ? 'bg-success' : 'bg-danger'}`} style={{ fontSize: '0.7rem' }}>
+                                            {customOutputs[q.id].success ? 'Success' : 'Error'}
+                                          </span>
+                                        </div>
+                                        <div className="card-body p-3 bg-white rounded-bottom-3">
+                                          <div className="d-flex flex-column gap-2.5">
+                                            {customOutputs[q.id].actual !== undefined && customOutputs[q.id].actual !== null && (
+                                              <div>
+                                                <span className="text-secondary small d-block mb-1 font-monospace" style={{ fontSize: '0.72rem' }}>Return Value (op):</span>
+                                                <pre className={`p-2 rounded border font-monospace mb-0 small ${customOutputs[q.id].success ? 'bg-success bg-opacity-10 text-success border-success border-opacity-30' : 'bg-danger bg-opacity-10 text-danger border-danger border-opacity-30'}`} style={{ fontSize: '0.78rem', whiteSpace: 'pre-wrap' }}>
+                                                  {customOutputs[q.id].actual}
+                                                </pre>
+                                              </div>
+                                            )}
+
+                                            {customOutputs[q.id].stdout && (
+                                              <div>
+                                                <span className="text-secondary small d-block mb-1 font-monospace" style={{ fontSize: '0.72rem' }}>Standard Output (Console):</span>
+                                                <pre className="bg-dark text-white p-2.5 rounded border font-monospace mb-0 small" style={{ fontSize: '0.78rem', whiteSpace: 'pre-wrap', maxHeight: '150px', overflowY: 'auto' }}>
+                                                  {customOutputs[q.id].stdout}
+                                                </pre>
+                                              </div>
+                                            )}
+
+                                            {customOutputs[q.id].error && (
+                                              <div>
+                                                <span className="text-danger small d-block mb-1 font-monospace" style={{ fontSize: '0.72rem' }}>Traceback / Error:</span>
+                                                <pre className="bg-danger bg-opacity-10 text-danger p-2.5 rounded border border-danger border-opacity-20 font-monospace mb-0 small" style={{ fontSize: '0.78rem', whiteSpace: 'pre-wrap' }}>
+                                                  {customOutputs[q.id].error}
+                                                </pre>
+                                              </div>
+                                            )}
+                                          </div>
+                                        </div>
+                                      </div>
+                                    </div>
+                                  )}
+                                </div>
+                              )}
+                            </div>
+                          </div>
+
+                          {/* Control Buttons */}
+                          <div className="d-flex justify-content-between align-items-center mt-1">
+                            <button
+                              type="button"
+                              className="btn btn-outline-dark fw-bold d-flex align-items-center gap-2 px-3 py-2"
+                              onClick={handleRunCode}
+                              disabled={isRunningCode || (selectedItem.language === 'python' && !pyodideLoaded)}
+                            >
+                              {isRunningCode ? (
+                                <><span className="spinner-border spinner-border-sm" role="status"></span>Running...</>
+                              ) : (
+                                <><i className="bi bi-play-fill"></i>Run Code</>
+                              )}
+                            </button>
+
+                            {/* Submit Practice Button */}
+                            <button
+                              type="button"
+                              className="btn btn-success fw-bold px-4 py-2 d-flex align-items-center gap-2 shadow"
+                              onClick={handleSubmitPractice}
+                            >
+                              <i className="bi bi-send-fill"></i>Submit Practice
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })()}
+                </div>
               )}
             </div>
           )}
+
         </div>
+
+        {/* Sub tabs: notepad & resources */}
+        {selectedItem.topicType !== 'assessment' && (
+          <>
+            <div className="player-tabs mt-auto">
+              <button 
+                className={`player-tab-btn ${activePlayerTab === 'overview' ? 'active' : ''}`}
+                onClick={() => setActivePlayerTab('overview')}
+              >
+                Lesson Overview
+              </button>
+              <button 
+                className={`player-tab-btn ${activePlayerTab === 'notes' ? 'active' : ''}`}
+                onClick={() => setActivePlayerTab('notes')}
+              >
+                Notepad Notes
+              </button>
+              <button 
+                className={`player-tab-btn ${activePlayerTab === 'resources' ? 'active' : ''}`}
+                onClick={() => setActivePlayerTab('resources')}
+              >
+                Lesson Resources
+              </button>
+            </div>
+
+            <div className="mt-3">
+              {activePlayerTab === 'overview' && (
+                <p className="small text-secondary mb-0">{lessonDetails.description}</p>
+              )}
+              {activePlayerTab === 'notes' && (
+                <div>
+                  <textarea
+                    className="notes-textarea"
+                    placeholder="Type your notes here..."
+                    value={lessonNotes[selectedItem.id] !== undefined ? lessonNotes[selectedItem.id] : lessonDetails.notes}
+                    onChange={(e) => {
+                      setLessonNotes(prev => ({
+                        ...prev,
+                        [selectedItem.id]: e.target.value
+                      }));
+                    }}
+                  />
+                  <div className="text-end mt-1">
+                    <span className="text-muted" style={{ fontSize: '0.72rem' }}>Saved locally during session</span>
+                  </div>
+                </div>
+              )}
+              {activePlayerTab === 'resources' && (
+                <div className="d-flex flex-column gap-3">
+                  {/* PPT Slides Resource (from Google Slides / Sheets) */}
+                  {selectedItem.ppt_link && (
+                    <div className="d-flex flex-column gap-3">
+                      <div className="d-flex align-items-center justify-content-between p-3 rounded border bg-white shadow-sm">
+                        <div className="d-flex align-items-center gap-3">
+                          <div className="p-2 bg-success bg-opacity-10 text-success rounded d-flex align-items-center justify-content-center" style={{ width: '40px', height: '40px' }}>
+                            <i className="bi bi-file-earmark-slides-fill fs-5"></i>
+                          </div>
+                          <div>
+                            <div className="fw-bold small text-dark">Class Presentation Slides (PPT)</div>
+                            <div className="text-muted" style={{ fontSize: '0.72rem' }}>Source: Google Sheets/Slides Reference</div>
+                          </div>
+                        </div>
+                        <a 
+                          href={selectedItem.ppt_link} 
+                          target="_blank" 
+                          rel="noreferrer"
+                          className="btn btn-sm btn-outline-success fw-bold px-3 py-1.5 rounded-pill d-inline-flex align-items-center gap-1.5"
+                        >
+                          <i className="bi bi-box-arrow-up-right"></i>Open in New Tab
+                        </a>
+                      </div>
+
+                      {/* Embedded Slides Iframe Preview */}
+                      <div className="border rounded shadow-sm overflow-hidden bg-white" style={{ height: '580px' }}>
+                        <iframe
+                          src={getEmbedUrl(selectedItem.ppt_link)}
+                          title="Class Presentation Slides Preview"
+                          width="100%"
+                          height="100%"
+                          className="border-0"
+                          allowFullScreen
+                        />
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Standard Attachment File Resource */}
+                  {selectedItem.url && selectedItem.type !== 'live' ? (
+                    <div className="d-flex align-items-center justify-content-between p-3 rounded border bg-white shadow-sm">
+                      <div className="d-flex align-items-center gap-3">
+                        <div className="p-2 bg-primary bg-opacity-10 text-primary rounded d-flex align-items-center justify-content-center" style={{ width: '40px', height: '40px' }}>
+                          <i className="bi bi-file-earmark-arrow-down-fill fs-5"></i>
+                        </div>
+                        <div>
+                          <div className="fw-bold small text-dark">Lesson Resource Sheet</div>
+                          <div className="text-muted" style={{ fontSize: '0.72rem' }}>Format: {selectedItem.type === 'video' ? 'MP4 Video' : selectedItem.type === 'project' ? 'ZIP Package' : 'PDF Study Sheet'}</div>
+                        </div>
+                      </div>
+                      <a 
+                        href={getWorkingUrl(selectedItem.url)} 
+                        download 
+                        target="_blank" 
+                        rel="noreferrer"
+                        className="btn btn-sm btn-outline-dark fw-bold px-3 py-1.5 rounded-pill d-inline-flex align-items-center gap-1.5"
+                      >
+                        <i className="bi bi-download"></i>Download
+                      </a>
+                    </div>
+                  ) : (
+                    !selectedItem.ppt_link && (
+                      <span className="text-muted small">No attachment documents for this lesson.</span>
+                    )
+                  )}
+                </div>
+              )}
+            </div>
+          </>
+        )}
 
       </div>
 
+      {/* Attendance Check Modal Overlay */}
+      {attendanceState === 'show_popup' && (
+        <div 
+          className="modal d-block" 
+          style={{ 
+            backgroundColor: 'rgba(0,0,0,0.6)', 
+            zIndex: 9999, 
+            backdropFilter: 'blur(5px)' 
+          }}
+        >
+          <div className="modal-dialog modal-dialog-centered">
+            <div className="modal-content border-0 shadow-lg text-center p-4 rounded-4" style={{ borderTop: '6px solid #facc15' }}>
+              <div className="mb-3">
+                <i className="bi bi-exclamation-triangle-fill text-warning display-4"></i>
+              </div>
+              <h4 className="fw-bold text-dark mb-2">Attendance Check-in!</h4>
+              <p className="text-secondary small mb-4">
+                Please verify your attendance inside the lecture. You have 15 minutes to click the confirmation button, or you will be marked absent.
+              </p>
+              
+              <div 
+                className="fs-2 fw-bold text-danger mb-4 font-monospace py-2 bg-light rounded-3 border"
+                style={{ letterSpacing: '1px' }}
+              >
+                {(() => {
+                  const m = Math.floor(secondsRemaining / 60).toString().padStart(2, '0');
+                  const s = (secondsRemaining % 60).toString().padStart(2, '0');
+                  return `${m}:${s}`;
+                })()}
+              </div>
+
+              <button 
+                onClick={handleMarkAttendancePresent} 
+                className="btn btn-warning w-100 py-3 rounded-pill fw-bold text-dark shadow-sm"
+                style={{ fontSize: '1rem', letterSpacing: '0.5px' }}
+              >
+                Confirm Attendance Presence <i className="bi bi-check2-circle ms-1"></i>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Custom Center Toast Notification */}
+      {customAlert.show && (
+        <div 
+          className="position-fixed top-0 start-0 w-100 h-100 d-flex align-items-center justify-content-center" 
+          style={{ zIndex: 9999, backgroundColor: 'rgba(15, 23, 42, 0.6)', backdropFilter: 'blur(8px)', transition: 'all 0.3s ease' }}
+        >
+          <div 
+            className="card border-0 shadow-lg text-center px-4 py-4 animate-scale-up" 
+            style={{ 
+              maxWidth: '420px', 
+              borderRadius: '16px', 
+              backgroundColor: '#ffffff', 
+              boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)' 
+            }}
+          >
+            <div className="mb-3">
+              {customAlert.type === 'success' ? (
+                <div 
+                  className="d-inline-flex align-items-center justify-content-center bg-success bg-opacity-10 text-success rounded-circle" 
+                  style={{ width: '60px', height: '60px' }}
+                >
+                  <i className="bi bi-check-circle-fill fs-2"></i>
+                </div>
+              ) : (
+                <div 
+                  className="d-inline-flex align-items-center justify-content-center bg-danger bg-opacity-10 text-danger rounded-circle" 
+                  style={{ width: '60px', height: '60px' }}
+                >
+                  <i className="bi bi-exclamation-triangle-fill fs-2"></i>
+                </div>
+              )}
+            </div>
+            <h5 className="fw-bold text-dark mb-2">
+              {customAlert.type === 'success' ? 'Notification' : 'Oops!'}
+            </h5>
+            <p className="text-secondary mb-4 px-2" style={{ fontSize: '0.92rem', lineHeight: '1.5' }}>
+              {customAlert.message}
+            </p>
+            <button 
+              type="button" 
+              className="btn btn-dark w-100 py-2 fw-bold" 
+              style={{ borderRadius: '10px', transition: 'all 0.2s' }}
+              onClick={closeAlert}
+            >
+              Confirm
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
@@ -818,16 +3290,39 @@ const styleRules = (
       background-color: #334155;
       z-index: 1;
     }
+    .player-sidebar {
+      background: linear-gradient(180deg, #0f172a 0%, #1e293b 100%) !important;
+      border-right: 1px solid #334155 !important;
+    }
+    .player-sidebar ::-webkit-scrollbar {
+      width: 5px;
+    }
+    .player-sidebar ::-webkit-scrollbar-track {
+      background: #0f172a;
+    }
+    .player-sidebar ::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 4px;
+    }
+    .player-sidebar ::-webkit-scrollbar-thumb:hover {
+      background: #475569;
+    }
     .player-sidebar-item {
-      transition: all 0.2s;
+      transition: all 0.2s ease;
       border-left: 3px solid transparent;
+      border-radius: 6px;
+      margin-bottom: 2px;
     }
     .player-sidebar-item:hover {
-      background-color: rgba(255, 255, 255, 0.04);
+      background-color: rgba(255, 255, 255, 0.08) !important;
     }
     .player-sidebar-item.active {
-      background-color: #1e293b !important;
-      border-left-color: #007bff;
+      background: linear-gradient(135deg, rgba(14, 165, 233, 0.28) 0%, rgba(59, 130, 246, 0.22) 100%) !important;
+      border-left: 4px solid #38bdf8 !important;
+      border-top: 1px solid rgba(56, 189, 248, 0.35) !important;
+      border-bottom: 1px solid rgba(56, 189, 248, 0.35) !important;
+      border-right: 1px solid rgba(56, 189, 248, 0.25) !important;
+      box-shadow: 0 2px 12px rgba(14, 165, 233, 0.2) !important;
     }
     
     /* Content reader styles */
@@ -843,14 +3338,14 @@ const styleRules = (
       display: block;
     }
     .player-tabs {
-      border-bottom: 1px solid #e2e8f0;
+      border-bottom: 1px solid var(--card-border);
       display: flex;
       gap: 15px;
     }
     .player-tab-btn {
       background: none;
       border: none;
-      color: #64748b;
+      color: var(--text-muted);
       font-weight: 600;
       padding-bottom: 8px;
       font-size: 0.85rem;
@@ -858,10 +3353,10 @@ const styleRules = (
       transition: color 0.2s;
     }
     .player-tab-btn:hover {
-      color: #0f172a;
+      color: var(--text-primary);
     }
     .player-tab-btn.active {
-      color: #007bff;
+      color: var(--primary-color);
     }
     .player-tab-btn.active::after {
       content: '';
@@ -870,21 +3365,23 @@ const styleRules = (
       left: 0;
       right: 0;
       height: 2px;
-      background-color: #007bff;
+      background-color: var(--primary-color);
     }
     .notes-textarea {
       width: 100%;
       height: 120px;
       border-radius: 8px;
-      border: 1px solid #cbd5e1;
+      border: 1px solid var(--card-border);
+      background-color: var(--bg-card);
+      color: var(--text-primary);
       padding: 10px;
       font-size: 0.85rem;
       resize: none;
     }
     .notes-textarea:focus {
       outline: none;
-      border-color: #007bff;
-      box-shadow: 0 0 0 2px rgba(0, 123, 255, 0.15);
+      border-color: var(--primary-color);
+      box-shadow: 0 0 0 2px rgba(250, 204, 21, 0.15);
     }
     .doc-scroll-area {
       max-height: 380px;
@@ -903,8 +3400,8 @@ const styleRules = (
       border: 1px solid #1e293b;
     }
     .project-dropzone {
-      border: 2px dashed rgba(0, 123, 255, 0.4);
-      background-color: rgba(0, 123, 255, 0.01);
+      border: 2px dashed rgba(250, 204, 21, 0.4);
+      background-color: rgba(250, 204, 21, 0.01);
       border-radius: 10px;
       padding: 30px 20px;
       text-align: center;
@@ -912,28 +3409,63 @@ const styleRules = (
       transition: all 0.2s ease;
     }
     .project-dropzone:hover {
-      background-color: rgba(0, 123, 255, 0.04);
-      border-color: #007bff;
+      background-color: rgba(250, 204, 21, 0.04);
+      border-color: var(--primary-color);
     }
     .quiz-option-btn {
       text-align: left;
       width: 100%;
       padding: 10px 14px;
       border-radius: 8px;
-      border: 1px solid #cbd5e1;
-      background-color: #fff;
-      color: #334155;
+      border: 1px solid var(--card-border);
+      background-color: var(--bg-card);
+      color: var(--text-primary);
       font-weight: 500;
       transition: all 0.2s ease;
     }
     .quiz-option-btn:hover {
-      background-color: rgba(0, 123, 255, 0.04);
-      border-color: #007bff;
+      background-color: var(--bg-color);
+      border-color: var(--primary-color);
     }
     .quiz-option-btn.selected {
-      background-color: #007bff;
-      color: #ffffff;
-      border-color: #007bff;
+      background-color: var(--primary-color) !important;
+      color: var(--primary-contrast) !important;
+      border-color: var(--primary-color) !important;
+      box-shadow: 0 4px 12px rgba(250, 204, 21, 0.25);
+    }
+
+    @keyframes scaleUp {
+      from { transform: scale(0.92); opacity: 0; }
+      to { transform: scale(1); opacity: 1; }
+    }
+    .animate-scale-up {
+      animation: scaleUp 0.25s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+    }
+
+    @media (max-width: 767.98px) {
+      .player-sidebar {
+        position: fixed;
+        top: 0;
+        left: -280px;
+        width: 280px;
+        height: 100vh;
+        z-index: 2100;
+        transition: left 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+        box-shadow: 5px 0 25px rgba(0,0,0,0.5);
+      }
+      .player-sidebar.sidebar-open {
+        left: 0;
+      }
+      .sidebar-backdrop {
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100vw;
+        height: 100vh;
+        background-color: rgba(0, 0, 0, 0.55);
+        backdrop-filter: blur(4px);
+        z-index: 2050;
+      }
     }
   `}</style>
 );

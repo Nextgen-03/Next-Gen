@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import axios from 'axios';
 import loginIllustration from '../assets/login_illustration.png';
+import NextGenLogo from '../components/NextGenLogo';
 
 const Login = () => {
   const [email, setEmail] = useState('');
@@ -55,7 +56,8 @@ const Login = () => {
           name: 'Uday Kumar',
           email: 'uday@nextgen.com',
           role: 'student',
-          rank: 1452
+          rank: 1452,
+          course_id: 1
         };
         const mockToken = 'mock_jwt_token_for_demo';
         
@@ -113,18 +115,45 @@ const Login = () => {
         <div className="row g-0">
           
           {/* Left Side: Illustrative/Marketing Card (Visible on lg+) */}
-          <div className="col-lg-6 d-none d-lg-block" style={{ background: '#facc15', position: 'relative' }}>
-            <div className="h-100 d-flex flex-column justify-content-between p-5 text-dark">
+          <div className="col-lg-6 d-none d-lg-block" style={{ 
+            background: 'radial-gradient(ellipse at 38% 50%, #191200 0%, #0C0C0C 55%, #060606 100%)', 
+            position: 'relative',
+            overflow: 'hidden'
+          }}>
+            {/* Top gold fade bar */}
+            <div style={{
+              position: 'absolute',
+              top: 0, left: 0, right: 0,
+              height: '3px',
+              background: 'linear-gradient(90deg, transparent, #F5C400 30%, #FFE566 50%, #F5C400 70%, transparent)'
+            }} />
+            
+            {/* Corner border accents */}
+            <div style={{
+              position: 'absolute',
+              top: '14px', right: '14px',
+              width: '18px', height: '18px',
+              borderTop: '1.5px solid rgba(245,196,0,0.35)',
+              borderRight: '1.5px solid rgba(245,196,0,0.35)',
+              borderRadius: '0 4px 0 0'
+            }} />
+            <div style={{
+              position: 'absolute',
+              bottom: '14px', left: '14px',
+              width: '18px', height: '18px',
+              borderBottom: '1.5px solid rgba(245,196,0,0.35)',
+              borderLeft: '1.5px solid rgba(245,196,0,0.35)',
+              borderRadius: '0 0 0 4px'
+            }} />
+
+            <div className="h-100 d-flex flex-column justify-content-between p-5 text-light">
               {/* Header Text */}
               <div className="animate-fade-in">
-                <div className="d-flex align-items-center gap-2 mb-3">
-                  <div className="bg-dark rounded-circle d-flex align-items-center justify-content-center text-white" style={{ width: '36px', height: '36px' }}>
-                    <i className="bi bi-robot fs-5"></i>
-                  </div>
-                  <span className="fw-bold fs-5 tracking-wide text-uppercase" style={{ letterSpacing: '1px' }}>NextGen AI</span>
+                <div className="mb-4" style={{ display: 'flex', alignItems: 'center' }}>
+                  <NextGenLogo size="32px" />
                 </div>
-                <h1 className="display-6 fw-bold lh-sm mb-2" style={{ color: '#0f172a' }}>Empowering Tomorrow's Creators</h1>
-                <p className="opacity-75 lead fs-6">Learn generative AI, prompt engineering, and modern fullstack development.</p>
+                <h1 className="display-6 fw-bold lh-sm mb-2" style={{ color: '#ffffff' }}>Empowering Tomorrow's Creators</h1>
+                <p className="opacity-75 lead fs-6" style={{ color: '#a1a1aa' }}>Learn generative AI, prompt engineering, and modern fullstack development.</p>
               </div>
 
               {/* Graphic Asset Placeholder (Vibrant Illustration) */}
@@ -136,15 +165,15 @@ const Login = () => {
                   style={{ 
                     maxHeight: '300px', 
                     objectFit: 'contain',
-                    filter: 'drop-shadow(0px 10px 15px rgba(15, 23, 42, 0.15))' 
+                    filter: 'drop-shadow(0px 10px 15px rgba(245, 196, 0, 0.15))' 
                   }} 
                 />
               </div>
 
               {/* Footer Information */}
-              <div className="d-flex justify-content-between align-items-center border-top border-dark border-opacity-10 pt-3 text-xs fw-semibold opacity-75">
-                <span><i className="bi bi-lock-fill me-1"></i> Secure Authentication</span>
-                <span><i className="bi bi-star-fill me-1"></i> Global Certification</span>
+              <div className="d-flex justify-content-between align-items-center border-top border-secondary border-opacity-25 pt-3 text-xs fw-semibold opacity-75">
+                <span><i className="bi bi-lock-fill me-1 text-warning"></i> Secure Authentication</span>
+                <span><i className="bi bi-star-fill me-1 text-warning"></i> Global Certification</span>
               </div>
             </div>
           </div>
@@ -154,11 +183,8 @@ const Login = () => {
             <div className="w-100" style={{ maxWidth: '440px' }}>
               
               {/* Mobile View Header / Logo */}
-              <div className="d-flex d-lg-none align-items-center gap-2 mb-4 justify-content-center">
-                <div className="bg-primary rounded-circle d-flex align-items-center justify-content-center text-dark" style={{ width: '40px', height: '40px' }}>
-                  <i className="bi bi-robot fs-4"></i>
-                </div>
-                <h3 className="fw-bold text-gradient mb-0">NextGen AI</h3>
+              <div className="d-flex d-lg-none align-items-center mb-4 justify-content-center">
+                <NextGenLogo size="24px" />
               </div>
 
               {/* Form Welcoming Titles */}
@@ -244,8 +270,7 @@ const Login = () => {
                 <button 
                   type="submit" 
                   disabled={isLoading}
-                  className="btn btn-dark w-100 py-2.5 fw-bold d-flex align-items-center justify-content-center gap-2 rounded-3 text-white border-0 shadow-sm"
-                  style={{ backgroundColor: '#0f172a' }}
+                  className="btn btn-primary w-100 py-2.5 fw-bold d-flex align-items-center justify-content-center gap-2 rounded-3 shadow-sm"
                 >
                   {isLoading ? (
                     <div className="spinner-border spinner-border-sm" role="status"></div>

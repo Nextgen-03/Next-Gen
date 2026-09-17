@@ -3,8 +3,16 @@ import { BrowserRouter as Router, Routes, Route, Navigate, Outlet } from 'react-
 import Sidebar from './components/Sidebar';
 import Navbar from './components/Navbar';
 import Dashboard from './pages/Dashboard';
-import AddCourse from './pages/AddCourse';
+import CreateCourse from './pages/CreateCourse';
+import CourseWorkspace from './pages/CourseWorkspace';
+import ModuleWebinars from './pages/ModuleWebinars';
+import ModuleCheatSheets from './pages/ModuleCheatSheets';
+import ModuleAssessments from './pages/ModuleAssessments';
+import ModuleCodingLabs from './pages/ModuleCodingLabs';
 import Login from './pages/Login';
+import Students from './pages/Students';
+import Settings from './pages/Settings';
+import Placements from './pages/Placements';
 
 // Layout wrapper that guards access and limits layout rendering to authenticated admins
 const ProtectedLayout = () => {
@@ -52,7 +60,15 @@ function App() {
         {/* Protected Dashboard/Course routes */}
         <Route element={<ProtectedLayout />}>
           <Route path="/" element={<Dashboard />} />
-          <Route path="/add-course" element={<AddCourse />} />
+          <Route path="/course/new" element={<CreateCourse />} />
+          <Route path="/course/:courseId" element={<CourseWorkspace />} />
+          <Route path="/course/:courseId/module/:moduleId/webinars" element={<ModuleWebinars />} />
+          <Route path="/course/:courseId/module/:moduleId/cheatsheets" element={<ModuleCheatSheets />} />
+          <Route path="/course/:courseId/module/:moduleId/assessments" element={<ModuleAssessments />} />
+          <Route path="/course/:courseId/module/:moduleId/coding-labs" element={<ModuleCodingLabs />} />
+          <Route path="/students" element={<Students />} />
+          <Route path="/placements" element={<Placements />} />
+          <Route path="/settings" element={<Settings />} />
         </Route>
 
         {/* Catch-all redirect to Dashboard/Login */}

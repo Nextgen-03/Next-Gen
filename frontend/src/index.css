@@ -30,6 +30,23 @@
   --bs-body-color: var(--text-primary);
   --bs-primary: var(--primary-color);
   --bs-primary-rgb: 250, 204, 21;
+
+  /* Tag Color Variables - Light Mode */
+  --bg-tag-py: #fff3cd;
+  --text-tag-py: #664d03;
+  --border-tag-py: 1px solid #ffe69c;
+  
+  --bg-tag-web: #d1e7dd;
+  --text-tag-web: #0f5132;
+  --border-tag-web: 1px solid #badbcc;
+  
+  --bg-tag-code: #cfe2ff;
+  --text-tag-code: #084298;
+  --border-tag-code: 1px solid #b6d4fe;
+  
+  --bg-tag-other: #f8f9fa;
+  --text-tag-other: #212529;
+  --border-tag-other: 1px solid #dee2e6;
 }
 
 [data-theme='dark'] {
@@ -63,6 +80,23 @@
   --bs-body-color: var(--text-primary);
   --bs-primary: var(--primary-color);
   --bs-primary-rgb: 250, 204, 21;
+
+  /* Tag Color Variables - Dark Mode */
+  --bg-tag-py: rgba(255, 243, 205, 0.15);
+  --text-tag-py: #ffe69c;
+  --border-tag-py: 1px solid rgba(255, 230, 156, 0.3);
+  
+  --bg-tag-web: rgba(209, 231, 221, 0.15);
+  --text-tag-web: #badbcc;
+  --border-tag-web: 1px solid rgba(186, 219, 204, 0.3);
+  
+  --bg-tag-code: rgba(207, 226, 255, 0.15);
+  --text-tag-code: #b6d4fe;
+  --border-tag-code: 1px solid rgba(182, 212, 254, 0.3);
+  
+  --bg-tag-other: rgba(255, 255, 255, 0.08);
+  --text-tag-other: #e2e8f0;
+  --border-tag-other: 1px solid rgba(255, 255, 255, 0.12);
 }
 
 body {
@@ -344,6 +378,57 @@ div, section, nav, footer, header, main, .card, .btn, span, p, h1, h2, h3, h4, h
   background: var(--bg-welcome);
   border-bottom: 1px solid var(--card-border) !important;
 }
+
+/* Dark Mode Form Element Overrides */
+[data-theme='dark'] .form-control,
+[data-theme='dark'] .form-select,
+[data-theme='dark'] .input-group-text {
+  background-color: var(--bg-card) !important;
+  color: var(--text-primary) !important;
+  border-color: var(--card-border) !important;
+}
+
+[data-theme='dark'] .form-control::placeholder {
+  color: var(--text-muted) !important;
+}
+
+[data-theme='dark'] .form-control:focus,
+[data-theme='dark'] .form-select:focus {
+  background-color: var(--bg-card) !important;
+  color: var(--text-primary) !important;
+  border-color: var(--primary-color) !important;
+  box-shadow: 0 0 0 0.25rem rgba(250, 204, 21, 0.25) !important;
+}
+
+/* Make standard borders theme-aware */
+.border, 
+.border-top, 
+.border-bottom, 
+.border-start, 
+.border-end {
+  border-color: var(--card-border) !important;
+}
+
+/* Floating Navigation Dock Mobile Adjustments */
+@media (max-width: 575.98px) {
+  .fixed-bottom > div {
+    width: 92% !important;
+    padding: 0.5rem 0.25rem !important;
+  }
+  .nav-dock-link span {
+    font-size: 11px !important;
+  }
+  .nav-dock-link i {
+    font-size: 1.15rem !important;
+    margin-bottom: 0.25rem !important;
+  }
+}
+
+/* Navbar brand logo color fix for dark mode */
+.navbar-brand {
+  color: var(--text-primary) !important;
+}
+
 
 
 

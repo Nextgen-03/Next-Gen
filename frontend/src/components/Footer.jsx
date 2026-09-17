@@ -1,5 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
+import NextGenLogo from './NextGenLogo';
 
 const Footer = () => {
   return (
@@ -7,11 +8,8 @@ const Footer = () => {
       <div className="container">
         <div className="row g-4">
           <div className="col-lg-4 col-md-6">
-            <div className="d-flex align-items-center gap-2 mb-3">
-              <div className="bg-primary rounded-circle d-flex align-items-center justify-content-center" style={{width: '32px', height: '32px', color: 'var(--primary-contrast)'}}>
-                <i className="bi bi-robot"></i>
-              </div>
-              <span className="fs-5 fw-bold">NextGen AI</span>
+            <div className="mb-3" style={{ display: 'flex', alignItems: 'center' }}>
+              <NextGenLogo size="20px" />
             </div>
             <p className="text-secondary mb-4">
               Empowering the next generation of innovators with world-class AI and Machine Learning education.
@@ -36,7 +34,6 @@ const Footer = () => {
             <h5 className="mb-3 fw-bold">Platform</h5>
             <ul className="list-unstyled d-flex flex-column gap-2">
               <li><Link to="/courses" className="text-secondary text-decoration-none hover-white">Browse Courses</Link></li>
-              <li><Link to="/assessments" className="text-secondary text-decoration-none hover-white">Assessments</Link></li>
               <li><a href="#" className="text-secondary text-decoration-none hover-white">Learning Paths</a></li>
               <li><a href="#" className="text-secondary text-decoration-none hover-white">Certificates</a></li>
             </ul>

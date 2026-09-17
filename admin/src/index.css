@@ -10,20 +10,59 @@ body {
 .wrapper {
   display: flex;
   width: 100%;
+  height: 100vh;
+  overflow: hidden;
 }
 
 .sidebar {
   width: var(--sidebar-width);
-  min-height: 100vh;
+  height: 100vh;
   background: #212529;
   color: white;
   transition: all 0.3s;
+  display: flex;
+  flex-direction: column;
 }
 
 .main-content {
   width: calc(100% - var(--sidebar-width));
-  min-height: 100vh;
+  height: 100vh;
+  overflow-y: auto;
   transition: all 0.3s;
+}
+
+/* Custom scrollbars for main content */
+.main-content::-webkit-scrollbar {
+  width: 8px;
+}
+.main-content::-webkit-scrollbar-track {
+  background: #f8f9fa;
+}
+.main-content::-webkit-scrollbar-thumb {
+  background: rgba(0, 0, 0, 0.15);
+  border-radius: 4px;
+}
+.main-content::-webkit-scrollbar-thumb:hover {
+  background: rgba(0, 0, 0, 0.25);
+}
+
+/* Custom scrollbar for sidebar nav list */
+.sidebar-nav-list {
+  flex: 1;
+  overflow-y: auto;
+}
+.sidebar-nav-list::-webkit-scrollbar {
+  width: 5px;
+}
+.sidebar-nav-list::-webkit-scrollbar-track {
+  background: transparent;
+}
+.sidebar-nav-list::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.15);
+  border-radius: 3px;
+}
+.sidebar-nav-list::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.3);
 }
 
 .sidebar-nav-link {
@@ -44,6 +83,51 @@ body {
 
 .card {
   border: none;
-  border-radius: 10px;
+  border-radius: 10.5px;
   box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+  transition: transform 0.22s ease, box-shadow 0.22s ease;
+}
+
+.card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 16px rgba(0, 0, 0, 0.08) !important;
+}
+
+/* Animations */
+@keyframes spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.spin-animation {
+  animation: spin 1s linear infinite;
+  display: inline-block;
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fade-in {
+  animation: fadeIn 0.4s ease-out forwards;
+}
+
+/* Table Hover and transition enhancements */
+.table-hover tbody tr {
+  transition: background-color 0.2s ease, transform 0.1s ease;
+}
+
+.table-hover tbody tr:hover {
+  background-color: rgba(248, 249, 250, 0.9);
 }

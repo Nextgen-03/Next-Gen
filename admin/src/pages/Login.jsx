@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { API_URL } from '../config';
+import NextGenLogo from '../components/NextGenLogo';
 
 const Login = () => {
   const [email, setEmail] = useState('');
@@ -238,12 +239,9 @@ const Login = () => {
       <div className="login-glow-2"></div>
 
       <div className="login-card">
-        <div className="brand-logo-container">
-          <div className="brand-icon">
-            <i className="bi bi-robot text-white"></i>
-          </div>
-          <h3 className="brand-title">NextGen Admin</h3>
-          <p className="brand-subtitle">Sign in to manage courses & portal</p>
+        <div className="brand-logo-container d-flex flex-column align-items-center mb-4">
+          <NextGenLogo size="42px" showSubtext={true} />
+          <p className="brand-subtitle mt-3">Sign in to manage courses & portal</p>
         </div>
 
         {error && (

@@ -4,9 +4,12 @@ import Navbar from './components/Navbar';
 import Footer from './components/Footer';
 import Home from './pages/Home';
 import MyJourney from './pages/MyJourney';
-import Assessments from './pages/Assessments';
+
+import Playground from './pages/Playground';
 import Login from './pages/Login';
 import CourseDetail from './pages/CourseDetail';
+import PlacementCell from './pages/PlacementCell';
+import Attendance from './pages/Attendance';
 
 // Protected Element that only renders the element if the user is authenticated (student or admin)
 const ProtectedElement = ({ element }) => {
@@ -92,10 +95,15 @@ function App() {
         <Route element={<ProtectedLayout theme={theme} toggleTheme={toggleTheme} />}>
           <Route path="/" element={<Home />} />
           <Route path="/courses" element={<MyJourney />} />
-          <Route path="/assessments" element={<Assessments />} />
+
+          <Route path="/playground" element={<Playground />} />
+          <Route path="/placement" element={<PlacementCell />} />
+          <Route path="/attendance" element={<Attendance />} />
         </Route>
 
-        {/* Protected Fullscreen CourseDetail Route */}
+        {/* Protected Fullscreen CourseDetail Routes */}
+        <Route path="/course-detail/:courseId" element={<ProtectedElement element={<CourseDetail />} />} />
+        <Route path="/course-detail/:courseId/:moduleId" element={<ProtectedElement element={<CourseDetail />} />} />
         <Route path="/course-detail/:courseId/:moduleId/:topicId" element={<ProtectedElement element={<CourseDetail />} />} />
 
         {/* Catch-all redirect to Portal */}
