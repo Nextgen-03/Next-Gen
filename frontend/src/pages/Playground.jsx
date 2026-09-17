@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import Editor from '@monaco-editor/react';
 import axios from 'axios';
+import { API_URL } from '../config';
 import './Playground.css';
 
 const LANGUAGES = {
@@ -156,7 +157,7 @@ const Playground = () => {
     try {
       const token = localStorage.getItem('token');
       const res = await axios.get(
-        `${import.meta.env.VITE_API_URL || 'http://localhost:5000'}/api/playground/questions${lang !== 'all' ? `?language=${lang}` : ''}`,
+        `${API_URL}/api/playground/questions${lang !== 'all' ? `?language=${lang}` : ''}`,
         { headers: { Authorization: `Bearer ${token}` } }
       );
       setQuestionsList(res.data || []);
@@ -293,7 +294,7 @@ const Playground = () => {
       try {
         const token = localStorage.getItem('token');
         const response = await axios.post(
-          `${import.meta.env.VITE_API_URL || 'http://localhost:5000'}/api/playground/execute`,
+          `${API_URL}/api/playground/execute`,
           {
             language: (targetLang === 'javascript' || targetLang === 'js') ? 'javascript' : targetLang,
             code: codeContent,
@@ -519,7 +520,7 @@ const Playground = () => {
 
     try {
       const token = localStorage.getItem('token');
-      const response = await axios.post(`${import.meta.env.VITE_API_URL || 'http://localhost:5000'}/api/playground/execute`, {
+      const response = await axios.post(`${API_URL}/api/playground/execute`, {
         language: langKey,
         code: codeContent,
         stdin: stdin

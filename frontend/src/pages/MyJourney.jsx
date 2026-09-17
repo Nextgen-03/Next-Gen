@@ -35,8 +35,8 @@ const CircularProgress = ({ percent }) => {
 };
 
 const MyJourney = () => {
-  const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:5000';
   const navigate = useNavigate();
+  const apiUrl = (import.meta.env.VITE_API_URL || 'http://localhost:5000').replace(/\/+$/, '');
 
   // Core States
   const [courses, setCourses] = useState([]);

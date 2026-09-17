@@ -21,15 +21,18 @@ const app = express();
 const server = http.createServer(app);
 
 // Configure allowed CORS origins from env file
-const allowedOrigins = process.env.CORS_ORIGINS
-  ? process.env.CORS_ORIGINS.split(',').map(origin => origin.trim())
-  : "*";
+const corsOrigins = process.env.CORS_ORIGINS;
+let allowedOrigins = '*';
+if (corsOrigins && corsOrigins !== '*' && corsOrigins.trim() !== '') {
+  allowedOrigins = corsOrigins.split(',').map(origin => origin.trim()).filter(Boolean);
+}
 
 // Setup Socket.io for real-time notifications/updates
 const io = new Server(server, {
   cors: {
-    origin: allowedOrigins,
-    methods: ["GET", "POST", "PUT", "DELETE"]
+    origin: allowedOrigins === '*' ? '*' : allowedOrigins,
+    methods: ["GET", "POST", "PUT", "DELETE"],
+    credentials: true
   }
 });
 
@@ -43,8 +46,26 @@ const __dirname = path.dirname(__filename);
 // ==========================================
 // 2. MIDDLEWARE CONFIGURATION
 // ==========================================
-app.use(cors({ origin: allowedOrigins }));
+app.use(cors({
+  origin: allowedOrigins === '*' ? true : allowedOrigins,
+  credentials: true,
+  methods: ["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"],
+  allowedHeaders: ["Content-Type", "Authorization", "X-Requested-With"]
+}));
 app.use(express.json());
+
+// Root & Health Check Endpoints (for Render health check and verification)
+app.get('/', (req, res) => {
+  res.json({
+    status: 'ok',
+    message: 'NextGen Backend API is running successfully!',
+    timestamp: new Date().toISOString()
+  });
+});
+
+app.get('/api/health', (req, res) => {
+  res.json({ status: 'ok', timestamp: new Date().toISOString() });
+});
 
 // Create upload folders if they don't exist
 const UPLOADS_DIR = path.join(__dirname, 'uploads');
@@ -60,6 +81,7 @@ const MATERIALS_DIR = path.join(UPLOADS_DIR, 'materials');
 
 // Serve uploaded files statically
 app.use('/uploads', express.static(UPLOADS_DIR));
+
 
 // ==========================================
 // 3. DATABASE CONNECTION

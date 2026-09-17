@@ -29,7 +29,7 @@ const fallbackCourses = [
 
 const Home = () => {
   const navigate = useNavigate();
-  const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:5000';
+  const apiUrl = (import.meta.env.VITE_API_URL || 'http://localhost:5000').replace(/\/+$/, '');
 
   const [user, setUser] = useState(() => {
     try {

@@ -154,7 +154,7 @@ const JOBS = [
 ];
 
 const PlacementCell = () => {
-  const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:5000';
+  const apiUrl = (import.meta.env.VITE_API_URL || 'http://localhost:5000').replace(/\/+$/, '');
   const [jobs, setJobs] = useState(JOBS);
   const [loadingJobs, setLoadingJobs] = useState(false);
   const [viewMode, setViewMode] = useState('list'); // 'list' or 'details'
