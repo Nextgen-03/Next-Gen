@@ -377,6 +377,34 @@ const ModuleCodingLabs = () => {
     }
   };
 
+  const handleMoveQuestion = async (question, targetPracticeId) => {
+    const targetIdNum = parseInt(targetPracticeId);
+    if (!targetIdNum || targetIdNum === activePractice.id) return;
+    setLoading(true);
+    try {
+      await axios.put(
+        `${API_URL}/api/coding-questions/${question.id}`,
+        {
+          ...question,
+          practice_id: targetIdNum
+        },
+        getAuthHeaders()
+      );
+      showMsg(`Moved "${question.title}" to target practice container!`, 'success');
+      
+      // Reload questions for currently active practice
+      const res = await axios.get(`${API_URL}/api/coding-practices/${activePractice.id}/questions`);
+      setQuestionsList(res.data || []);
+      fetchModuleData();
+    } catch (err) {
+      console.error(err);
+      showMsg('Failed to move question', 'danger');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+
   if (!module) {
     return (
       <div className="text-center py-5">
@@ -644,19 +672,40 @@ const ModuleCodingLabs = () => {
                     ) : (
                       <div className="d-flex flex-column gap-2.5">
                         {questionsList.map(q => (
-                          <div key={q.id} className="p-3 border rounded bg-white shadow-sm d-flex justify-content-between align-items-center">
-                            <div className="text-truncate me-2">
-                              <strong className="text-dark small d-block text-truncate">{q.title}</strong>
-                              <span className="text-muted text-truncate d-block" style={{ fontSize: '10px' }}>{q.description}</span>
+                          <div key={q.id} className="p-3 border rounded bg-white shadow-sm">
+                            <div className="d-flex justify-content-between align-items-center mb-1.5">
+                              <div className="text-truncate me-2">
+                                <strong className="text-dark small d-block text-truncate">{q.title}</strong>
+                                <span className="text-muted text-truncate d-block" style={{ fontSize: '10px' }}>{q.description}</span>
+                              </div>
+                              <div className="d-flex gap-1 flex-shrink-0">
+                                <button type="button" className="btn btn-xs btn-outline-primary py-0.5 px-2 rounded" style={{ fontSize: '10px' }} onClick={() => handleStartEditQuestion(q)}>
+                                  Edit
+                                </button>
+                                <button type="button" className="btn btn-xs btn-outline-danger border-0 p-1" onClick={() => handleDeleteQuestion(q.id)}>
+                                  <i className="bi bi-trash3"></i>
+                                </button>
+                              </div>
                             </div>
-                            <div className="d-flex gap-1">
-                              <button type="button" className="btn btn-xs btn-outline-primary py-0.5 px-2 rounded" style={{ fontSize: '10px' }} onClick={() => handleStartEditQuestion(q)}>
-                                Edit
-                              </button>
-                              <button type="button" className="btn btn-xs btn-outline-danger border-0 p-1" onClick={() => handleDeleteQuestion(q.id)}>
-                                <i className="bi bi-trash3"></i>
-                              </button>
-                            </div>
+                            {practices.length > 1 && (
+                              <div className="d-flex align-items-center gap-1.5 pt-1.5 border-top">
+                                <span className="text-secondary" style={{ fontSize: '10px', whiteSpace: 'nowrap' }}>
+                                  <i className="bi bi-arrow-right-short"></i> Move to:
+                                </span>
+                                <select
+                                  className="form-select form-select-sm py-0 px-1.5 text-muted"
+                                  style={{ fontSize: '10px', height: '22px' }}
+                                  value={q.practice_id || activePractice.id}
+                                  onChange={(e) => handleMoveQuestion(q, e.target.value)}
+                                >
+                                  {practices.map(p => (
+                                    <option key={p.id} value={p.id}>
+                                      {p.title} {p.id === activePractice.id ? '(Current)' : ''}
+                                    </option>
+                                  ))}
+                                </select>
+                              </div>
+                            )}
                           </div>
                         ))}
                       </div>

@@ -5175,15 +5175,16 @@ app.delete('/api/coding-questions/:id', verifyToken, verifyAdmin, async (req, re
 app.put('/api/coding-questions/:id', verifyToken, verifyAdmin, async (req, res) => {
   try {
     const { id } = req.params;
-    const { title, description, initial_code, solution_code, test_cases, input_format, output_format, constraints, examples, reference_image } = req.body;
+    const { title, description, initial_code, solution_code, test_cases, input_format, output_format, constraints, examples, reference_image, practice_id } = req.body;
     if (!title || !description) {
       return res.status(400).json({ message: "Title and description are required" });
     }
     const updatedQ = await pool.query(
       `UPDATE coding_questions 
-       SET title = $1, description = $2, initial_code = $3, solution_code = $4, test_cases = $5, input_format = $6, output_format = $7, constraints = $8, examples = $9, reference_image = $10 
-       WHERE id = $11 RETURNING *`,
-      [title, description, initial_code || '', solution_code || '', JSON.stringify(test_cases || []), input_format || '', output_format || '', constraints || '', JSON.stringify(examples || []), reference_image || null, id]
+       SET title = $1, description = $2, initial_code = $3, solution_code = $4, test_cases = $5, input_format = $6, output_format = $7, constraints = $8, examples = $9, reference_image = $10,
+           practice_id = COALESCE($11, practice_id)
+       WHERE id = $12 RETURNING *`,
+      [title, description, initial_code || '', solution_code || '', JSON.stringify(test_cases || []), input_format || '', output_format || '', constraints || '', JSON.stringify(examples || []), reference_image || null, practice_id ? parseInt(practice_id) : null, id]
     );
     if (updatedQ.rows.length === 0) {
       return res.status(404).json({ message: "Coding question not found" });
