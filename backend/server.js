@@ -5171,6 +5171,28 @@ app.delete('/api/coding-questions/:id', verifyToken, verifyAdmin, async (req, re
   }
 });
 
+// Move / Reassign a Coding Question to another Practice Container (Admin only)
+app.patch('/api/coding-questions/:id/move', verifyToken, verifyAdmin, async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { practice_id } = req.body;
+    if (!practice_id) {
+      return res.status(400).json({ message: "Target practice_id is required" });
+    }
+    const updatedQ = await pool.query(
+      "UPDATE coding_questions SET practice_id = $1 WHERE id = $2 RETURNING *",
+      [parseInt(practice_id), parseInt(id)]
+    );
+    if (updatedQ.rows.length === 0) {
+      return res.status(404).json({ message: "Coding question not found" });
+    }
+    res.json({ message: "Question moved successfully", question: updatedQ.rows[0] });
+  } catch (error) {
+    console.error("Move coding question error:", error);
+    res.status(500).json({ message: "Internal server error" });
+  }
+});
+
 // Update a Coding Question (Admin only)
 app.put('/api/coding-questions/:id', verifyToken, verifyAdmin, async (req, res) => {
   try {
@@ -5179,12 +5201,15 @@ app.put('/api/coding-questions/:id', verifyToken, verifyAdmin, async (req, res) 
     if (!title || !description) {
       return res.status(400).json({ message: "Title and description are required" });
     }
+    const tcJson = Array.isArray(test_cases) ? JSON.stringify(test_cases) : (typeof test_cases === 'string' ? test_cases : '[]');
+    const exJson = Array.isArray(examples) ? JSON.stringify(examples) : (typeof examples === 'string' ? examples : '[]');
+
     const updatedQ = await pool.query(
       `UPDATE coding_questions 
        SET title = $1, description = $2, initial_code = $3, solution_code = $4, test_cases = $5, input_format = $6, output_format = $7, constraints = $8, examples = $9, reference_image = $10,
            practice_id = COALESCE($11, practice_id)
        WHERE id = $12 RETURNING *`,
-      [title, description, initial_code || '', solution_code || '', JSON.stringify(test_cases || []), input_format || '', output_format || '', constraints || '', JSON.stringify(examples || []), reference_image || null, practice_id ? parseInt(practice_id) : null, id]
+      [title, description, initial_code || '', solution_code || '', tcJson, input_format || '', output_format || '', constraints || '', exJson, reference_image || null, practice_id ? parseInt(practice_id) : null, parseInt(id)]
     );
     if (updatedQ.rows.length === 0) {
       return res.status(404).json({ message: "Coding question not found" });

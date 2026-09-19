@@ -382,15 +382,28 @@ const ModuleCodingLabs = () => {
     if (!targetIdNum || targetIdNum === activePractice.id) return;
     setLoading(true);
     try {
-      await axios.put(
-        `${API_URL}/api/coding-questions/${question.id}`,
+      await axios.patch(
+        `${API_URL}/api/coding-questions/${question.id}/move`,
         {
-          ...question,
           practice_id: targetIdNum
         },
         getAuthHeaders()
       );
-      showMsg(`Moved "${question.title}" to target practice container!`, 'success');
+      showMsg(`Moved "${question.title}" to target practice!`, 'success');
+
+      if (editingQuestionId === question.id) {
+        setEditingQuestionId(null);
+        setQuestionForm({
+          title: '',
+          description: '',
+          initial_code: '',
+          solution_code: '',
+          input_format: '',
+          output_format: '',
+          constraints: '',
+          reference_image: ''
+        });
+      }
       
       // Reload questions for currently active practice
       const res = await axios.get(`${API_URL}/api/coding-practices/${activePractice.id}/questions`);
@@ -398,7 +411,7 @@ const ModuleCodingLabs = () => {
       fetchModuleData();
     } catch (err) {
       console.error(err);
-      showMsg('Failed to move question', 'danger');
+      showMsg('Failed to move question. Please try again.', 'danger');
     } finally {
       setLoading(false);
     }
