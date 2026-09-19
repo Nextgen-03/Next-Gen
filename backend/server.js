@@ -5167,6 +5167,10 @@ app.delete('/api/coding-questions/:id', verifyToken, verifyAdmin, async (req, re
     res.json({ message: "Coding question deleted successfully" });
   } catch (error) {
     console.error("Delete coding question error:", error);
+    res.status(500).json({ message: "Internal server error" });
+  }
+});
+
 // Move / Reassign a Coding Question to another Practice Container (Admin only)
 const handleMoveQuestionLogic = async (req, res) => {
   try {
