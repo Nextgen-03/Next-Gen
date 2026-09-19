@@ -382,13 +382,29 @@ const ModuleCodingLabs = () => {
     if (!targetIdNum || targetIdNum === activePractice.id) return;
     setLoading(true);
     try {
-      await axios.patch(
-        `${API_URL}/api/coding-questions/${question.id}/move`,
-        {
-          practice_id: targetIdNum
-        },
-        getAuthHeaders()
-      );
+      try {
+        await axios.patch(
+          `${API_URL}/api/coding-questions/${question.id}/move`,
+          { practice_id: targetIdNum },
+          getAuthHeaders()
+        );
+      } catch (patchErr) {
+        console.warn('PATCH move failed, trying POST/PUT fallback:', patchErr);
+        try {
+          await axios.post(
+            `${API_URL}/api/coding-questions/${question.id}/move`,
+            { practice_id: targetIdNum },
+            getAuthHeaders()
+          );
+        } catch (postErr) {
+          await axios.put(
+            `${API_URL}/api/coding-questions/${question.id}`,
+            { practice_id: targetIdNum },
+            getAuthHeaders()
+          );
+        }
+      }
+
       showMsg(`Moved "${question.title}" to target practice!`, 'success');
 
       if (editingQuestionId === question.id) {
@@ -410,8 +426,9 @@ const ModuleCodingLabs = () => {
       setQuestionsList(res.data || []);
       fetchModuleData();
     } catch (err) {
-      console.error(err);
-      showMsg('Failed to move question. Please try again.', 'danger');
+      console.error('All move attempts failed:', err);
+      const errMsg = err.response?.data?.message || err.message || 'Failed to move question';
+      showMsg(`Failed to move question: ${errMsg}`, 'danger');
     } finally {
       setLoading(false);
     }

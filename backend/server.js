@@ -5167,12 +5167,8 @@ app.delete('/api/coding-questions/:id', verifyToken, verifyAdmin, async (req, re
     res.json({ message: "Coding question deleted successfully" });
   } catch (error) {
     console.error("Delete coding question error:", error);
-    res.status(500).json({ message: "Internal server error" });
-  }
-});
-
 // Move / Reassign a Coding Question to another Practice Container (Admin only)
-app.patch('/api/coding-questions/:id/move', verifyToken, verifyAdmin, async (req, res) => {
+const handleMoveQuestionLogic = async (req, res) => {
   try {
     const { id } = req.params;
     const { practice_id } = req.body;
@@ -5191,13 +5187,29 @@ app.patch('/api/coding-questions/:id/move', verifyToken, verifyAdmin, async (req
     console.error("Move coding question error:", error);
     res.status(500).json({ message: "Internal server error" });
   }
-});
+};
+
+app.patch('/api/coding-questions/:id/move', verifyToken, verifyAdmin, handleMoveQuestionLogic);
+app.post('/api/coding-questions/:id/move', verifyToken, verifyAdmin, handleMoveQuestionLogic);
 
 // Update a Coding Question (Admin only)
 app.put('/api/coding-questions/:id', verifyToken, verifyAdmin, async (req, res) => {
   try {
     const { id } = req.params;
     const { title, description, initial_code, solution_code, test_cases, input_format, output_format, constraints, examples, reference_image, practice_id } = req.body;
+    
+    // If only moving practice_id without modifying title/description
+    if (practice_id && !title && !description) {
+      const updatedQ = await pool.query(
+        "UPDATE coding_questions SET practice_id = $1 WHERE id = $2 RETURNING *",
+        [parseInt(practice_id), parseInt(id)]
+      );
+      if (updatedQ.rows.length === 0) {
+        return res.status(404).json({ message: "Coding question not found" });
+      }
+      return res.json(updatedQ.rows[0]);
+    }
+
     if (!title || !description) {
       return res.status(400).json({ message: "Title and description are required" });
     }
