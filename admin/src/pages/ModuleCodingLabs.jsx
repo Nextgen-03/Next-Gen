@@ -382,6 +382,34 @@ const ModuleCodingLabs = () => {
     if (!targetIdNum || targetIdNum === activePractice.id) return;
     setLoading(true);
     try {
+      let parsedTc = [];
+      try {
+        parsedTc = typeof question.test_cases === 'string' ? JSON.parse(question.test_cases) : (question.test_cases || []);
+      } catch {
+        parsedTc = [];
+      }
+
+      let parsedEx = [];
+      try {
+        parsedEx = typeof question.examples === 'string' ? JSON.parse(question.examples) : (question.examples || []);
+      } catch {
+        parsedEx = [];
+      }
+
+      const fullPayload = {
+        title: question.title || 'Untitled Exercise',
+        description: question.description || 'No description',
+        initial_code: question.initial_code || '',
+        solution_code: question.solution_code || '',
+        test_cases: parsedTc,
+        input_format: question.input_format || '',
+        output_format: question.output_format || '',
+        constraints: question.constraints || '',
+        examples: parsedEx,
+        reference_image: question.reference_image || null,
+        practice_id: targetIdNum
+      };
+
       try {
         await axios.patch(
           `${API_URL}/api/coding-questions/${question.id}/move`,
@@ -399,7 +427,7 @@ const ModuleCodingLabs = () => {
         } catch (postErr) {
           await axios.put(
             `${API_URL}/api/coding-questions/${question.id}`,
-            { practice_id: targetIdNum },
+            fullPayload,
             getAuthHeaders()
           );
         }
