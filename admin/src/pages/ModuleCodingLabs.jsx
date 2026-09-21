@@ -521,7 +521,17 @@ const ModuleCodingLabs = () => {
                 </div>
               ) : (
                 <div className="d-flex flex-column gap-3">
-                  {practices.map(prac => {
+                  {[...practices].sort((a, b) => {
+                    const titleA = (a.title || '').trim();
+                    const titleB = (b.title || '').trim();
+                    const isCpA = titleA.toLowerCase().startsWith('coding practice');
+                    const isCpB = titleB.toLowerCase().startsWith('coding practice');
+                    const isAssignA = titleA.toLowerCase().startsWith('assignment');
+                    const isAssignB = titleB.toLowerCase().startsWith('assignment');
+                    if (isCpA && isAssignB) return -1;
+                    if (isAssignA && isCpB) return 1;
+                    return titleA.localeCompare(titleB, undefined, { numeric: true, sensitivity: 'base' });
+                  }).map(prac => {
                     const isSelectedForEdit = editingPracticeId === prac.id;
                     return (
                       <div 

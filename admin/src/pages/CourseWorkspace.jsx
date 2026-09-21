@@ -695,9 +695,19 @@ const CourseWorkspace = () => {
 
                                           <div className="d-flex flex-column gap-2.5 mb-2">
                                             {classes.map((lc) => {
-                                              const classMaterials = materials.filter(m => m.live_class_id === lc.id);
-                                              const classAssessments = assessments.filter(a => a.live_class_id === lc.id);
-                                              const classCoding = coding.filter(c => c.live_class_id === lc.id);
+                                               const classMaterials = materials.filter(m => m.live_class_id === lc.id);
+                                               const classAssessments = assessments.filter(a => a.live_class_id === lc.id);
+                                               const classCoding = coding.filter(c => c.live_class_id === lc.id).sort((a, b) => {
+                                                 const titleA = (a.title || '').trim();
+                                                 const titleB = (b.title || '').trim();
+                                                 const isCpA = titleA.toLowerCase().startsWith('coding practice');
+                                                 const isCpB = titleB.toLowerCase().startsWith('coding practice');
+                                                 const isAssignA = titleA.toLowerCase().startsWith('assignment');
+                                                 const isAssignB = titleB.toLowerCase().startsWith('assignment');
+                                                 if (isCpA && isAssignB) return -1;
+                                                 if (isAssignA && isCpB) return 1;
+                                                 return titleA.localeCompare(titleB, undefined, { numeric: true, sensitivity: 'base' });
+                                               });
 
                                               return (
                                                 <div key={lc.id} className="border border-secondary border-opacity-15 rounded-3 bg-light bg-opacity-50 p-2.5 shadow-xs">

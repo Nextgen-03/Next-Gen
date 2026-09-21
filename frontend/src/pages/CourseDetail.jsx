@@ -60,7 +60,7 @@ const getLessonContent = (item) => {
 };
 
 const CourseDetail = () => {
-  const apiUrl = (import.meta.env.VITE_API_URL || 'http://localhost:5000').replace(/\/+$/, '');
+  const apiUrl = (import.meta.env.VITE_API_URL || 'https://next-gen-3v3l.onrender.com').replace(/\/+$/, '');
   const { courseId, moduleId, topicId } = useParams();
   const navigate = useNavigate();
 
@@ -184,8 +184,20 @@ const CourseDetail = () => {
     });
 
     // Coding Practices
-    codingPractices.forEach((cp, idx) => {
-      const classIdx = findClassIdx(cp, idx);
+    const sortedCodingPractices = [...codingPractices].sort((a, b) => {
+      const titleA = (a.title || '').trim();
+      const titleB = (b.title || '').trim();
+      const isCpA = titleA.toLowerCase().startsWith('coding practice');
+      const isCpB = titleB.toLowerCase().startsWith('coding practice');
+      const isAssignA = titleA.toLowerCase().startsWith('assignment');
+      const isAssignB = titleB.toLowerCase().startsWith('assignment');
+      if (isCpA && isAssignB) return -1;
+      if (isAssignA && isCpB) return 1;
+      return titleA.localeCompare(titleB, undefined, { numeric: true, sensitivity: 'base' });
+    });
+
+    sortedCodingPractices.forEach((cp, cpIdx) => {
+      const classIdx = findClassIdx(cp, cpIdx);
       list.push({
         id: `cp-${cp.id}`,
         title: cp.title,
@@ -194,7 +206,7 @@ const CourseDetail = () => {
         language: cp.language || 'python',
         description: cp.description,
         live_class_id: cp.live_class_id,
-        sortOrder: classIdx !== null ? classIdx * 10 + 3 : 3000 + idx
+        sortOrder: classIdx !== null ? classIdx * 100 + 30 + cpIdx : 3000 + cpIdx
       });
     });
 
