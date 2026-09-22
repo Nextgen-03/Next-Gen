@@ -2,6 +2,7 @@ import express from 'express';
 import cors from 'cors';
 import 'dotenv/config';
 import pg from 'pg';
+import dns from 'dns';
 import multer from 'multer';
 import path from 'path';
 import fs from 'fs';
@@ -11,6 +12,11 @@ import validator from 'validator';
 import { fileURLToPath } from 'url';
 import http from 'http';
 import { Server } from 'socket.io';
+
+// Prefer IPv4 resolution to prevent ENOTFOUND on cloud database poolers
+if (dns && dns.setDefaultResultOrder) {
+  dns.setDefaultResultOrder('ipv4first');
+}
 
 const { Pool } = pg;
 
@@ -87,8 +93,8 @@ app.use('/uploads', express.static(UPLOADS_DIR));
 // 3. DATABASE CONNECTION
 // ==========================================
 let dbUrl = process.env.DATABASE_URL || '';
-if (dbUrl.includes('sslmode=require')) {
-  dbUrl = dbUrl.replace('sslmode=require', 'sslmode=verify-full');
+if (dbUrl.includes('sslmode=require') && !dbUrl.includes('uselibpqcompat=true')) {
+  dbUrl = dbUrl.replace('sslmode=require', 'uselibpqcompat=true&sslmode=require');
 }
 const isLocal = !dbUrl || dbUrl.includes('localhost') || dbUrl.includes('127.0.0.1');
 const pool = new Pool({

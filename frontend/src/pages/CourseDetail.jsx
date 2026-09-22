@@ -251,6 +251,7 @@ const CourseDetail = () => {
 
   const [codingQuestions, setCodingQuestions] = useState([]);
   const [activeQuestionIdx, setActiveQuestionIdx] = useState(0);
+  const [selectedCodingQuestion, setSelectedCodingQuestion] = useState(null);
   const [runOutputs, setRunOutputs] = useState({});
   const [loadingCodingQuestions, setLoadingCodingQuestions] = useState(false);
   const [studentCodes, setStudentCodes] = useState({});
@@ -594,6 +595,7 @@ const CourseDetail = () => {
     setSubtopicQuizAnswers({});
     setSubtopicQuizSubmitted(false);
     setSubtopicQuizScore(null);
+    setSelectedCodingQuestion(null);
   }, [topicId]);
 
   // Fetch cheat sheet assessment questions when a cheat sheet/material is selected
@@ -627,6 +629,7 @@ const CourseDetail = () => {
     if (selectedItem?.topicType === 'coding_practice') {
       setCodingQuestions([]);
       setActiveQuestionIdx(0);
+      setSelectedCodingQuestion(null);
       setRunOutputs({});
       const fetchQuestions = async () => {
         const practiceId = selectedItem.id.replace('cp-', '');
@@ -1576,30 +1579,30 @@ sys.stdout = io.StringIO()
         
         {/* CONTENTS Back Button */}
         <button 
-          className="player-back-btn p-3 border-bottom text-start d-flex align-items-center gap-2 fw-bold text-white border-secondary"
+          className="player-back-btn p-3 border-bottom text-start d-flex align-items-center gap-2 fw-semibold text-white-50 border-secondary border-opacity-25"
           onClick={() => navigate('/courses')}
         >
-          <i className="bi bi-chevron-left"></i> CONTENTS
+          <i className="bi bi-chevron-left"></i> <span style={{ fontSize: '0.82rem', letterSpacing: '0.5px' }}>CONTENTS</span>
         </button>
 
         {/* Module Details Header */}
-        <div className="p-3 border-bottom border-secondary bg-dark">
+        <div className="p-3 border-bottom border-secondary border-opacity-25 bg-dark">
           <div className="d-flex align-items-center justify-content-between mb-1">
-            <span className="badge bg-primary text-white px-2 py-0.5 rounded-2 fw-semibold" style={{ fontSize: '0.68rem' }}>
+            <span className="badge bg-secondary bg-opacity-30 text-white-50 px-2 py-0.5 rounded-2 font-monospace" style={{ fontSize: '0.66rem' }}>
               Goal {modules.findIndex(m => m.id === currentModule?.id) + 1 || 1}
             </span>
-            <span className="text-uppercase small text-muted font-bold" style={{ fontSize: '0.62rem', letterSpacing: '1px' }}>
-              Active Module
+            <span className="text-uppercase small text-white-50 font-monospace" style={{ fontSize: '0.62rem', letterSpacing: '0.5px' }}>
+              Module
             </span>
           </div>
-          <h6 className="fw-bold text-white mb-0 text-truncate" title={currentModule.title}>
+          <h6 className="fw-bold text-white mb-0 text-truncate" title={currentModule.title} style={{ fontSize: '0.92rem' }}>
             {currentModule.title}
           </h6>
         </div>
 
         <div className="flex-grow-1 overflow-y-auto p-2 position-relative" style={{ maxHeight: 'calc(100vh - 180px)' }}>
           <div className="sidebar-timeline-line"></div>
-          <div className="d-flex flex-column gap-2.5 mt-2">
+          <div className="d-flex flex-column gap-1.5 mt-1">
             {currentModuleTopics.map((topic, index) => {
               const isActive = selectedItem.id === topic.id;
               const completed = isTopicCompleted(topic);
@@ -1608,7 +1611,7 @@ sys.stdout = io.StringIO()
               return (
                 <div 
                   key={topic.id || index}
-                  className={`player-sidebar-item p-2.5 rounded-2 d-flex align-items-center justify-content-between position-relative cursor-pointer ${isChild ? 'ms-3 border-start border-secondary border-opacity-35 ps-3' : ''} ${isActive ? 'active' : ''}`}
+                  className={`player-sidebar-item p-2.5 rounded-3 d-flex align-items-center justify-content-between position-relative cursor-pointer ${isChild ? 'ms-3 ps-3' : ''} ${isActive ? 'active' : ''}`}
                   onClick={() => {
                     navigate(`/course-detail/${courseId}/${moduleId}/${topic.id}`);
                     setIsSidebarOpen(false);
@@ -1616,43 +1619,41 @@ sys.stdout = io.StringIO()
                 >
                   <div className="d-flex align-items-center gap-2.5 text-truncate" style={{ zIndex: 2 }}>
                     {/* Line check tick */}
-                    <div className="flex-shrink-0">
+                    <div className="flex-shrink-0 d-flex align-items-center justify-content-center" style={{ width: '16px', height: '16px' }}>
                       {completed ? (
-                        <span className="d-inline-flex align-items-center justify-content-center bg-white rounded-circle shadow-2xs" style={{ width: '16px', height: '16px' }}>
-                          <i className="bi bi-check-circle-fill text-success" style={{ fontSize: '16px', lineHeight: '1' }}></i>
-                        </span>
+                        <i className="bi bi-check-circle-fill text-success" style={{ fontSize: '15px', lineHeight: '1' }}></i>
                       ) : (
-                        <div className="rounded-circle border border-secondary" style={{ width: '15px', height: '15px', backgroundColor: '#334155' }}></div>
+                        <div className="rounded-circle" style={{ width: '8px', height: '8px', backgroundColor: isActive ? '#facc15' : '#475569' }}></div>
                       )}
                     </div>
                     <div className="text-truncate">
-                      <div className={`topic-item-title small text-truncate ${isActive ? 'text-white fw-bold' : 'text-slate-200 fw-semibold'}`} style={{ fontSize: '0.84rem', color: isActive ? '#ffffff' : '#e2e8f0' }}>
+                      <div className={`topic-item-title text-truncate ${isActive ? 'text-white fw-bold' : 'text-white-50 fw-semibold'}`} style={{ fontSize: '0.82rem' }}>
                         {topic.title}
                       </div>
-                      <span className={`topic-item-sub ${isActive ? 'text-info fw-semibold' : 'text-muted'}`} style={{ fontSize: '0.68rem', color: isActive ? '#7dd3fc' : '#94a3b8' }}>
+                      <span className="topic-item-sub text-white-50 font-monospace" style={{ fontSize: '0.68rem' }}>
                         {isChild ? (
-                          topic.topicType === 'material' ? 'STEP 1 • STUDY GUIDE' :
-                          topic.topicType === 'assessment' ? 'STEP 2 • MCQ ASSESSMENT' :
-                          topic.topicType === 'coding_practice' ? 'STEP 3 • CODING LAB' : 'STEP ASSET'
+                          topic.topicType === 'material' ? 'Study Guide' :
+                          topic.topicType === 'assessment' ? 'MCQ Assessment' :
+                          topic.topicType === 'coding_practice' ? 'Coding Lab' : 'Asset'
                         ) : (
-                          topic.topicType === 'subtopic' ? 'VIDEO • CHEATSHEET • MCQ' : 
-                          topic.topicType === 'coding_practice' ? `CODING PRACTICE • ${topic.language.toUpperCase()}` : 
-                          `${topic.duration} Mins • ${topic.type || topic.topicType}`
+                          topic.topicType === 'subtopic' ? 'Video • Notes • MCQ' : 
+                          topic.topicType === 'coding_practice' ? `Coding Lab • ${(topic.language || '').toUpperCase()}` : 
+                          `${topic.duration || 45} mins • ${topic.type || topic.topicType}`
                         )}
                       </span>
                     </div>
                   </div>
                   <div className="flex-shrink-0 z-index-2 ms-2">
                     {topic.topicType === 'subtopic' ? (
-                      <i className="bi bi-layers-fill text-info"></i>
+                      <i className={`bi bi-play-circle-fill ${isActive ? 'text-warning' : 'text-white-50'}`} style={{ fontSize: '0.88rem' }}></i>
                     ) : topic.type === 'video' || topic.topicType === 'live' ? (
-                      <i className="bi bi-camera-video-fill text-info"></i>
+                      <i className={`bi bi-camera-video-fill ${isActive ? 'text-warning' : 'text-white-50'}`} style={{ fontSize: '0.88rem' }}></i>
                     ) : topic.topicType === 'assessment' ? (
-                      <i className="bi bi-clipboard2-check-fill text-danger"></i>
+                      <i className={`bi bi-patch-check-fill ${isActive ? 'text-warning' : 'text-white-50'}`} style={{ fontSize: '0.88rem' }}></i>
                     ) : topic.topicType === 'coding_practice' ? (
-                      <i className="bi bi-code-slash text-success"></i>
+                      <i className={`bi bi-code-slash ${isActive ? 'text-warning' : 'text-white-50'}`} style={{ fontSize: '0.88rem' }}></i>
                     ) : (
-                      <i className="bi bi-file-earmark-text-fill" style={{ color: '#c084fc' }}></i>
+                      <i className={`bi bi-file-earmark-text-fill ${isActive ? 'text-warning' : 'text-white-50'}`} style={{ fontSize: '0.88rem' }}></i>
                     )}
                   </div>
                 </div>
@@ -1700,15 +1701,7 @@ sys.stdout = io.StringIO()
               <i className={`bi ${isSidebarCollapsed ? 'bi-layout-sidebar-inset' : 'bi-layout-sidebar'} fs-5`}></i>
             </button>
             <div className="text-truncate">
-              <div className="d-flex align-items-center gap-2 mb-0.5">
-                <span className="badge bg-primary text-white px-2 py-0.5 rounded-2 fw-semibold" style={{ fontSize: '0.65rem' }}>
-                  Goal {modules.findIndex(m => m.id === currentModule?.id) + 1 || 1}
-                </span>
-                <span className="badge bg-info text-dark text-uppercase fw-bold px-2 py-0.5" style={{ fontSize: '0.6rem' }}>
-                  {selectedItem.topicType === 'subtopic' ? '3-Layered Topic' : (selectedItem.type || selectedItem.topicType)}
-                </span>
-              </div>
-              <h5 className="fw-bold text-dark mt-0.5 mb-0 text-truncate">{selectedItem.title}</h5>
+              <h5 className="fw-bold text-dark mb-0 text-truncate">{selectedItem.title}</h5>
             </div>
           </div>
           
@@ -2429,19 +2422,6 @@ sys.stdout = io.StringIO()
           {/* E. CODING PRACTICE PLAYGROUND */}
           {selectedItem.topicType === 'coding_practice' && (
             <div className="bg-white p-3 rounded mb-3 border shadow-sm" style={{ minHeight: '600px' }}>
-              <div className="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom">
-                <h6 className="fw-bold text-dark mb-0">
-                  <i className="bi bi-code-slash me-2 text-success"></i>
-                  Coding Practice: {selectedItem.title}
-                </h6>
-                <span className="badge bg-dark text-uppercase">
-                  {(selectedItem.language || '').toLowerCase() === 'web' 
-                    ? 'Web (HTML/CSS/JS)' 
-                    : ((selectedItem.language || '').toLowerCase() === 'javascript' || (selectedItem.language || '').toLowerCase() === 'js'
-                      ? 'JavaScript (Node.js)'
-                      : ((selectedItem.language || '').toLowerCase() === 'java' ? 'Java' : 'Python'))}
-                </span>
-              </div>
 
               {loadingCodingQuestions ? (
                 <div className="d-flex justify-content-center align-items-center py-5">
@@ -2456,38 +2436,159 @@ sys.stdout = io.StringIO()
                 </div>
               ) : (
                 <div className="d-flex flex-column h-100">
-                  {/* Questions Tab Pill Bar */}
-                  <ul className="nav nav-tabs mb-3" style={{ fontSize: '0.86rem' }}>
-                    {codingQuestions.map((q, idx) => {
-                      const output = runOutputs[q.id];
-                      const passed = (selectedItem.language || '').toLowerCase() === 'python' ? (output && output.success) : true;
-                      return (
-                        <li className="nav-item" key={q.id}>
-                          <button
-                            type="button"
-                            className={`nav-link fw-bold ${activeQuestionIdx === idx ? 'active text-success' : 'text-secondary'}`}
-                            onClick={() => setActiveQuestionIdx(idx)}
-                          >
-                            Q{idx + 1}: {q.title}
-                            {(selectedItem.language || '').toLowerCase() === 'python' && output && (
-                              <i className={`bi ${passed ? 'bi-check-circle-fill text-success' : 'bi-x-circle-fill text-danger'} ms-2`}></i>
-                            )}
-                          </button>
-                        </li>
-                      );
-                    })}
-                  </ul>
+                  {!selectedCodingQuestion ? (
+                    /* NextWave-Style Row-by-Row Questions List */
+                    <div className="d-flex flex-column gap-3 py-2">
+                      {codingQuestions.map((q, idx) => {
+                        const parsedCases = q.test_cases ? (typeof q.test_cases === 'string' ? JSON.parse(q.test_cases) : q.test_cases) : [];
+                        const totalCases = Array.isArray(parsedCases) && parsedCases.length > 0 ? parsedCases.length : 5;
+                        const output = runOutputs[q.id];
+                        const isPracticeCompleted = completedCodingPracticeIds.includes(selectedItem.id) || completedVirtualIds.includes(selectedItem.id);
+                        
+                        let passedCount = 0;
+                        let isSolved = false;
+                        if (output) {
+                          if (output.testResults && output.testResults.length > 0) {
+                            passedCount = output.testResults.filter(r => r.success).length;
+                            isSolved = output.success || (passedCount === output.testResults.length);
+                          } else if (output.success) {
+                            passedCount = totalCases;
+                            isSolved = true;
+                          }
+                        } else if (isPracticeCompleted) {
+                          passedCount = totalCases;
+                          isSolved = true;
+                        }
 
-                  {/* Active Question Workspace */}
-                  {(() => {
-                    const q = codingQuestions[activeQuestionIdx];
-                    if (!q) return null;
-                    const codes = studentCodes[q.id] || { html: '', css: '', js: '', python: '', java: '' };
-                    const output = runOutputs[q.id] || { stdout: '', success: null, testResults: [] };
-                    const langLower = (selectedItem.language || '').toLowerCase();
-                    const isJsLang = langLower === 'javascript' || langLower === 'js';
-                    const isJavaLang = langLower === 'java';
-                    const isPythonLang = langLower === 'python';
+                        const maxPoints = q.points || (idx === 1 ? 20 : 10);
+                        const score = isSolved ? maxPoints : (output && output.testResults && output.testResults.length > 0 ? Math.round((passedCount / totalCases) * maxPoints) : 0);
+                        
+                        const attemptNumerator = output || isPracticeCompleted ? passedCount : '-';
+                        const attemptDenominator = output || isPracticeCompleted ? totalCases : '-';
+                        const attemptBadgeText = output || isPracticeCompleted ? `${passedCount}/${totalCases}` : '-/-';
+
+                        const scoreNumerator = output || isPracticeCompleted ? score : '-';
+                        const scoreDenominator = output || isPracticeCompleted ? maxPoints : '-';
+                        const scoreBadgeText = output || isPracticeCompleted ? `${score}/${maxPoints}` : '-/-';
+
+                        const difficulty = q.difficulty ? (q.difficulty.charAt(0).toUpperCase() + q.difficulty.slice(1)) : (idx === 0 ? '-' : 'Easy');
+
+                        return (
+                          <div
+                            key={q.id || idx}
+                            className="card border rounded-3 p-3.5 bg-white cursor-pointer"
+                            style={{
+                              cursor: 'pointer',
+                              transition: 'all 0.25s ease',
+                              borderColor: '#e2e8f0',
+                              boxShadow: '0 4px 16px rgba(0, 0, 0, 0.06), 0 1px 4px rgba(0, 0, 0, 0.04)'
+                            }}
+                            onClick={() => {
+                              setActiveQuestionIdx(idx);
+                              setSelectedCodingQuestion(q);
+                            }}
+                            onMouseEnter={(e) => {
+                              e.currentTarget.style.borderColor = '#818cf8';
+                              e.currentTarget.style.boxShadow = '0 8px 24px rgba(99, 102, 241, 0.16), 0 2px 6px rgba(0, 0, 0, 0.04)';
+                              e.currentTarget.style.transform = 'translateY(-2px)';
+                            }}
+                            onMouseLeave={(e) => {
+                              e.currentTarget.style.borderColor = '#e2e8f0';
+                              e.currentTarget.style.boxShadow = '0 4px 16px rgba(0, 0, 0, 0.06), 0 1px 4px rgba(0, 0, 0, 0.04)';
+                              e.currentTarget.style.transform = 'translateY(0)';
+                            }}
+                          >
+                            <div className="d-flex align-items-center justify-content-between flex-wrap gap-3">
+                              {/* Title */}
+                              <div style={{ flex: '1 1 200px', minWidth: '180px' }}>
+                                <span className="fw-bold text-dark fs-6 d-block" style={{ color: '#1e293b' }}>
+                                  {q.title}
+                                </span>
+                              </div>
+
+                              {/* Difficulty */}
+                              <div style={{ width: '80px', textAlign: 'center' }}>
+                                <span className="fw-semibold" style={{ color: difficulty === 'Easy' ? '#10b981' : difficulty === 'Medium' ? '#f59e0b' : difficulty === 'Hard' ? '#ef4444' : '#64748b', fontSize: '0.9rem' }}>
+                                  {difficulty}
+                                </span>
+                              </div>
+
+                              {/* Latest Attempt */}
+                              <div className="d-flex flex-column align-items-center" style={{ minWidth: '130px' }}>
+                                <div className="d-flex align-items-baseline">
+                                  <span className="fw-bold text-dark fs-5">{attemptNumerator}</span>
+                                  {attemptDenominator !== '-' && <sup className="text-secondary fw-semibold ms-0.5" style={{ fontSize: '0.72rem' }}>/{attemptDenominator}</sup>}
+                                </div>
+                                <div style={{ width: '54px', height: '2.5px', background: '#7c3aed', borderRadius: '2px', margin: '2px 0 4px 0' }}></div>
+                                <span className="badge rounded-1 px-2 py-0.5" style={{ background: '#f1f5f9', color: '#475569', fontSize: '0.72rem', fontWeight: '500' }}>
+                                  Latest Attempt : {attemptBadgeText}
+                                </span>
+                              </div>
+
+                              {/* Latest Score */}
+                              <div className="d-flex flex-column align-items-center" style={{ minWidth: '130px' }}>
+                                <div className="d-flex align-items-baseline">
+                                  <span className="fw-bold text-dark fs-5">{scoreNumerator}</span>
+                                  {scoreDenominator !== '-' && <sup className="text-secondary fw-semibold ms-0.5" style={{ fontSize: '0.72rem' }}>/{scoreDenominator}</sup>}
+                                </div>
+                                <div style={{ width: '54px', height: '2.5px', background: '#7c3aed', borderRadius: '2px', margin: '2px 0 4px 0' }}></div>
+                                <span className="badge rounded-1 px-2 py-0.5" style={{ background: '#f1f5f9', color: '#475569', fontSize: '0.72rem', fontWeight: '500' }}>
+                                  Latest Score : {scoreBadgeText}
+                                </span>
+                              </div>
+
+                              {/* Status */}
+                              <div className="d-flex align-items-center gap-1.5" style={{ minWidth: '100px', justifyContent: 'center' }}>
+                                <span style={{ fontSize: '10px', color: isSolved ? '#10b981' : '#94a3b8' }}>●</span>
+                                <span className="fw-bold font-monospace" style={{ fontSize: '0.78rem', color: isSolved ? '#334155' : '#64748b', letterSpacing: '0.5px' }}>
+                                  {isSolved ? 'SOLVED' : 'UNSOLVED'}
+                                </span>
+                              </div>
+
+                              {/* Arrow Action */}
+                              <div className="d-flex align-items-center justify-content-end" style={{ width: '40px' }}>
+                                <div 
+                                  className="d-flex align-items-center justify-content-center rounded-circle"
+                                  style={{
+                                    width: '32px',
+                                    height: '32px',
+                                    border: '1.5px solid #7c3aed',
+                                    color: '#7c3aed',
+                                    background: 'transparent',
+                                    transition: 'all 0.2s ease'
+                                  }}
+                                >
+                                  <i className="bi bi-arrow-right fw-bold" style={{ fontSize: '1rem' }}></i>
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    /* Active Question Workspace */
+                    <div className="d-flex flex-column h-100">
+                      {/* Top Bar inside Workspace */}
+                      <div className="d-flex align-items-center mb-3 pb-2 border-bottom">
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-outline-dark d-flex align-items-center gap-2 px-3 py-1.5 fw-semibold rounded-2 shadow-2xs"
+                          onClick={() => setSelectedCodingQuestion(null)}
+                        >
+                          <i className="bi bi-arrow-left"></i> All Questions
+                        </button>
+                      </div>
+
+                      {(() => {
+                        const q = codingQuestions[activeQuestionIdx] || selectedCodingQuestion;
+                        if (!q) return null;
+                        const codes = studentCodes[q.id] || { html: '', css: '', js: '', python: '', java: '' };
+                        const output = runOutputs[q.id] || { stdout: '', success: null, testResults: [] };
+                        const langLower = (selectedItem.language || '').toLowerCase();
+                        const isJsLang = langLower === 'javascript' || langLower === 'js';
+                        const isJavaLang = langLower === 'java';
+                        const isPythonLang = langLower === 'python';
 
                     return (
                       <div className="row g-4" style={{ minHeight: '740px' }}>
@@ -2594,21 +2695,23 @@ sys.stdout = io.StringIO()
                             {langLower === 'web' ? (
                               <div className="d-flex flex-column h-100 flex-grow-1">
                                 {/* Web IDE Tabs */}
-                                <div className="bg-dark text-light p-2 border-bottom border-secondary d-flex justify-content-between align-items-center">
-                                  <div className="btn-group btn-group-sm">
-                                    {['html', 'css', 'js'].map(lang => (
-                                      <button
-                                        key={lang}
-                                        className={`btn btn-sm ${subtopicActiveTab === lang ? 'btn-secondary fw-bold text-white' : 'btn-dark text-white text-opacity-50'}`}
-                                        onClick={() => setSubtopicActiveTab(lang)}
-                                      >
-                                        {lang.toUpperCase()}
-                                      </button>
-                                    ))}
+                                <div className="bg-dark text-light py-1.5 px-3 border-bottom border-secondary d-flex justify-content-between align-items-center">
+                                  <div className="d-flex align-items-center gap-2">
+                                    <div className="btn-group btn-group-sm">
+                                      {['html', 'css', 'js'].map(lang => (
+                                        <button
+                                          key={lang}
+                                          className={`btn btn-sm ${subtopicActiveTab === lang ? 'btn-secondary fw-bold text-white' : 'btn-dark text-white text-opacity-50'}`}
+                                          onClick={() => setSubtopicActiveTab(lang)}
+                                        >
+                                          {lang.toUpperCase()}
+                                        </button>
+                                      ))}
+                                    </div>
+                                    <span className="small text-white text-opacity-50 font-monospace ms-2" style={{ fontSize: '0.7rem' }}>
+                                      {subtopicActiveTab === 'html' ? 'index.html' : subtopicActiveTab === 'css' ? 'style.css' : 'script.js'}
+                                    </span>
                                   </div>
-                                  <span className="small text-white text-opacity-50 font-monospace" style={{ fontSize: '0.7rem' }}>
-                                    {subtopicActiveTab === 'html' ? 'index.html' : subtopicActiveTab === 'css' ? 'style.css' : 'script.js'}
-                                  </span>
                                 </div>
 
                                 <div className="flex-grow-1" style={{ height: '380px' }}>
@@ -2736,17 +2839,32 @@ sys.stdout = io.StringIO()
                               </div>
                             ) : (
                               <div className="d-flex flex-column h-100 flex-grow-1">
-                                <div className="bg-dark text-light p-2 border-bottom border-secondary d-flex justify-content-between align-items-center">
+                                <div className="bg-dark text-light py-1.5 px-3 border-bottom border-secondary d-flex justify-content-between align-items-center">
                                   <span className="small font-monospace text-white text-opacity-80" style={{ fontSize: '0.74rem' }}>
                                     <i className={`bi ${isJsLang ? 'bi-filetype-js text-warning' : (isJavaLang ? 'bi-filetype-java text-danger' : 'bi-filetype-py text-warning')} me-1.5`}></i>
                                     {isJsLang ? 'solution.js' : (isJavaLang ? 'Main.java' : 'solution.py')}
                                   </span>
-                                  {isPythonLang && isPyodideLoading && (
-                                    <div className="d-flex align-items-center gap-1.5">
-                                      <span className="spinner-border spinner-border-sm text-warning" role="status" style={{ width: '12px', height: '12px' }}></span>
-                                      <span className="small text-warning" style={{ fontSize: '0.7rem' }}>Runtime Loading...</span>
-                                    </div>
-                                  )}
+                                  <div className="d-flex align-items-center gap-2">
+                                    {isPythonLang && isPyodideLoading && (
+                                      <div className="d-flex align-items-center gap-1.5 me-1">
+                                        <span className="spinner-border spinner-border-sm text-warning" role="status" style={{ width: '12px', height: '12px' }}></span>
+                                        <span className="small text-warning" style={{ fontSize: '0.7rem' }}>Runtime Loading...</span>
+                                      </div>
+                                    )}
+                                    <button
+                                      type="button"
+                                      className="btn btn-sm btn-success text-white fw-bold rounded-pill px-2.5 py-0.5 shadow-2xs d-inline-flex align-items-center gap-1 hover-shadow"
+                                      style={{ fontSize: '0.74rem' }}
+                                      onClick={handleRunCode}
+                                      disabled={isRunningCode || (selectedItem.language === 'python' && !pyodideLoaded)}
+                                    >
+                                      {isRunningCode ? (
+                                        <><span className="spinner-border spinner-border-sm" role="status" style={{ width: '10px', height: '10px' }}></span> Running...</>
+                                      ) : (
+                                        <><i className="bi bi-play-fill fs-6"></i> Run Code</>
+                                      )}
+                                    </button>
+                                  </div>
                                 </div>
 
                                 <div className="flex-grow-1" style={{ height: '360px' }}>
@@ -3017,24 +3135,11 @@ sys.stdout = io.StringIO()
                           </div>
 
                           {/* Control Buttons */}
-                          <div className="d-flex justify-content-between align-items-center mt-1">
-                            <button
-                              type="button"
-                              className="btn btn-outline-dark fw-bold d-flex align-items-center gap-2 px-3 py-2"
-                              onClick={handleRunCode}
-                              disabled={isRunningCode || (selectedItem.language === 'python' && !pyodideLoaded)}
-                            >
-                              {isRunningCode ? (
-                                <><span className="spinner-border spinner-border-sm" role="status"></span>Running...</>
-                              ) : (
-                                <><i className="bi bi-play-fill"></i>Run Code</>
-                              )}
-                            </button>
-
+                          <div className="d-flex justify-content-end align-items-center mt-2">
                             {/* Submit Practice Button */}
                             <button
                               type="button"
-                              className="btn btn-success fw-bold px-4 py-2 d-flex align-items-center gap-2 shadow"
+                              className="btn btn-success fw-bold px-4 py-2 d-flex align-items-center gap-2 shadow-sm"
                               onClick={handleSubmitPractice}
                             >
                               <i className="bi bi-send-fill"></i>Submit Practice
@@ -3044,6 +3149,8 @@ sys.stdout = io.StringIO()
                       </div>
                     );
                   })()}
+                    </div>
+                  )}
                 </div>
               )}
             </div>
@@ -3293,48 +3400,55 @@ const styleRules = (
     .player-back-btn:hover {
       background-color: #1e293b;
     }
+    .player-sidebar {
+      background: #09090b !important;
+      border-right: 1px solid rgba(255, 255, 255, 0.08) !important;
+    }
+    .player-back-btn {
+      background: none;
+      border: none;
+      font-size: 0.8rem;
+      transition: background 0.2s, color 0.2s;
+    }
+    .player-back-btn:hover {
+      background-color: rgba(255, 255, 255, 0.06);
+      color: #ffffff !important;
+    }
     .sidebar-timeline-line {
       position: absolute;
       top: 20px;
       bottom: 20px;
-      left: 17px;
+      left: 19px;
       width: 1px;
-      background-color: #334155;
+      background-color: rgba(255, 255, 255, 0.08);
       z-index: 1;
     }
-    .player-sidebar {
-      background: linear-gradient(180deg, #0f172a 0%, #1e293b 100%) !important;
-      border-right: 1px solid #334155 !important;
-    }
     .player-sidebar ::-webkit-scrollbar {
-      width: 5px;
+      width: 4px;
     }
     .player-sidebar ::-webkit-scrollbar-track {
-      background: #0f172a;
+      background: #09090b;
     }
     .player-sidebar ::-webkit-scrollbar-thumb {
-      background: #334155;
+      background: #27272a;
       border-radius: 4px;
     }
     .player-sidebar ::-webkit-scrollbar-thumb:hover {
-      background: #475569;
+      background: #3f3f46;
     }
     .player-sidebar-item {
       transition: all 0.2s ease;
-      border-left: 3px solid transparent;
-      border-radius: 6px;
-      margin-bottom: 2px;
+      border: 1px solid transparent;
+      border-radius: 8px;
     }
     .player-sidebar-item:hover {
-      background-color: rgba(255, 255, 255, 0.08) !important;
+      background-color: rgba(255, 255, 255, 0.05) !important;
     }
     .player-sidebar-item.active {
-      background: linear-gradient(135deg, rgba(14, 165, 233, 0.28) 0%, rgba(59, 130, 246, 0.22) 100%) !important;
-      border-left: 4px solid #38bdf8 !important;
-      border-top: 1px solid rgba(56, 189, 248, 0.35) !important;
-      border-bottom: 1px solid rgba(56, 189, 248, 0.35) !important;
-      border-right: 1px solid rgba(56, 189, 248, 0.25) !important;
-      box-shadow: 0 2px 12px rgba(14, 165, 233, 0.2) !important;
+      background: rgba(255, 255, 255, 0.07) !important;
+      border: 1px solid rgba(250, 204, 21, 0.3) !important;
+      border-left: 3px solid #facc15 !important;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25) !important;
     }
     
     /* Content reader styles */

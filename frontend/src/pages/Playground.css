@@ -13,49 +13,165 @@
   overflow: hidden;
 }
 
+/* Modern Minimalist IDE Header */
+.ide-header-card {
+  background: #09090b !important;
+  border: 1px solid rgba(255, 255, 255, 0.1) !important;
+  border-radius: 1.25rem;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+}
+
+.btn-ide-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: #f8fafc;
+  font-size: 0.95rem;
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  cursor: pointer;
+}
+
+.btn-ide-icon:hover {
+  background: rgba(255, 255, 255, 0.18);
+  border-color: rgba(255, 255, 255, 0.3);
+  color: #ffffff;
+  transform: translateY(-2px);
+}
+
+.btn-ide-icon.btn-ide-accent {
+  background: rgba(250, 204, 21, 0.15);
+  border-color: rgba(250, 204, 21, 0.35);
+  color: #facc15;
+}
+
+.btn-ide-icon.btn-ide-accent:hover {
+  background: #facc15;
+  color: #0f172a;
+}
+
+.btn-ide-icon.btn-ide-danger {
+  color: #f87171;
+}
+
+.btn-ide-icon.btn-ide-danger:hover {
+  background: rgba(239, 68, 68, 0.2);
+  border-color: rgba(239, 68, 68, 0.4);
+  color: #ef4444;
+}
+
+/* Clean Action Buttons */
+.btn-run-action {
+  background: #10b981 !important;
+  color: #ffffff !important;
+  font-weight: 700;
+  border-radius: 9999px;
+  padding: 5px 16px;
+  border: none;
+  box-shadow: 0 2px 8px rgba(16, 185, 129, 0.25);
+  transition: all 0.2s ease;
+}
+
+.btn-run-action:hover {
+  background: #059669 !important;
+  transform: translateY(-1px);
+}
+
+.btn-submit-action {
+  background: #facc15 !important;
+  color: #0f172a !important;
+  font-weight: 700;
+  border-radius: 9999px;
+  padding: 5px 16px;
+  border: none;
+  box-shadow: 0 2px 8px rgba(250, 204, 21, 0.25);
+  transition: all 0.2s ease;
+}
+
+.btn-submit-action:hover {
+  background: #eab308 !important;
+  transform: translateY(-1px);
+}
+
+.btn-next-action {
+  background: transparent;
+  color: var(--text-primary);
+  border: 1px solid var(--card-border);
+  border-radius: 9999px;
+  width: 32px;
+  height: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s ease;
+}
+
+.btn-next-action:hover {
+  background: rgba(var(--bs-primary-rgb), 0.15);
+  border-color: var(--primary-color);
+  color: var(--text-primary);
+}
+
 /* Tool Bar */
 .playground-toolbar {
-  background-color: rgba(var(--bs-primary-rgb), 0.04);
+  background-color: var(--bg-card);
   border-bottom: 1px solid var(--card-border);
-  padding: 1rem 1.5rem;
+  padding: 0.5rem 1rem;
 }
 
 /* Tab buttons for HTML, CSS, JS */
 .playground-tabs {
-  display: flex;
-  background-color: var(--bg-color);
-  border-radius: 0.75rem;
-  padding: 0.25rem;
+  display: inline-flex;
+  align-items: center;
+  background-color: rgba(0, 0, 0, 0.04);
+  border-radius: 0.6rem;
+  padding: 2px;
   border: 1px solid var(--card-border);
+  gap: 2px;
+}
+
+[data-theme="dark"] .playground-tabs {
+  background-color: rgba(255, 255, 255, 0.05);
 }
 
 .playground-tab-btn {
   border: none;
   background: transparent;
-  padding: 0.5rem 1.25rem;
-  border-radius: 0.5rem;
+  padding: 4px 10px;
+  border-radius: 0.45rem;
   font-weight: 600;
-  font-size: 0.875rem;
+  font-size: 0.78rem;
   color: var(--text-muted);
   transition: all 0.2s ease;
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.35rem;
+  white-space: nowrap;
 }
 
 .playground-tab-btn:hover {
   color: var(--text-primary);
+  background: rgba(0, 0, 0, 0.03);
+}
+
+[data-theme="dark"] .playground-tab-btn:hover {
+  background: rgba(255, 255, 255, 0.05);
 }
 
 .playground-tab-btn.active {
   background-color: var(--bg-card);
   color: var(--text-primary);
-  box-shadow: 0 4px 10px var(--shadow-color);
+  box-shadow: 0 1px 4px var(--shadow-color);
+  border: 1px solid var(--card-border);
 }
 
 .tab-icon-html { color: #e34c26; }
 .tab-icon-css { color: #264de4; }
-.tab-icon-js { color: #f7df1e; }
+.tab-icon-js { color: #f59e0b; }
 
 /* Code Area Split Grid */
 .playground-grid {

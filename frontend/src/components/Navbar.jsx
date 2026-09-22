@@ -54,71 +54,83 @@ const Navbar = ({ theme, toggleTheme }) => {
   return (
     <>
       {/* Top Header just for Logo and Sign In */}
-      <nav className="navbar bg-white sticky-top py-3 border-bottom shadow-sm">
+      <nav className="navbar sticky-top py-3 py-md-3.5 border-bottom">
         <div className="container d-flex justify-content-between align-items-center">
           <Link className="navbar-brand m-0" to="/" style={{ display: 'inline-flex', alignItems: 'center' }}>
-            <NextGenLogo size="22px" />
+            <NextGenLogo size="26px" />
           </Link>
           
-          <div className="d-flex align-items-center gap-3 gap-sm-4">
-            <a href="#contact" className="text-dark fw-bold text-decoration-none d-none d-sm-block hover-primary">
+          <div className="d-flex align-items-center gap-2 gap-sm-3">
+            <a href="#contact" className="top-nav-link d-none d-sm-inline-block">
               Contact Us
             </a>
             
             <button 
               onClick={toggleTheme} 
-              className="btn border-0 p-2 d-flex align-items-center justify-content-center rounded-circle"
-              style={{ 
-                width: '40px', 
-                height: '40px', 
-                backgroundColor: 'rgba(var(--bs-primary-rgb), 0.1)',
-                color: 'var(--text-primary)'
-              }}
+              className="theme-toggle-btn"
               title={theme === 'light' ? 'Switch to Dark Mode' : 'Switch to Light Mode'}
+              aria-label="Toggle theme"
             >
               {theme === 'light' ? (
-                <i className="bi bi-moon-stars-fill fs-5 hover-rotate text-dark"></i>
+                <i className="bi bi-moon-stars-fill fs-6 text-light"></i>
               ) : (
-                <i className="bi bi-sun-fill fs-5 hover-rotate text-primary"></i>
+                <i className="bi bi-sun-fill fs-6 text-warning"></i>
               )}
             </button>
 
             {user ? (
-              <div className="d-flex align-items-center gap-3">
+              <div className="d-flex align-items-center">
                 <div className="dropdown position-relative" id="user-profile-dropdown">
                   <button 
                     onClick={() => setDropdownOpen(!dropdownOpen)}
-                    className="btn border-0 d-flex align-items-center gap-2 p-1 rounded-pill hover-bg-light"
-                    style={{ background: 'transparent' }}
+                    className="user-profile-btn btn border-0 d-flex align-items-center gap-1.5"
+                    type="button"
                   >
-                    <div className="bg-primary rounded-circle d-flex align-items-center justify-content-center fw-bold" style={{ width: '36px', height: '36px', color: 'var(--primary-contrast)' }}>
-                      {user.name ? user.name.charAt(0) : 'U'}
+                    <div 
+                      className="rounded-circle d-flex align-items-center justify-content-center fw-bold shadow-sm" 
+                      style={{ 
+                        width: '34px', 
+                        height: '34px', 
+                        background: 'linear-gradient(135deg, #facc15 0%, #eab308 100%)',
+                        color: '#0f172a',
+                        fontSize: '14px'
+                      }}
+                    >
+                      {user.name ? user.name.charAt(0).toUpperCase() : 'U'}
                     </div>
-                    <span className="fw-semibold text-dark small d-none d-md-block me-1">{user.name}</span>
-                    <i className="bi bi-chevron-down text-dark small"></i>
+                    <span className="fw-semibold text-white small d-none d-md-inline-block ps-1 pe-0.5">{user.name}</span>
+                    <i className="bi bi-chevron-down text-white-50 small pe-1" style={{ fontSize: '11px' }}></i>
                   </button>
                   
                   {dropdownOpen && (
-                    <ul className="dropdown-menu show position-absolute end-0 mt-2 shadow-lg border-0 rounded-3 py-2" style={{ minWidth: '180px', zIndex: 1050, background: 'var(--bg-card)' }}>
-                      <li className="px-3 py-2 border-bottom">
-                        <div className="fw-bold text-dark small">{user.name}</div>
-                        <div className="text-muted small text-truncate" style={{ fontSize: '11px' }}>{user.email}</div>
+                    <ul className="dropdown-menu dropdown-menu-modern show position-absolute end-0 mt-2" style={{ minWidth: '210px', zIndex: 1050 }}>
+                      <li className="px-3 py-2 border-bottom mb-1">
+                        <div className="fw-bold text-dark small d-flex align-items-center justify-content-between">
+                          <span>{user.name}</span>
+                          <span className="badge bg-warning text-dark text-uppercase px-1.5 py-0.5" style={{ fontSize: '10px' }}>
+                            {user.role || 'Student'}
+                          </span>
+                        </div>
+                        <div className="text-muted small text-truncate mt-0.5" style={{ fontSize: '12px' }}>{user.email}</div>
                       </li>
                       {user.role === 'student' && (
                         <li>
-                          <Link to="/attendance" className="dropdown-item d-flex align-items-center gap-2 py-2 text-dark small">
-                            <i className="bi bi-calendar-check text-primary"></i> My Attendance
+                          <Link to="/attendance" className="dropdown-item d-flex align-items-center gap-2.5 py-2 text-dark small" onClick={() => setDropdownOpen(false)}>
+                            <i className="bi bi-calendar-check text-primary"></i>
+                            <span>My Attendance</span>
                           </Link>
                         </li>
                       )}
                       <li>
-                        <Link to="/" className="dropdown-item d-flex align-items-center gap-2 py-2 text-dark small">
-                          <i className="bi bi-house-door text-primary"></i> Student Home
+                        <Link to="/" className="dropdown-item d-flex align-items-center gap-2.5 py-2 text-dark small" onClick={() => setDropdownOpen(false)}>
+                          <i className="bi bi-house-door text-primary"></i>
+                          <span>Student Home</span>
                         </Link>
                       </li>
-                      <li className="border-top mt-2 pt-2">
-                        <button onClick={handleSignOut} className="dropdown-item d-flex align-items-center gap-2 py-2 text-danger small">
-                          <i className="bi bi-box-arrow-right"></i> Sign Out
+                      <li className="border-top mt-1 pt-1">
+                        <button onClick={handleSignOut} className="dropdown-item d-flex align-items-center gap-2.5 py-2 text-danger small">
+                          <i className="bi bi-box-arrow-right"></i>
+                          <span>Sign Out</span>
                         </button>
                       </li>
                     </ul>
@@ -126,8 +138,9 @@ const Navbar = ({ theme, toggleTheme }) => {
                 </div>
               </div>
             ) : (
-              <Link to="/login" className="btn btn-primary btn-modern rounded-pill px-4 py-2 fw-bold text-decoration-none d-inline-flex align-items-center">
-                Sign In <i className="bi bi-box-arrow-in-right ms-2"></i>
+              <Link to="/login" className="btn btn-primary btn-modern rounded-pill px-3.5 py-1.5 fw-bold text-decoration-none d-inline-flex align-items-center gap-1.5 shadow-sm">
+                <span>Sign In</span>
+                <i className="bi bi-arrow-right-short fs-5"></i>
               </Link>
             )}
           </div>
@@ -136,34 +149,26 @@ const Navbar = ({ theme, toggleTheme }) => {
 
       {/* Fixed Bottom-Center Navigation Dock */}
       {!location.pathname.startsWith('/placement') && (
-        <div className="fixed-bottom d-flex justify-content-center mb-4 dock-animation" style={{ zIndex: 1030 }}>
-          <div 
-            className="bg-white rounded-pill shadow-lg py-3 d-flex align-items-center justify-content-evenly" 
-            style={{ 
-              width: '90%',
-              maxWidth: '900px',
-              border: '1px solid var(--card-border)'
-            }}
-          >
-            <NavLink className="nav-dock-link d-flex flex-column align-items-center text-decoration-none" to="/" end>
-              <i className="bi bi-house-door-fill fs-4 mb-2"></i>
-              <span style={{ fontSize: '14px', letterSpacing: '0.5px' }} className="fw-bold">Home</span>
+        <div className="fixed-bottom d-flex justify-content-center mb-3 mb-sm-4 dock-animation" style={{ zIndex: 1030 }}>
+          <div className="dock-container">
+            <NavLink className="nav-dock-pill" to="/" end>
+              <i className="bi bi-house-door-fill"></i>
+              <span>Home</span>
             </NavLink>
             
-            <NavLink className="nav-dock-link d-flex flex-column align-items-center text-decoration-none" to="/courses">
-              <i className="bi bi-book-fill fs-4 mb-2"></i>
-              <span style={{ fontSize: '14px', letterSpacing: '0.5px' }} className="fw-bold">MyJourney</span>
+            <NavLink className="nav-dock-pill" to="/courses">
+              <i className="bi bi-book-fill"></i>
+              <span>MyJourney</span>
             </NavLink>
-
             
-            <NavLink className="nav-dock-link d-flex flex-column align-items-center text-decoration-none" to="/playground">
-              <i className="bi bi-code-slash fs-4 mb-2"></i>
-              <span style={{ fontSize: '14px', letterSpacing: '0.5px' }} className="fw-bold">Playground</span>
+            <NavLink className="nav-dock-pill" to="/playground">
+              <i className="bi bi-code-slash"></i>
+              <span>Playground</span>
             </NavLink>
 
-            <NavLink className="nav-dock-link d-flex flex-column align-items-center text-decoration-none" to="/placement">
-              <i className="bi bi-briefcase-fill fs-4 mb-2"></i>
-              <span style={{ fontSize: '14px', letterSpacing: '0.5px' }} className="fw-bold">Placements</span>
+            <NavLink className="nav-dock-pill" to="/placement">
+              <i className="bi bi-briefcase-fill"></i>
+              <span>Placements</span>
             </NavLink>
           </div>
         </div>

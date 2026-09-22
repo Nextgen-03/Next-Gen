@@ -1,7 +1,7 @@
 import React from 'react';
 
 const NextGenLogo = ({ size = '28px', showSubtext = false, dark = false, className = '' }) => {
-  const textColor = dark ? '#0f172a' : 'currentColor';
+  const textColor = dark ? '#0f172a' : '#ffffff';
   
   return (
     <div className={`nextgen-logo-container ${className}`} style={{ fontSize: size, display: 'inline-flex', flexDirection: 'column' }}>

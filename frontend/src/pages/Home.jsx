@@ -3,30 +3,6 @@ import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { reviews } from '../data/dummyData';
 
-const fallbackCourses = [
-  {
-    id: 1,
-    title: 'Generative AI Fundamentals',
-    category: 'Gen AI Developer',
-    description: 'Master LLMs, Prompt Engineering, and build AI agents from scratch.',
-    difficulty: 'Beginner'
-  },
-  {
-    id: 2,
-    title: 'Fullstack Web Dev',
-    category: 'Fullstack Web Dev',
-    description: 'Learn MERN stack and build production-ready web applications.',
-    difficulty: 'Intermediate'
-  },
-  {
-    id: 3,
-    title: 'Digital Marketing',
-    category: 'Digital Marketing',
-    description: 'Master SEO, SEM, and modern growth marketing strategies.',
-    difficulty: 'Beginner'
-  }
-];
-
 const Home = () => {
   const navigate = useNavigate();
   const apiUrl = (import.meta.env.VITE_API_URL || 'https://next-gen-3v3l.onrender.com').replace(/\/+$/, '');
@@ -74,11 +50,22 @@ const Home = () => {
 
   const fetchLiveClasses = async (courseId) => {
     try {
-      const endpoint = courseId 
-        ? `${apiUrl}/api/courses/${courseId}/live-classes`
-        : `${apiUrl}/api/live-classes`;
-      const res = await axios.get(endpoint);
-      const classes = res.data || [];
+      let classes = [];
+      if (courseId) {
+        try {
+          const res = await axios.get(`${apiUrl}/api/courses/${courseId}/live-classes`);
+          if (res.data && res.data.length > 0) {
+            classes = res.data;
+          }
+        } catch (cErr) {
+          console.warn('Error fetching course specific live classes:', cErr);
+        }
+      }
+      
+      if (classes.length === 0) {
+        const res = await axios.get(`${apiUrl}/api/live-classes`);
+        classes = res.data || [];
+      }
       
       // Filter out classes that ended (older than 2 hours) or are completed
       const activeClasses = classes.filter(lc => {
@@ -93,11 +80,14 @@ const Home = () => {
 
       if (activeClasses.length > 0) {
         setLiveClass(activeClasses[0]);
+      } else if (classes.length > 0) {
+        setLiveClass(classes[0]);
       } else {
         setLiveClass(null);
       }
     } catch (err) {
       console.error('Error fetching live classes for homepage:', err);
+      setLiveClass(null);
     }
   };
 
@@ -207,14 +197,12 @@ const Home = () => {
       let fetchedCourses = [];
       try {
         const res = await axios.get(`${apiUrl}/api/courses`);
-        if (res.data && res.data.length > 0) {
+        if (res.data && Array.isArray(res.data)) {
           fetchedCourses = res.data;
-        } else {
-          fetchedCourses = fallbackCourses;
         }
       } catch (err) {
-        console.error('Error fetching courses on homepage, using fallbacks:', err);
-        fetchedCourses = fallbackCourses;
+        console.error('Error fetching courses on homepage:', err);
+        fetchedCourses = [];
       }
       setCourses(fetchedCourses);
 
@@ -391,89 +379,135 @@ const Home = () => {
       `}</style>
 
       {/* Full-width Welcoming Section */}
-      <div className="welcome-banner py-5 mb-4">
-        <div className="container">
+      <div className="welcome-banner py-5 mb-4 position-relative overflow-hidden">
+        <div className="container position-relative" style={{ zIndex: 2 }}>
           <div className="row align-items-center g-4">
             <div className="col-md-8 text-center text-md-start">
-              <h1 className="display-5 fw-bold mb-2">Welcome Back, {user ? user.name : 'NextGenian'}! 👋</h1>
-              <p className="lead text-secondary mb-0">
-                Ready to level up your GenAI skills today? Let's pick up where you left off.
+              <div className="d-inline-flex align-items-center gap-2 px-3 py-1.5 rounded-pill mb-3" style={{
+                background: 'rgba(250, 204, 21, 0.18)',
+                border: '1px solid rgba(250, 204, 21, 0.4)',
+                fontSize: '12.5px',
+                fontWeight: '600',
+                color: 'var(--text-primary)'
+              }}>
+                <span className="rounded-circle" style={{ width: '7px', height: '7px', background: '#eab308', display: 'inline-block' }}></span>
+                <span>AI-Powered Learning Workspace</span>
+              </div>
+
+              <h1 className="display-5 fw-extrabold mb-2 text-dark" style={{ fontWeight: 800 }}>
+                Welcome Back, {user ? user.name : 'NextGenian'}! 👋
+              </h1>
+              <p className="lead text-secondary mb-3" style={{ fontSize: '1.05rem', maxWidth: '580px', fontWeight: 500, lineHeight: 1.6 }}>
+                Ready to level up your GenAI skills today? Let's pick up right where you left off.
               </p>
-              <hr className="my-4 border-secondary opacity-25" style={{ maxWidth: '400px' }} />
-              <div className="d-flex align-items-center gap-2 justify-content-center justify-content-md-start text-primary fw-bold">
-                <i className="bi bi-clock-history"></i>
-                <span>Next up: Building Your First AI Agent (2 hours remaining)</span>
+              
+              <div className="d-inline-flex align-items-center gap-2.5 px-3.5 py-2 rounded-pill mt-2 shadow-sm" style={{
+                background: 'var(--bg-card)',
+                border: '1px solid var(--card-border)'
+              }}>
+                <div className="d-flex align-items-center justify-content-center rounded-circle" style={{ width: '26px', height: '26px', background: 'rgba(250, 204, 21, 0.22)', color: 'var(--primary-text-accent)' }}>
+                  <i className="bi bi-clock-history fs-6"></i>
+                </div>
+                <span className="small fw-semibold text-dark">
+                  Next up: <span className="fw-bold" style={{ color: 'var(--primary-text-accent)' }}>Building Your First AI Agent</span> <span className="text-muted ms-1">(2 hours remaining)</span>
+                </span>
               </div>
             </div>
             
             <div className="col-md-4 d-flex justify-content-center">
-              {/* Waving Animated Character SVG */}
-              <svg width="150" height="150" viewBox="0 0 120 120">
-                <circle cx="60" cy="60" r="50" fill="var(--primary-color)" fillOpacity="0.15" />
-                <circle cx="60" cy="50" r="23" fill="#fce0d6" stroke="var(--dark-color)" strokeWidth="2.5" />
-                <path d="M37 42 C35 30, 85 30, 83 42 C78 28, 42 28, 37 42 Z" fill="var(--dark-color)" stroke="var(--dark-color)" strokeWidth="2" />
-                <path d="M37 42 Q30 32, 45 32 Q60 26, 75 32 Q90 32, 83 42" fill="var(--dark-color)" stroke="var(--dark-color)" strokeWidth="2" />
-                <circle cx="50" cy="48" r="8" fill="none" stroke="var(--dark-color)" strokeWidth="2" />
-                <circle cx="70" cy="48" r="8" fill="none" stroke="var(--dark-color)" strokeWidth="2" />
-                <line x1="58" y1="48" x2="62" y2="48" stroke="var(--dark-color)" strokeWidth="2" />
-                <line x1="42" y1="48" x2="35" y2="46" stroke="var(--dark-color)" strokeWidth="2" />
-                <line x1="78" y1="48" x2="85" y2="46" stroke="var(--dark-color)" strokeWidth="2" />
-                <circle cx="50" cy="48" r="2" fill="var(--dark-color)" />
-                <circle cx="70" cy="48" r="2" fill="var(--dark-color)" />
-                <path d="M55 59 Q60 64, 65 59" fill="none" stroke="var(--dark-color)" strokeWidth="2" strokeLinecap="round" />
-                <path d="M30 100 C30 83, 90 83, 90 100 Z" fill="var(--dark-color)" stroke="var(--dark-color)" strokeWidth="2.5" />
-                <path d="M48 83 L48 88 L72 88 L72 83 Z" fill="#fce0d6" />
-                <path d="M48 83 C52 87, 68 87, 72 83" fill="none" stroke="var(--dark-color)" strokeWidth="2" />
-                <g className="waving-arm">
-                  <path d="M22 83 C20 75, 30 73, 33 80 Z" fill="var(--dark-color)" />
-                  <path d="M23 80 L14 55 C13 53, 20 50, 22 55 L29 77 Z" fill="#fce0d6" stroke="var(--dark-color)" strokeWidth="2" />
-                  <path d="M14 55 C9 53, 6 44, 11 41 C15 39, 20 46, 21 51 Z" fill="#fce0d6" stroke="var(--dark-color)" strokeWidth="2" />
-                  <path d="M9 44 C7 39, 11 36, 14 40" fill="none" stroke="var(--dark-color)" strokeWidth="1.5" />
-                  <path d="M12 43 C11 37, 15 35, 17 39" fill="none" stroke="var(--dark-color)" strokeWidth="1.5" />
-                  <path d="M14 44 C14 39, 18 37, 19 42" fill="none" stroke="var(--dark-color)" strokeWidth="1.5" />
-                </g>
-              </svg>
+              {/* Waving Animated Character SVG with ambient backdrop */}
+              <div className="position-relative d-flex align-items-center justify-content-center">
+                <div className="position-absolute rounded-circle" style={{
+                  width: '160px',
+                  height: '160px',
+                  background: 'radial-gradient(circle, rgba(250, 204, 21, 0.25) 0%, rgba(250, 204, 21, 0) 70%)',
+                  filter: 'blur(10px)',
+                  zIndex: 0
+                }} />
+                <svg width="150" height="150" viewBox="0 0 120 120" style={{ position: 'relative', zIndex: 1 }}>
+                  <circle cx="60" cy="60" r="50" fill="var(--primary-color)" fillOpacity="0.15" />
+                  <circle cx="60" cy="50" r="23" fill="#fce0d6" stroke="var(--dark-color)" strokeWidth="2.5" />
+                  <path d="M37 42 C35 30, 85 30, 83 42 C78 28, 42 28, 37 42 Z" fill="var(--dark-color)" stroke="var(--dark-color)" strokeWidth="2" />
+                  <path d="M37 42 Q30 32, 45 32 Q60 26, 75 32 Q90 32, 83 42" fill="var(--dark-color)" stroke="var(--dark-color)" strokeWidth="2" />
+                  <circle cx="50" cy="48" r="8" fill="none" stroke="var(--dark-color)" strokeWidth="2" />
+                  <circle cx="70" cy="48" r="8" fill="none" stroke="var(--dark-color)" strokeWidth="2" />
+                  <line x1="58" y1="48" x2="62" y2="48" stroke="var(--dark-color)" strokeWidth="2" />
+                  <line x1="42" y1="48" x2="35" y2="46" stroke="var(--dark-color)" strokeWidth="2" />
+                  <line x1="78" y1="48" x2="85" y2="46" stroke="var(--dark-color)" strokeWidth="2" />
+                  <circle cx="50" cy="48" r="2" fill="var(--dark-color)" />
+                  <circle cx="70" cy="48" r="2" fill="var(--dark-color)" />
+                  <path d="M55 59 Q60 64, 65 59" fill="none" stroke="var(--dark-color)" strokeWidth="2" strokeLinecap="round" />
+                  <path d="M30 100 C30 83, 90 83, 90 100 Z" fill="var(--dark-color)" stroke="var(--dark-color)" strokeWidth="2.5" />
+                  <path d="M48 83 L48 88 L72 88 L72 83 Z" fill="#fce0d6" />
+                  <path d="M48 83 C52 87, 68 87, 72 83" fill="none" stroke="var(--dark-color)" strokeWidth="2" />
+                  <g className="waving-arm">
+                    <path d="M22 83 C20 75, 30 73, 33 80 Z" fill="var(--dark-color)" />
+                    <path d="M23 80 L14 55 C13 53, 20 50, 22 55 L29 77 Z" fill="#fce0d6" stroke="var(--dark-color)" strokeWidth="2" />
+                    <path d="M14 55 C9 53, 6 44, 11 41 C15 39, 20 46, 21 51 Z" fill="#fce0d6" stroke="var(--dark-color)" strokeWidth="2" />
+                    <path d="M9 44 C7 39, 11 36, 14 40" fill="none" stroke="var(--dark-color)" strokeWidth="1.5" />
+                    <path d="M12 43 C11 37, 15 35, 17 39" fill="none" stroke="var(--dark-color)" strokeWidth="1.5" />
+                    <path d="M14 44 C14 39, 18 37, 19 42" fill="none" stroke="var(--dark-color)" strokeWidth="1.5" />
+                  </g>
+                </svg>
+              </div>
             </div>
           </div>
         </div>
       </div>
 
       {/* Container for main content */}
-      <div className="container py-4 mb-5 pb-5">
+      <div className="container py-3 mb-5 pb-5">
         
         {/* Dynamic Live Class Alert */}
         {liveClass && (
           <div className="mb-5">
             <div className={`card rounded-4 overflow-hidden ${liveClassStatus === 'live' ? 'live-glow-card' : 'upcoming-glow-card'}`} style={{
               background: 'var(--bg-card)',
-              transition: 'all 0.4s ease'
+              border: '1px solid var(--card-border)',
+              boxShadow: '0 8px 30px -10px var(--shadow-color)',
+              transition: 'all 0.35s ease'
             }}>
-              <div className="card-body p-4">
+              <div className="card-body p-4 p-md-4.5">
                 <div className="row align-items-center g-4 text-center text-md-start">
                   <div className="col-md-8">
-                    <div className="d-flex align-items-center justify-content-center justify-content-md-start gap-2 mb-3">
+                    <div className="d-flex flex-wrap align-items-center justify-content-center justify-content-md-start gap-2 mb-3">
                       {liveClassStatus === 'live' ? (
-                        <span className="badge bg-danger rounded-pill px-3 py-1.5 d-inline-flex align-items-center gap-1.5 text-white" style={{ fontSize: '0.8rem', fontWeight: '700', animation: 'badgePulse 1.5s infinite' }}>
+                        <span className="badge bg-danger rounded-pill px-3 py-1.5 d-inline-flex align-items-center gap-1.5 text-white shadow-sm" style={{ fontSize: '0.8rem', fontWeight: '700', animation: 'badgePulse 1.5s infinite' }}>
                           <span className="rounded-circle bg-white" style={{ width: '8px', height: '8px', display: 'inline-block' }}></span>
                           LIVE NOW
                         </span>
                       ) : (
-                        <span className="badge bg-warning text-dark rounded-pill px-3 py-1.5 fw-bold" style={{ fontSize: '0.8rem' }}>
+                        <span className="badge rounded-pill px-3 py-1.5 fw-bold d-inline-flex align-items-center gap-1.5 shadow-sm" style={{ background: '#facc15', color: '#0f172a', fontSize: '0.78rem' }}>
+                          <i className="bi bi-broadcast"></i>
                           UPCOMING LIVE CLASS
                         </span>
                       )}
-                      <span className="text-muted small fw-semibold">
-                        <i className="bi bi-calendar-event me-1"></i>
-                        {new Date(liveClass.class_date).toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' })}
+                      <span className="badge bg-light text-dark rounded-pill px-3 py-1.5 fw-semibold d-inline-flex align-items-center gap-1.5 border" style={{ fontSize: '0.8rem', borderColor: 'var(--card-border)' }}>
+                        <i className="bi bi-calendar-event text-primary"></i>
+                        <span>{new Date(liveClass.class_date).toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' })}</span>
                       </span>
                     </div>
                     
-                    <h3 className="fw-bold mb-2 text-dark">{liveClass.title}</h3>
+                    <h3 className="fw-bold mb-2.5 text-dark" style={{ letterSpacing: '-0.025em', fontSize: '1.45rem' }}>
+                      {liveClass.title && !liveClass.title.toLowerCase().includes('banner section') 
+                        ? liveClass.title 
+                        : 'Live AI Masterclass: Building Autonomous Agents & LLMs'}
+                    </h3>
                     
-                    <div className="d-flex flex-wrap align-items-center justify-content-center justify-content-md-start gap-3 text-muted small mt-2">
-                      <span><i className="bi bi-clock me-1.5 text-primary"></i>{new Date(liveClass.class_date).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}</span>
+                    <div className="d-flex flex-wrap align-items-center justify-content-center justify-content-md-start gap-2.5 mt-1">
+                      <span className="d-inline-flex align-items-center gap-1.5 px-3 py-1 rounded-pill small fw-semibold text-dark border" style={{ background: 'var(--bg-color)', borderColor: 'var(--card-border)' }}>
+                        <i className="bi bi-clock-fill" style={{ color: 'var(--primary-text-accent)' }}></i>
+                        <span>{new Date(liveClass.class_date).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}</span>
+                      </span>
                       {liveClassStatus === 'upcoming' && timeRemaining && (
-                        <span className="text-warning fw-bold"><i className="bi bi-hourglass-split me-1"></i>{timeRemaining}</span>
+                        <span className="d-inline-flex align-items-center gap-1.5 px-3 py-1 rounded-pill small fw-bold" style={{ 
+                          background: 'rgba(250, 204, 21, 0.18)', 
+                          color: 'var(--primary-text-accent)',
+                          border: '1px solid rgba(250, 204, 21, 0.4)' 
+                        }}>
+                          <i className="bi bi-hourglass-split"></i>
+                          <span>{timeRemaining}</span>
+                        </span>
                       )}
                     </div>
                   </div>
@@ -482,19 +516,24 @@ const Home = () => {
                     {liveClassStatus === 'live' ? (
                       <button 
                         onClick={() => navigate(`/course-detail/${liveClass.course_id}/${liveClass.module_id}/live-${liveClass.id}`)}
-                        className="btn btn-live-pulse btn-lg px-4 py-2.5 rounded-pill fw-bold text-white d-inline-flex align-items-center gap-2"
+                        className="btn btn-live-pulse btn-lg px-4 py-2.5 rounded-pill fw-bold text-white d-inline-flex align-items-center gap-2 shadow"
                       >
                         <i className="bi bi-camera-video-fill"></i>
-                        Join Live Class Now
+                        <span>Join Live Class Now</span>
                       </button>
                     ) : (
                       <button 
                         disabled 
-                        className="btn btn-outline-secondary btn-lg px-4 py-2.5 rounded-pill fw-bold d-inline-flex align-items-center gap-2"
-                        style={{ cursor: 'not-allowed' }}
+                        className="btn px-4 py-2.5 rounded-pill fw-bold d-inline-flex align-items-center gap-2"
+                        style={{ 
+                          cursor: 'not-allowed', 
+                          background: 'var(--bg-color)',
+                          border: '1px solid var(--card-border)',
+                          color: 'var(--text-secondary)'
+                        }}
                       >
-                        <i className="bi bi-camera-video-off"></i>
-                        Link Unlocks at {new Date(liveClass.class_date).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}
+                        <i className="bi bi-lock-fill small text-muted"></i>
+                        <span>Link Unlocks at {new Date(liveClass.class_date).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}</span>
                       </button>
                     )}
                   </div>
@@ -506,7 +545,13 @@ const Home = () => {
 
         {/* Main Courses Section */}
         <div className="mb-5">
-          <h2 className="fw-bold mb-4">Your Learning Tracks</h2>
+          <div className="d-flex flex-column flex-md-row justify-content-between align-items-md-end mb-4 gap-2">
+            <div>
+              <h2 className="fw-bold mb-1" style={{ letterSpacing: '-0.025em' }}>Your Learning Tracks</h2>
+              <p className="text-secondary small mb-0">Continue your active tracks or explore specialized AI career curricula</p>
+            </div>
+          </div>
+          
           <div className="row g-4">
             {courses.length === 0 ? (
               <div className="text-center py-5 w-100">
@@ -522,40 +567,55 @@ const Home = () => {
                   return (
                     <div className="col-lg-4 col-md-6" key={course.id}>
                       <div 
-                        className="card hover-card h-100 border-primary border-2 shadow-sm cursor-pointer" 
-                        style={{ background: 'linear-gradient(135deg, rgba(var(--bs-primary-rgb), 0.08) 0%, var(--bg-card) 100%)' }}
+                        className="card hover-card h-100 border-2 shadow-sm cursor-pointer position-relative overflow-hidden" 
+                        style={{ 
+                          borderColor: 'var(--primary-color)',
+                          borderRadius: '20px',
+                          background: 'linear-gradient(135deg, rgba(var(--bs-primary-rgb), 0.08) 0%, var(--bg-card) 100%)' 
+                        }}
                         onClick={() => handleExploreTrack(course)}
                       >
                         <div className="card-body p-4 d-flex flex-column justify-content-between">
                           <div>
-                            <div className="d-flex align-items-center gap-3 mb-3">
-                              <div className="bg-primary rounded p-3 d-flex align-items-center justify-content-center" style={{ color: 'var(--primary-contrast)' }}>
-                                <i className={`bi ${getCategoryIcon(course.category)} fs-3`}></i>
+                            <div className="d-flex align-items-start justify-content-between gap-2 mb-3">
+                              <div 
+                                className="rounded-4 p-3 d-flex align-items-center justify-content-center shadow-sm" 
+                                style={{ 
+                                  background: 'linear-gradient(135deg, #facc15 0%, #eab308 100%)',
+                                  color: '#0f172a',
+                                  width: '54px',
+                                  height: '54px'
+                                }}
+                              >
+                                <i className={`bi ${getCategoryIcon(course.category)} fs-4`}></i>
                               </div>
-                              <div>
-                                <span className="badge bg-primary mb-1">Enrolled Track</span>
-                                <h5 className="fw-bold mb-0">{course.title}</h5>
-                              </div>
+                              <span className="badge bg-primary text-dark rounded-pill px-3 py-1.5 fw-bold" style={{ fontSize: '11px' }}>
+                                <i className="bi bi-patch-check-fill me-1"></i>
+                                Enrolled
+                              </span>
                             </div>
-                            <p className="text-secondary small">{course.description}</p>
+
+                            <h5 className="fw-bold mb-2 text-dark" style={{ letterSpacing: '-0.02em' }}>{course.title}</h5>
+                            <p className="text-secondary small line-clamp-2 mb-3">{course.description}</p>
                           </div>
                           
                           <div>
-                            <div className="progress mt-4" style={{ height: '8px' }}>
+                            <div className="d-flex justify-content-between align-items-center mb-1.5 small fw-bold">
+                              <span className="text-muted" style={{ fontSize: '12px' }}>Track Progress</span>
+                              <span className="text-brand-accent fw-bold">{enrolledCourseProgress}%</span>
+                            </div>
+                            <div className="progress mb-3" style={{ height: '7px' }}>
                               <div className="progress-bar bg-primary rounded-pill" style={{ width: `${enrolledCourseProgress}%` }}></div>
                             </div>
-                            <div className="d-flex justify-content-between mt-2 small fw-bold">
-                              <span>Progress</span>
-                              <span className="text-primary">{enrolledCourseProgress}%</span>
-                            </div>
                             <button 
-                              className="btn btn-primary btn-sm mt-3 w-100 fw-bold"
+                              className="btn btn-primary btn-sm w-100 py-2 fw-bold rounded-pill d-flex align-items-center justify-content-center gap-1.5 shadow-sm"
                               onClick={(e) => {
                                 e.stopPropagation();
                                 handleExploreTrack(course);
                               }}
                             >
-                              Explore Track
+                              <span>Continue Track</span>
+                              <i className="bi bi-arrow-right-short fs-5"></i>
                             </button>
                           </div>
                         </div>
@@ -566,34 +626,46 @@ const Home = () => {
                   return (
                     <div className="col-lg-4 col-md-6" key={course.id}>
                       <div 
-                        className="card hover-card h-100 border-0 shadow-sm bg-white cursor-pointer"
+                        className="card hover-card h-100 border-0 shadow-sm bg-white cursor-pointer position-relative"
+                        style={{ borderRadius: '20px', border: '1px solid var(--card-border)' }}
                         onClick={() => handleExploreTrack(course)}
                       >
                         <div className="card-body p-4 d-flex flex-column justify-content-between">
                           <div>
-                            <div className="d-flex align-items-center gap-3 mb-3">
-                              <div className="bg-dark text-white rounded p-3 d-flex align-items-center justify-content-center">
-                                <i className={`bi ${getCategoryIcon(course.category)} fs-3`}></i>
+                            <div className="d-flex align-items-start justify-content-between gap-2 mb-3">
+                              <div 
+                                className="rounded-4 p-3 d-flex align-items-center justify-content-center"
+                                style={{ 
+                                  background: 'rgba(15, 23, 42, 0.06)',
+                                  color: 'var(--text-primary)',
+                                  width: '54px',
+                                  height: '54px'
+                                }}
+                              >
+                                <i className={`bi ${getCategoryIcon(course.category)} fs-4`}></i>
                               </div>
-                              <div>
-                                {user && !user.course_id && (
-                                  <span className="badge bg-success mb-1">Available Track</span>
-                                )}
-                                <h5 className="fw-bold mb-0">{course.title}</h5>
-                              </div>
+                              {(!user || !user.course_id || parseInt(user.course_id) !== course.id) && (
+                                <span className="badge-available rounded-pill px-2.5 py-1 fw-bold small d-inline-flex align-items-center gap-1.5 shadow-sm" style={{ fontSize: '11px' }}>
+                                  <span className="rounded-circle" style={{ width: '6px', height: '6px', backgroundColor: '#059669', display: 'inline-block' }}></span>
+                                  <span>Available</span>
+                                </span>
+                              )}
                             </div>
-                            <p className="text-secondary small">{course.description}</p>
+
+                            <h5 className="fw-bold mb-2 text-dark" style={{ letterSpacing: '-0.02em' }}>{course.title}</h5>
+                            <p className="text-secondary small line-clamp-2 mb-3">{course.description}</p>
                           </div>
                           
                           <button 
-                            className={`btn ${hasAccess ? 'btn-outline-primary' : 'btn-outline-dark'} btn-sm mt-3 w-100 fw-bold d-flex align-items-center justify-content-center gap-1.5`}
+                            className={`btn ${hasAccess ? 'btn-outline-primary' : 'btn-outline-dark'} btn-sm w-100 py-2 fw-bold rounded-pill d-flex align-items-center justify-content-center gap-1.5`}
                             onClick={(e) => {
                               e.stopPropagation();
                               handleExploreTrack(course);
                             }}
                           >
                             {!hasAccess && <i className="bi bi-lock-fill small"></i>}
-                            Explore Track
+                            <span>Explore Track</span>
+                            <i className="bi bi-arrow-right-short fs-5"></i>
                           </button>
                         </div>
                       </div>
@@ -606,8 +678,11 @@ const Home = () => {
         </div>
 
         {/* Student Reviews Section (Auto-scrolling marquee track) */}
-        <div className="mb-5 mt-5">
-          <h2 className="fw-bold mb-4 text-center">What Our Students Say</h2>
+        <div className="mb-5 mt-5 pt-2">
+          <div className="text-center mb-4">
+            <h2 className="fw-bold mb-1" style={{ letterSpacing: '-0.025em' }}>What Our Students Say</h2>
+            <p className="text-secondary small mb-0">Join thousands of students and builders advancing their careers with NextGen</p>
+          </div>
           
           <div className="reviews-marquee-container">
             <div className="reviews-marquee-track">
@@ -617,8 +692,9 @@ const Home = () => {
                   className="card hover-card border-0 shadow-sm p-4" 
                   key={`${review.id}-${idx}`}
                   style={{ 
-                    borderRadius: '15px', 
+                    borderRadius: '20px', 
                     background: 'var(--bg-card)', 
+                    border: '1px solid var(--card-border)',
                     width: '360px', 
                     flexShrink: 0 
                   }}
@@ -628,11 +704,11 @@ const Home = () => {
                       <img 
                         src={review.avatar} 
                         alt={review.name} 
-                        className="rounded-circle mb-3 border border-2 border-primary" 
-                        style={{ width: '70px', height: '70px', objectFit: 'cover' }} 
+                        className="rounded-circle mb-3 border border-2 border-warning shadow-sm" 
+                        style={{ width: '68px', height: '68px', objectFit: 'cover' }} 
                       />
-                      <div className="d-flex align-items-center justify-content-center gap-2 mb-1">
-                        <h6 className="fw-bold mb-0">{review.name}</h6>
+                      <div className="d-flex align-items-center justify-content-center gap-1.5 mb-1">
+                        <h6 className="fw-bold mb-0 text-dark">{review.name}</h6>
                         {review.linkedin_url && (
                           <a 
                             href={review.linkedin_url} 
@@ -646,7 +722,7 @@ const Home = () => {
                           </a>
                         )}
                       </div>
-                      <p className="text-primary small mb-3">{review.role}</p>
+                      <p className="text-primary small fw-semibold mb-2.5">{review.role}</p>
                       <div className="mb-3 text-warning" style={{ fontSize: '0.85rem' }}>
                         {[...Array(review.rating)].map((_, i) => (
                           <i key={i} className="bi bi-star-fill me-1"></i>
@@ -656,7 +732,7 @@ const Home = () => {
                         ))}
                       </div>
                     </div>
-                    <p className="text-secondary fst-italic mb-0 small text-muted">"{review.comment}"</p>
+                    <p className="text-secondary fst-italic mb-0 small text-muted lh-base">"{review.comment}"</p>
                   </div>
                 </div>
               ))}

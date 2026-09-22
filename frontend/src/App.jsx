@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { BrowserRouter as Router, Routes, Route, Navigate, Outlet } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, Navigate, Outlet, useLocation } from 'react-router-dom';
 import Navbar from './components/Navbar';
 import Footer from './components/Footer';
 import Home from './pages/Home';
@@ -10,6 +10,15 @@ import Login from './pages/Login';
 import CourseDetail from './pages/CourseDetail';
 import PlacementCell from './pages/PlacementCell';
 import Attendance from './pages/Attendance';
+
+// ScrollToTop resets scroll position whenever route changes
+const ScrollToTop = () => {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+  }, [pathname]);
+  return null;
+};
 
 // Protected Element that only renders the element if the user is authenticated (student or admin)
 const ProtectedElement = ({ element }) => {
@@ -88,6 +97,7 @@ function App() {
 
   return (
     <Router>
+      <ScrollToTop />
       <Routes>
         <Route path="/login" element={<Login />} />
 
