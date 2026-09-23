@@ -400,6 +400,59 @@ const CourseDetail = () => {
   const { activeMod: currentModule, activeTopics: currentModuleTopics, activeItem: selectedItem } = resolveActiveContent();
   const lessonDetails = getLessonContent(selectedItem);
 
+  // Sub-modules / Headings accordion expansion state in sidebar
+  const [expandedSubModules, setExpandedSubModules] = useState({});
+
+  const toggleSubModule = (subId) => {
+    setExpandedSubModules(prev => ({
+      ...prev,
+      [subId]: !prev[subId]
+    }));
+  };
+
+  const getSubModuleDurationText = (topics) => {
+    let totalMins = 0;
+    topics.forEach(t => {
+      let d = 45;
+      if (t.duration) {
+        const match = String(t.duration).match(/(\d+)/);
+        if (match) d = parseInt(match[1]);
+      } else {
+        if (t.topicType === 'material') d = 15;
+        else if (t.topicType === 'assessment') d = 20;
+        else if (t.topicType === 'coding_practice') d = 30;
+        else d = 45;
+      }
+      totalMins += d;
+    });
+
+    if (totalMins >= 60) {
+      const hrs = Math.floor(totalMins / 60);
+      const mins = totalMins % 60;
+      return mins > 0 ? `${hrs} hours, ${mins} mins` : `${hrs} hours`;
+    }
+    return `${totalMins} mins`;
+  };
+
+  // Auto-expand the sub-module containing the active selectedItem
+  useEffect(() => {
+    if (!currentModule || !selectedItem) return;
+    const subMods = currentModule.sub_modules && currentModule.sub_modules.length > 0 
+      ? currentModule.sub_modules 
+      : [currentModule];
+
+    for (const sub of subMods) {
+      const topics = getUnifiedTopics(sub);
+      if (topics.some(t => isTopicMatch(t, selectedItem.id))) {
+        setExpandedSubModules(prev => ({
+          ...prev,
+          [sub.id]: true
+        }));
+        break;
+      }
+    }
+  }, [selectedItem?.id, currentModule?.id]);
+
   // Live Attendance States
   const [attendanceState, setAttendanceState] = useState('hidden'); // 'hidden', 'show_popup', 'completed'
   const [secondsRemaining, setSecondsRemaining] = useState(15 * 60);
@@ -788,81 +841,147 @@ const CourseDetail = () => {
     document.body.appendChild(script);
   };
 
-  // Run Python code against test cases client-side
+  // Run Python code against test cases (client-side Pyodide + backend fallback)
   const runPythonCode = async (code, testCases) => {
-    if (!window.pyodide) {
-      return { stdout: 'Python runtime is loading... please wait a few seconds and try again.', success: false, testResults: [] };
-    }
     setIsRunningCode(true);
-    try {
-      // Setup stdout capture
-      await window.pyodide.runPythonAsync(`
-import sys
-import io
-sys.stdout = io.StringIO()
-      `);
+    const cases = Array.isArray(testCases) ? testCases : (typeof testCases === 'string' ? JSON.parse(testCases || '[]') : []);
 
-      // Run user code in Pyodide global namespace
-      await window.pyodide.runPythonAsync(code);
+    // 1. Try Client-side Pyodide if available
+    if (window.pyodide) {
+      try {
+        const pyRunner = `
+import sys, io, json
 
-      // Verify test cases
-      let passedAll = true;
-      const results = [];
-      const cases = Array.isArray(testCases) ? testCases : (typeof testCases === 'string' ? JSON.parse(testCases) : []);
-      
-      // Match function name to call it, default to 'solution'
-      const funcMatch = code.match(/def\s+(\w+)/);
-      const funcName = funcMatch ? funcMatch[1] : 'solution';
+def __run_py_test(code_str, stdin_val):
+    sys.stdout = io.StringIO()
+    sys.stderr = io.StringIO()
+    sys.stdin = io.StringIO(stdin_val)
+    scope = {"__name__": "__main__"}
+    try:
+        exec(code_str, scope)
+        out = sys.stdout.getvalue()
+        err = sys.stderr.getvalue()
+        if not out and not err and stdin_val:
+            for k, v in scope.items():
+                if callable(v) and not k.startswith('_'):
+                    try:
+                        res = eval(f"{k}({stdin_val})", scope)
+                        if res is not None:
+                            out = str(res)
+                    except Exception:
+                        pass
+                    break
+        return {"out": out, "err": err, "error": None, "success": True}
+    except Exception as e:
+        return {"out": sys.stdout.getvalue(), "err": sys.stderr.getvalue(), "error": str(e), "success": False}
+`;
+        await window.pyodide.runPythonAsync(pyRunner);
 
-      for (let i = 0; i < cases.length; i++) {
-        const tc = cases[i];
-        try {
-          let expr = tc.input;
-          if (!expr.includes('(')) {
-            expr = `${funcName}(${expr})`;
-          }
-          
-          const resultStr = await window.pyodide.runPythonAsync(`str(${expr})`);
-          
-          const expectedVal = tc.expected !== undefined ? tc.expected : tc.output;
-          const expectedClean = String(expectedVal).trim().replace(/^['"]|['"]$/g, '');
-          const actualClean = String(resultStr).trim().replace(/^['"]|['"]$/g, '');
-          const success = actualClean === expectedClean;
-          
-          if (!success) passedAll = false;
-          
-          results.push({
-            input: expr,
-            expected: expectedVal,
-            actual: resultStr,
-            success
-          });
-        } catch (tcErr) {
-          passedAll = false;
-          results.push({
-            input: tc.input,
-            expected: tc.expected !== undefined ? tc.expected : tc.output,
-            actual: `Error: ${tcErr.message}`,
-            success: false
-          });
+        if (cases.length === 0) {
+          const res = await window.pyodide.runPythonAsync(`json.dumps(__run_py_test(${JSON.stringify(code)}, ""))`);
+          const parsed = JSON.parse(res);
+          setIsRunningCode(false);
+          return {
+            stdout: parsed.out ? parsed.out.trim() : (parsed.error ? `Error: ${parsed.error}` : 'Code executed successfully.'),
+            success: parsed.success,
+            testResults: []
+          };
         }
-      }
 
-      // Read captured stdout
-      const stdout = await window.pyodide.runPythonAsync(`sys.stdout.getvalue()`);
+        let passedAll = true;
+        const results = [];
+
+        for (let i = 0; i < cases.length; i++) {
+          const tc = cases[i];
+          const stdinStr = String(tc.input !== undefined && tc.input !== null ? tc.input : '');
+          const expectedVal = tc.expected !== undefined ? tc.expected : tc.output;
+          const expectedClean = String(expectedVal ?? '').trim().replace(/^['"]|['"]$/g, '');
+
+          try {
+            const res = await window.pyodide.runPythonAsync(`json.dumps(__run_py_test(${JSON.stringify(code)}, ${JSON.stringify(stdinStr)}))`);
+            const parsed = JSON.parse(res);
+
+            if (parsed.error) {
+              passedAll = false;
+              results.push({
+                input: stdinStr || '(No input)',
+                expected: expectedVal,
+                actual: `Runtime Error: ${parsed.error}`,
+                success: false
+              });
+            } else {
+              const actualClean = String(parsed.out || '').trim().replace(/^['"]|['"]$/g, '');
+              const isPass = (actualClean === expectedClean) || (actualClean.replace(/\r\n/g, '\n') === expectedClean.replace(/\r\n/g, '\n'));
+
+              if (!isPass) passedAll = false;
+
+              results.push({
+                input: stdinStr || '(No input)',
+                expected: expectedVal,
+                actual: actualClean || '(No output)',
+                success: isPass
+              });
+            }
+          } catch (tcErr) {
+            passedAll = false;
+            results.push({
+              input: stdinStr || '(No input)',
+              expected: expectedVal,
+              actual: `Execution Error: ${tcErr.message}`,
+              success: false
+            });
+          }
+        }
+
+        setIsRunningCode(false);
+        return {
+          stdout: results.map(r => r.actual).join('\n'),
+          success: passedAll,
+          testResults: results
+        };
+      } catch (pyodideErr) {
+        console.warn('Pyodide execution failed, falling back to backend:', pyodideErr);
+      }
+    }
+
+    // 2. Backend Fallback Execution (When Pyodide is not loaded or has an issue)
+    try {
+      const response = await axios.post(`${apiUrl}/api/coding-practices/execute-tests`, {
+        language: 'python',
+        code,
+        test_cases: cases
+      }, getHeaders());
+
       setIsRunningCode(false);
       return {
-        stdout: stdout || 'Code executed successfully.',
-        success: passedAll,
-        testResults: results
+        stdout: response.data.stdout || '',
+        success: response.data.success || false,
+        testResults: response.data.testResults || []
       };
-    } catch (err) {
-      setIsRunningCode(false);
-      return {
-        stdout: `Execution Error:\n${err.message}`,
-        success: false,
-        testResults: []
-      };
+    } catch (apiErr) {
+      // 3. Fallback to /api/playground/execute for single run
+      try {
+        const singleRes = await axios.post(`${apiUrl}/api/playground/execute`, {
+          language: 'python',
+          code,
+          stdin: cases.length > 0 ? (cases[0].input || '') : ''
+        }, getHeaders());
+
+        const runObj = singleRes.data?.run || {};
+        setIsRunningCode(false);
+        return {
+          stdout: runObj.stdout ? runObj.stdout.trim() : (runObj.stderr ? runObj.stderr.trim() : 'Code executed.'),
+          success: runObj.code === 0,
+          testResults: []
+        };
+      } catch (fallbackErr) {
+        setIsRunningCode(false);
+        return {
+          stdout: `Execution Failed: ${apiErr.message}`,
+          success: false,
+          testResults: []
+        };
+      }
     }
   };
 
@@ -1106,42 +1225,71 @@ sys.stdout = io.StringIO()
     }));
 
     if (selectedItem.language === 'python') {
-      if (!window.pyodide) {
-        setCustomOutputs(prev => ({
-          ...prev,
-          [q.id]: { stdout: '', actual: '', error: 'Python runtime is loading... please wait a few seconds and try again.', success: false }
-        }));
-        setIsRunningCustom(false);
-        return;
+      const code = codes.python;
+      if (window.pyodide) {
+        try {
+          const pyRunner = `
+import sys, io, json
+
+def __run_custom(code_str, stdin_val):
+    sys.stdout = io.StringIO()
+    sys.stderr = io.StringIO()
+    sys.stdin = io.StringIO(stdin_val)
+    scope = {"__name__": "__main__"}
+    try:
+        exec(code_str, scope)
+        out = sys.stdout.getvalue()
+        err = sys.stderr.getvalue()
+        if not out and not err and stdin_val:
+            for k, v in scope.items():
+                if callable(v) and not k.startswith('_'):
+                    try:
+                        res = eval(f"{k}({stdin_val})", scope)
+                        if res is not None:
+                            out = str(res)
+                    except Exception:
+                        pass
+                    break
+        return {"out": out, "err": err, "error": None, "success": True}
+    except Exception as e:
+        return {"out": sys.stdout.getvalue(), "err": sys.stderr.getvalue(), "error": str(e), "success": False}
+`;
+          await window.pyodide.runPythonAsync(pyRunner);
+          const res = await window.pyodide.runPythonAsync(`json.dumps(__run_custom(${JSON.stringify(code)}, ${JSON.stringify(customInput || '')}))`);
+          const parsed = JSON.parse(res);
+
+          setCustomOutputs(prev => ({
+            ...prev,
+            [q.id]: {
+              stdout: parsed.out ? parsed.out.trim() : '',
+              actual: parsed.out ? parsed.out.trim() : (parsed.err ? parsed.err.trim() : ''),
+              error: parsed.error || (parsed.err ? parsed.err.trim() : ''),
+              success: parsed.success && !parsed.error
+            }
+          }));
+          setIsRunningCustom(false);
+          return;
+        } catch (err) {
+          console.warn('Pyodide custom run error, trying backend:', err);
+        }
       }
 
+      // Backend fallback for custom input
       try {
-        await window.pyodide.runPythonAsync(`
-import sys
-import io
-sys.stdout = io.StringIO()
-        `);
+        const response = await axios.post(`${apiUrl}/api/playground/execute`, {
+          language: 'python',
+          code,
+          stdin: customInput || ''
+        }, getHeaders());
 
-        await window.pyodide.runPythonAsync(codes.python);
-
-        const funcMatch = codes.python.match(/def\s+(\w+)/);
-        const funcName = funcMatch ? funcMatch[1] : 'solution';
-
-        let expr = customInput.trim();
-        if (!expr.includes('(')) {
-          expr = `${funcName}(${expr})`;
-        }
-
-        const resultStr = await window.pyodide.runPythonAsync(`str(${expr})`);
-        const stdout = await window.pyodide.runPythonAsync(`sys.stdout.getvalue()`);
-
+        const runObj = response.data?.run || {};
         setCustomOutputs(prev => ({
           ...prev,
           [q.id]: {
-            stdout: stdout || '',
-            actual: resultStr,
-            error: '',
-            success: true
+            stdout: runObj.stdout ? runObj.stdout.trim() : '',
+            actual: runObj.stdout ? runObj.stdout.trim() : (runObj.stderr ? runObj.stderr.trim() : ''),
+            error: runObj.stderr ? runObj.stderr.trim() : '',
+            success: runObj.code === 0
           }
         }));
       } catch (err) {
@@ -1259,13 +1407,13 @@ sys.stdout = io.StringIO()
     const codes = studentCodes[q.id] || { html: '', css: '', js: '', python: '' };
 
     if (selectedItem.language === 'python') {
-      setActiveIdeTab('console');
+      const cases = q.test_cases && (typeof q.test_cases === 'string' ? JSON.parse(q.test_cases) : q.test_cases);
       const res = await runPythonCode(codes.python, q.test_cases);
       setRunOutputs(prev => ({
         ...prev,
         [q.id]: res
       }));
-      setActiveIdeTab('testcases');
+      setActiveIdeTab(cases && cases.length > 0 ? 'testcases' : 'console');
     } else if (selectedItem.language === 'web') {
       let res;
       const cases = q.test_cases && (typeof q.test_cases === 'string' ? JSON.parse(q.test_cases) : q.test_cases);
@@ -1586,80 +1734,133 @@ sys.stdout = io.StringIO()
         </button>
 
         {/* Module Details Header */}
-        <div className="p-3 border-bottom border-secondary border-opacity-25 bg-dark">
-          <div className="d-flex align-items-center justify-content-between mb-1">
-            <span className="badge bg-secondary bg-opacity-30 text-white-50 px-2 py-0.5 rounded-2 font-monospace" style={{ fontSize: '0.66rem' }}>
+        <div className="p-3 border-bottom border-secondary border-opacity-25" style={{ backgroundColor: '#0b1325' }}>
+          <div className="d-flex align-items-center justify-content-between mb-1.5">
+            <span className="badge px-2.5 py-1 rounded-pill font-monospace fw-bold" style={{ backgroundColor: '#1e293b', color: '#94a3b8', fontSize: '0.68rem' }}>
               Goal {modules.findIndex(m => m.id === currentModule?.id) + 1 || 1}
             </span>
-            <span className="text-uppercase small text-white-50 font-monospace" style={{ fontSize: '0.62rem', letterSpacing: '0.5px' }}>
-              Module
+            <span className="text-uppercase small text-white-50 font-monospace fw-semibold" style={{ fontSize: '0.65rem', letterSpacing: '0.8px' }}>
+              MODULE
             </span>
           </div>
-          <h6 className="fw-bold text-white mb-0 text-truncate" title={currentModule.title} style={{ fontSize: '0.92rem' }}>
+          <h6 className="fw-bold text-white mb-0 text-truncate" title={currentModule.title} style={{ fontSize: '0.94rem' }}>
             {currentModule.title}
           </h6>
         </div>
 
-        <div className="flex-grow-1 overflow-y-auto p-2 position-relative" style={{ maxHeight: 'calc(100vh - 180px)' }}>
-          <div className="sidebar-timeline-line"></div>
-          <div className="d-flex flex-column gap-1.5 mt-1">
-            {currentModuleTopics.map((topic, index) => {
-              const isActive = selectedItem.id === topic.id;
-              const completed = isTopicCompleted(topic);
-              const isChild = topic.live_class_id !== undefined && topic.live_class_id !== null;
+        {/* Sidebar Topics / Sub-modules Accordions List */}
+        <div className="flex-grow-1 overflow-y-auto" style={{ maxHeight: 'calc(100vh - 180px)' }}>
+          {(() => {
+            const subMods = currentModule?.sub_modules && currentModule.sub_modules.length > 0
+              ? currentModule.sub_modules
+              : [currentModule];
 
-              return (
-                <div 
-                  key={topic.id || index}
-                  className={`player-sidebar-item p-2.5 rounded-3 d-flex align-items-center justify-content-between position-relative cursor-pointer ${isChild ? 'ms-3 ps-3' : ''} ${isActive ? 'active' : ''}`}
-                  onClick={() => {
-                    navigate(`/course-detail/${courseId}/${moduleId}/${topic.id}`);
-                    setIsSidebarOpen(false);
-                  }}
-                >
-                  <div className="d-flex align-items-center gap-2.5 text-truncate" style={{ zIndex: 2 }}>
-                    {/* Line check tick */}
-                    <div className="flex-shrink-0 d-flex align-items-center justify-content-center" style={{ width: '16px', height: '16px' }}>
-                      {completed ? (
-                        <i className="bi bi-check-circle-fill text-success" style={{ fontSize: '15px', lineHeight: '1' }}></i>
-                      ) : (
-                        <div className="rounded-circle" style={{ width: '8px', height: '8px', backgroundColor: isActive ? '#facc15' : '#475569' }}></div>
+            return (
+              <div className="d-flex flex-column">
+                {subMods.map((subMod, sIdx) => {
+                  if (!subMod) return null;
+                  const isExpanded = !!expandedSubModules[subMod.id];
+                  const subTopics = getUnifiedTopics(subMod);
+                  const durationText = getSubModuleDurationText(subTopics);
+
+                  return (
+                    <div key={subMod.id || sIdx} className="submodule-accordion-group border-bottom border-secondary border-opacity-10">
+                      {/* Sub-module / Heading Header Button */}
+                      <div 
+                        className={`submodule-heading-bar px-3.5 py-3 d-flex align-items-center justify-content-between cursor-pointer transition-all ${isExpanded ? 'active-heading' : ''}`}
+                        onClick={() => toggleSubModule(subMod.id)}
+                        style={{ userSelect: 'none' }}
+                      >
+                        <div className="text-truncate pe-2">
+                          <div className="fw-bold text-truncate" style={{ fontSize: '0.92rem', color: isExpanded ? '#ffffff' : '#f1f5f9' }}>
+                            {subMod.title}
+                          </div>
+                          <div className="d-flex align-items-center gap-1.5 mt-0.5" style={{ fontSize: '0.74rem', color: isExpanded ? 'rgba(255, 255, 255, 0.8)' : '#94a3b8' }}>
+                            <i className="bi bi-clock" style={{ fontSize: '0.72rem' }}></i>
+                            <span>{durationText}</span>
+                          </div>
+                        </div>
+
+                        <i className={`bi ${isExpanded ? 'bi-chevron-down text-white' : 'bi-chevron-right text-secondary'} fs-6 flex-shrink-0 transition-all`}></i>
+                      </div>
+
+                      {/* Timeline Sessions when Expanded */}
+                      {isExpanded && (
+                        <div className="submodule-timeline-container px-2 py-2.5 position-relative" style={{ backgroundColor: '#0c162b' }}>
+                          <div className="sidebar-timeline-line"></div>
+                          <div className="d-flex flex-column gap-1 position-relative" style={{ zIndex: 2 }}>
+                            {subTopics.map((topic, index) => {
+                              const isActive = selectedItem && isTopicMatch(selectedItem, topic.id);
+                              const completed = isTopicCompleted(topic);
+
+                              // Duration formatting: e.g. "25 mins"
+                              const rawDuration = topic.duration ? String(topic.duration).replace(/mins?/i, '').trim() : '';
+                              const displayDuration = rawDuration ? `${rawDuration} mins` : (
+                                topic.topicType === 'live' || topic.type === 'video' ? '45 mins' :
+                                topic.topicType === 'material' ? '10 mins' :
+                                topic.topicType === 'assessment' ? '20 mins' : '10 mins'
+                              );
+
+                              return (
+                                <div 
+                                  key={topic.id || index}
+                                  className={`player-sidebar-item d-flex align-items-center justify-content-between cursor-pointer ${isActive ? 'active' : ''}`}
+                                  onClick={() => {
+                                    navigate(`/course-detail/${courseId}/${moduleId}/${topic.id}`);
+                                    setIsSidebarOpen(false);
+                                  }}
+                                >
+                                  <div className="d-flex align-items-center gap-3 text-truncate">
+                                    {/* Timeline Node Check Indicator */}
+                                    <div className="flex-shrink-0 d-flex align-items-center justify-content-center" style={{ width: '18px', height: '18px', zIndex: 3 }}>
+                                      {completed ? (
+                                        <i className="bi bi-check-circle-fill text-success" style={{ fontSize: '16px', lineHeight: '1' }}></i>
+                                      ) : isActive ? (
+                                        <div className="rounded-circle d-flex align-items-center justify-content-center" style={{ width: '14px', height: '14px', backgroundColor: '#0ea5e9', boxShadow: '0 0 0 2px rgba(14, 165, 233, 0.4)' }}>
+                                          <div className="rounded-circle bg-white" style={{ width: '4px', height: '4px' }}></div>
+                                        </div>
+                                      ) : (
+                                        <div className="rounded-circle" style={{ width: '10px', height: '10px', border: '2px solid #334155', backgroundColor: '#0f1a30' }}></div>
+                                      )}
+                                    </div>
+
+                                    <div className="text-truncate">
+                                      <div className={`topic-item-title text-truncate ${isActive ? 'text-white fw-bold' : 'fw-medium'}`} style={{ fontSize: '0.85rem', color: isActive ? '#ffffff' : '#cbd5e1' }}>
+                                        {topic.title}
+                                      </div>
+                                      <div className="d-flex align-items-center gap-1.5" style={{ fontSize: '0.72rem', color: '#64748b' }}>
+                                        <i className="bi bi-clock opacity-75" style={{ fontSize: '0.7rem' }}></i>
+                                        <span>{displayDuration}</span>
+                                      </div>
+                                    </div>
+                                  </div>
+
+                                  {/* Right Side Type Icon */}
+                                  <div className="flex-shrink-0 ms-2 topic-type-icon" style={{ color: isActive ? '#ffffff' : '#64748b' }}>
+                                    {topic.topicType === 'live' || topic.type === 'video' ? (
+                                      <i className="bi bi-camera-video fs-6"></i>
+                                    ) : topic.topicType === 'material' ? (
+                                      <i className="bi bi-book fs-6"></i>
+                                    ) : topic.topicType === 'assessment' ? (
+                                      <i className="bi bi-pencil-square fs-6"></i>
+                                    ) : topic.topicType === 'coding_practice' ? (
+                                      <i className="bi bi-pencil-square fs-6"></i>
+                                    ) : (
+                                      <i className="bi bi-play-circle fs-6"></i>
+                                    )}
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
                       )}
                     </div>
-                    <div className="text-truncate">
-                      <div className={`topic-item-title text-truncate ${isActive ? 'text-white fw-bold' : 'text-white-50 fw-semibold'}`} style={{ fontSize: '0.82rem' }}>
-                        {topic.title}
-                      </div>
-                      <span className="topic-item-sub text-white-50 font-monospace" style={{ fontSize: '0.68rem' }}>
-                        {isChild ? (
-                          topic.topicType === 'material' ? 'Study Guide' :
-                          topic.topicType === 'assessment' ? 'MCQ Assessment' :
-                          topic.topicType === 'coding_practice' ? 'Coding Lab' : 'Asset'
-                        ) : (
-                          topic.topicType === 'subtopic' ? 'Video • Notes • MCQ' : 
-                          topic.topicType === 'coding_practice' ? `Coding Lab • ${(topic.language || '').toUpperCase()}` : 
-                          `${topic.duration || 45} mins • ${topic.type || topic.topicType}`
-                        )}
-                      </span>
-                    </div>
-                  </div>
-                  <div className="flex-shrink-0 z-index-2 ms-2">
-                    {topic.topicType === 'subtopic' ? (
-                      <i className={`bi bi-play-circle-fill ${isActive ? 'text-warning' : 'text-white-50'}`} style={{ fontSize: '0.88rem' }}></i>
-                    ) : topic.type === 'video' || topic.topicType === 'live' ? (
-                      <i className={`bi bi-camera-video-fill ${isActive ? 'text-warning' : 'text-white-50'}`} style={{ fontSize: '0.88rem' }}></i>
-                    ) : topic.topicType === 'assessment' ? (
-                      <i className={`bi bi-patch-check-fill ${isActive ? 'text-warning' : 'text-white-50'}`} style={{ fontSize: '0.88rem' }}></i>
-                    ) : topic.topicType === 'coding_practice' ? (
-                      <i className={`bi bi-code-slash ${isActive ? 'text-warning' : 'text-white-50'}`} style={{ fontSize: '0.88rem' }}></i>
-                    ) : (
-                      <i className={`bi bi-file-earmark-text-fill ${isActive ? 'text-warning' : 'text-white-50'}`} style={{ fontSize: '0.88rem' }}></i>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+                  );
+                })}
+              </div>
+            );
+          })()}
         </div>
       </div>
 
@@ -2856,7 +3057,7 @@ sys.stdout = io.StringIO()
                                       className="btn btn-sm btn-success text-white fw-bold rounded-pill px-2.5 py-0.5 shadow-2xs d-inline-flex align-items-center gap-1 hover-shadow"
                                       style={{ fontSize: '0.74rem' }}
                                       onClick={handleRunCode}
-                                      disabled={isRunningCode || (selectedItem.language === 'python' && !pyodideLoaded)}
+                                      disabled={isRunningCode}
                                     >
                                       {isRunningCode ? (
                                         <><span className="spinner-border spinner-border-sm" role="status" style={{ width: '10px', height: '10px' }}></span> Running...</>
@@ -3062,7 +3263,7 @@ sys.stdout = io.StringIO()
                                       type="button"
                                       className="btn btn-dark fw-bold d-flex align-items-center gap-2 px-3 py-1.5 small"
                                       onClick={runCustomInput}
-                                      disabled={isRunningCustom || (selectedItem.language === 'python' && !pyodideLoaded)}
+                                      disabled={isRunningCustom}
                                     >
                                       {isRunningCustom ? (
                                         <>
@@ -3076,12 +3277,6 @@ sys.stdout = io.StringIO()
                                         </>
                                       )}
                                     </button>
-
-                                    {selectedItem.language === 'python' && !pyodideLoaded && (
-                                      <span className="small text-muted font-monospace" style={{ fontSize: '0.72rem' }}>
-                                        Python runtime loading...
-                                      </span>
-                                    )}
                                   </div>
 
                                   {customOutputs[q.id] && (
@@ -3388,67 +3583,71 @@ const styleRules = (
       font-size: 0.92rem;
     }
     .player-sidebar {
-      background-color: #0f172a;
-      border-right: 1px solid #1e293b;
+      background: #101c36 !important;
+      border-right: 1px solid #1e293b !important;
     }
     .player-back-btn {
-      background: none;
-      border: none;
-      font-size: 0.8rem;
-      transition: background 0.2s;
-    }
-    .player-back-btn:hover {
-      background-color: #1e293b;
-    }
-    .player-sidebar {
-      background: #09090b !important;
-      border-right: 1px solid rgba(255, 255, 255, 0.08) !important;
-    }
-    .player-back-btn {
-      background: none;
+      background: #0b1325;
       border: none;
       font-size: 0.8rem;
       transition: background 0.2s, color 0.2s;
     }
     .player-back-btn:hover {
-      background-color: rgba(255, 255, 255, 0.06);
+      background-color: #17274a;
       color: #ffffff !important;
+    }
+    .submodule-heading-bar {
+      background-color: transparent;
+      transition: all 0.2s ease;
+    }
+    .submodule-heading-bar:hover {
+      background-color: rgba(255, 255, 255, 0.04);
+    }
+    .submodule-heading-bar.active-heading {
+      background: linear-gradient(135deg, #2b5cb8 0%, #1d4ed8 100%) !important;
     }
     .sidebar-timeline-line {
       position: absolute;
-      top: 20px;
-      bottom: 20px;
-      left: 19px;
-      width: 1px;
-      background-color: rgba(255, 255, 255, 0.08);
+      top: 18px;
+      bottom: 18px;
+      left: 23px;
+      width: 2px;
+      background-color: #1e3a8a;
       z-index: 1;
     }
     .player-sidebar ::-webkit-scrollbar {
-      width: 4px;
+      width: 5px;
     }
     .player-sidebar ::-webkit-scrollbar-track {
-      background: #09090b;
+      background: #101c36;
     }
     .player-sidebar ::-webkit-scrollbar-thumb {
-      background: #27272a;
+      background: #1e293b;
       border-radius: 4px;
     }
     .player-sidebar ::-webkit-scrollbar-thumb:hover {
-      background: #3f3f46;
+      background: #334155;
     }
     .player-sidebar-item {
       transition: all 0.2s ease;
       border: 1px solid transparent;
-      border-radius: 8px;
+      border-radius: 6px;
+      padding: 10px 14px;
     }
     .player-sidebar-item:hover {
-      background-color: rgba(255, 255, 255, 0.05) !important;
+      background-color: rgba(255, 255, 255, 0.04) !important;
     }
     .player-sidebar-item.active {
-      background: rgba(255, 255, 255, 0.07) !important;
-      border: 1px solid rgba(250, 204, 21, 0.3) !important;
-      border-left: 3px solid #facc15 !important;
-      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25) !important;
+      background: #162648 !important;
+      border: 1px solid rgba(59, 130, 246, 0.25) !important;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15) !important;
+    }
+    .player-sidebar-item.active .topic-item-title {
+      color: #ffffff !important;
+      font-weight: 700 !important;
+    }
+    .player-sidebar-item.active .topic-type-icon {
+      color: #ffffff !important;
     }
     
     /* Content reader styles */

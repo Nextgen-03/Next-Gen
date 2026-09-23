@@ -5568,7 +5568,7 @@ app.get('/api/playground/questions', verifyToken, async (req, res) => {
   }
 });
 
-app.post('/api/playground/execute', verifyToken, async (req, res) => {
+app.post('/api/playground/execute', async (req, res) => {
   const { language, code, stdin } = req.body;
   if (!language || !code) {
     return res.status(400).json({ message: "Language and code are required" });
@@ -5589,7 +5589,7 @@ app.post('/api/playground/execute', verifyToken, async (req, res) => {
       await fs.promises.writeFile(filePath, code);
 
       const cmd = process.platform === 'win32' ? 'python' : 'python3';
-      const child = spawn(cmd, ['main.py'], { cwd: tempDir });
+      const child = spawn(cmd, ['main.py'], { cwd: tempDir, shell: true });
 
       let stdout = '';
       let stderr = '';
@@ -5829,6 +5829,160 @@ app.post('/api/playground/execute', verifyToken, async (req, res) => {
       await fs.promises.rm(tempDir, { recursive: true, force: true });
     } catch (e) {}
     res.status(500).json({ message: "Error setting up sandbox environment" });
+  }
+});
+
+app.post('/api/coding-practices/execute-tests', async (req, res) => {
+  const { language, code, test_cases } = req.body;
+  if (!code) {
+    return res.status(400).json({ message: "Code is required" });
+  }
+
+  const langLower = String(language || 'python').toLowerCase().trim();
+  const cases = Array.isArray(test_cases) ? test_cases : (typeof test_cases === 'string' ? JSON.parse(test_cases || '[]') : []);
+
+  const tempId = 'testrun_' + Date.now() + '_' + Math.floor(Math.random() * 10000);
+  const tempDir = path.join(__dirname, 'temp', tempId);
+
+  try {
+    await fs.promises.mkdir(tempDir, { recursive: true });
+    const { spawn } = await import('child_process');
+
+    if (langLower === 'python') {
+      const runnerCode = `import sys, io, json
+
+user_code = ${JSON.stringify(code)}
+test_cases = ${JSON.stringify(cases)}
+
+results = []
+passed_all = True
+
+if not test_cases:
+    sys.stdout = io.StringIO()
+    sys.stderr = io.StringIO()
+    sys.stdin = io.StringIO("")
+    scope = {"__name__": "__main__"}
+    try:
+        exec(user_code, scope)
+        out = sys.stdout.getvalue().strip()
+        err = sys.stderr.getvalue().strip()
+        print(json.dumps({"success": True, "testResults": [], "stdout": out if out else (err if err else "Code executed successfully.")}))
+    except Exception as e:
+        print(json.dumps({"success": False, "testResults": [], "stdout": f"Runtime Error: {str(e)}"}))
+else:
+    for tc in test_cases:
+        stdin_data = str(tc.get('input', '') or '')
+        expected_data = str(tc.get('expected', '') if tc.get('expected') is not None else tc.get('output', '')).strip()
+        
+        sys.stdout = io.StringIO()
+        sys.stderr = io.StringIO()
+        sys.stdin = io.StringIO(stdin_data)
+        scope = {"__name__": "__main__"}
+        
+        try:
+            exec(user_code, scope)
+            out = sys.stdout.getvalue()
+            err = sys.stderr.getvalue()
+            
+            if not out and not err and stdin_data:
+                for k, v in scope.items():
+                    if callable(v) and not k.startswith('_'):
+                        try:
+                            res = eval(f"{k}({stdin_data})", scope)
+                            if res is not None:
+                                out = str(res)
+                        except Exception:
+                            pass
+                        break
+            
+            actual_clean = out.strip()
+            is_pass = (actual_clean == expected_data) or (actual_clean.replace('\\r\\n', '\\n') == expected_data.replace('\\r\\n', '\\n'))
+            if not is_pass:
+                passed_all = False
+            
+            results.append({
+                "input": stdin_data,
+                "expected": expected_data,
+                "actual": actual_clean if actual_clean else (err.strip() if err else "(No output)"),
+                "success": is_pass
+            })
+        except Exception as e:
+            passed_all = False
+            results.append({
+                "input": stdin_data,
+                "expected": expected_data,
+                "actual": f"Runtime Error: {str(e)}",
+                "success": False
+            })
+
+    all_out = "\\n".join([r["actual"] for r in results])
+    sys.stdout = sys.__stdout__
+    print(json.dumps({"success": passed_all, "testResults": results, "stdout": all_out}))
+`;
+      const runnerPath = path.join(tempDir, 'runner.py');
+      await fs.promises.writeFile(runnerPath, runnerCode);
+
+      const cmd = process.platform === 'win32' ? 'python' : 'python3';
+      const child = spawn(cmd, ['runner.py'], { cwd: tempDir, shell: true });
+
+      let stdout = '';
+      let stderr = '';
+      let isKilled = false;
+
+      const timeout = setTimeout(() => {
+        child.kill('SIGKILL');
+        isKilled = true;
+      }, 7000);
+
+      child.stdout.on('data', (data) => { stdout += data.toString(); });
+      child.stderr.on('data', (data) => { stderr += data.toString(); });
+
+      child.on('close', async () => {
+        clearTimeout(timeout);
+        try { await fs.promises.rm(tempDir, { recursive: true, force: true }); } catch (e) {}
+
+        if (isKilled) {
+          return res.json({
+            success: false,
+            stdout: "Execution Timed Out (7s limit)",
+            testResults: cases.map(tc => ({
+              input: tc.input,
+              expected: tc.expected || tc.output,
+              actual: "Timed out",
+              success: false
+            }))
+          });
+        }
+
+        try {
+          const parsed = JSON.parse(stdout.trim());
+          return res.json(parsed);
+        } catch (e) {
+          return res.json({
+            success: false,
+            stdout: stderr || stdout || "Execution error",
+            testResults: []
+          });
+        }
+      });
+
+      child.on('error', async (err) => {
+        clearTimeout(timeout);
+        try { await fs.promises.rm(tempDir, { recursive: true, force: true }); } catch (e) {}
+        return res.json({
+          success: false,
+          stdout: `Host execution error: ${err.message}`,
+          testResults: []
+        });
+      });
+
+    } else {
+      try { await fs.promises.rm(tempDir, { recursive: true, force: true }); } catch (e) {}
+      return res.status(400).json({ message: "Language not supported for batch test execution" });
+    }
+  } catch (err) {
+    try { await fs.promises.rm(tempDir, { recursive: true, force: true }); } catch (e) {}
+    res.status(500).json({ success: false, stdout: err.message, testResults: [] });
   }
 });
 

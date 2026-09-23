@@ -428,6 +428,7 @@ const Playground = () => {
       loadLanguageCode('web', 'blank');
     }
     fetchPlaygroundQuestions('all');
+    window.scrollTo(0, 0);
   }, []);
 
   // Listen to messages from the sandboxed iframe console logs (for HTML/CSS/JS)
@@ -448,7 +449,7 @@ const Playground = () => {
     return () => window.removeEventListener('message', handleIframeMessage);
   }, []);
 
-  // Scroll console container to bottom on new log without scrolling the entire window
+  // Scroll console to bottom on new log
   useEffect(() => {
     if (consoleLogsEndRef.current && consoleLogsEndRef.current.parentElement) {
       consoleLogsEndRef.current.parentElement.scrollTop = consoleLogsEndRef.current.parentElement.scrollHeight;
@@ -689,960 +690,1069 @@ const Playground = () => {
     }
   };
 
-  // Custom Test state for Playground
-  const [customInput, setCustomInput] = useState('');
-  const [customOutput, setCustomOutput] = useState(null);
-  const [isRunningCustom, setIsRunningCustom] = useState(false);
-
-  const runCustomTest = async () => {
-    setIsRunningCustom(true);
-    try {
-      const token = localStorage.getItem('token');
-      const targetLang = activeQuestion?.language || selectedLanguage || 'python';
-      const codeContent = (targetLang === 'javascript' || targetLang === 'js')
-        ? js
-        : (targetLang === 'python' ? pythonCode : (targetLang === 'java' ? javaCode : `${html}\n<style>${css}</style>\n<script>${js}</script>`));
-
-      const response = await axios.post(`${API_URL}/api/playground/execute`, {
-        language: (targetLang === 'javascript' || targetLang === 'js') ? 'javascript' : targetLang,
-        code: codeContent,
-        stdin: customInput
-      }, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
-
-      const run = response.data.run || {};
-      setCustomOutput({
-        stdout: run.stdout || '',
-        error: run.stderr || '',
-        actual: run.stdout ? run.stdout.trim() : '',
-        success: run.code === 0 && !run.stderr
-      });
-    } catch (err) {
-      setCustomOutput({
-        stdout: '',
-        error: err.message,
-        actual: '',
-        success: false
-      });
-    } finally {
-      setIsRunningCustom(false);
-    }
-  };
-
   return (
     <>
-      <div className="container-fluid px-3 px-md-4 py-3 playground-container" style={{ paddingBottom: '120px' }}>
-        
-        {/* Top Header Bar */}
-        <div className="card ide-header-card border-0 mb-3 overflow-hidden">
-          <div className="card-body p-2 px-3 px-md-4 d-flex align-items-center justify-content-between flex-wrap gap-2">
-            
-            {/* Left: Code Icon + Language Selector */}
-            <div className="d-flex align-items-center gap-2.5">
-              <div className="d-flex align-items-center justify-content-center rounded-3" style={{ width: '34px', height: '34px', background: 'rgba(250, 204, 21, 0.12)', border: '1px solid rgba(250, 204, 21, 0.25)' }}>
-                <i className="bi bi-code-slash text-warning fs-5"></i>
-              </div>
-
-              <div className="vr bg-secondary opacity-50 my-1 mx-1 d-none d-sm-block" style={{ height: '22px' }}></div>
-
-              {/* Language Selector Dropdown */}
-              <div className="d-flex align-items-center gap-2">
-                <span className="text-white-50 small fw-semibold font-monospace" style={{ fontSize: '0.74rem' }}>
-                  LANG:
-                </span>
-                <select 
-                  value={selectedLanguage} 
-                  onChange={(e) => handleLanguageChange(e.target.value)}
-                  className="form-select form-select-sm bg-secondary bg-opacity-25 text-white border-secondary border-opacity-50 rounded-pill px-3 py-1 font-monospace fw-bold shadow-none"
-                  style={{ width: '160px', fontSize: '0.8rem', cursor: 'pointer' }}
-                >
-                  <option value="web" className="bg-dark text-white">🌐 HTML / CSS / JS</option>
-                  <option value="python" className="bg-dark text-white">🐍 Python 3</option>
-                  <option value="java" className="bg-dark text-white">☕ Java 15</option>
-                </select>
-              </div>
+    <div className="container-fluid px-4 py-4 playground-container" style={{ paddingBottom: '120px' }}>
+      
+      {/* Standard Clean IDE Header */}
+      <div className="card border shadow-xs rounded-4 mb-4 overflow-hidden bg-white" style={{ borderColor: 'var(--card-border)' }}>
+        <div className="card-body p-3 px-4 d-flex align-items-center justify-content-between flex-wrap gap-3">
+          
+          {/* Brand & Language Selector */}
+          <div className="d-flex align-items-center gap-3">
+            <div className="p-2 rounded-3 border d-flex align-items-center justify-content-center" style={{ width: '38px', height: '38px', backgroundColor: 'var(--bg-card)', borderColor: 'var(--card-border)' }} title="IDE Workspace">
+              <i className="bi bi-code-slash fs-5" style={{ color: 'var(--text-primary)' }}></i>
             </div>
 
-            {/* Right Quick Actions */}
+            <div className="vr bg-secondary opacity-50 my-1 mx-1 d-none d-md-block" style={{ height: '28px' }}></div>
+
+            {/* Language Selector Dropdown */}
             <div className="d-flex align-items-center gap-2">
-              <button
-                onClick={handleOpenQuestionDrawer}
-                className="btn btn-sm btn-outline-warning text-warning fw-semibold rounded-pill px-3 py-1 d-inline-flex align-items-center gap-1.5 shadow-2xs hover-shadow"
-                style={{ fontSize: '0.78rem' }}
-                title="Practice Questions Bank"
+              <span className="text-secondary small fw-semibold font-monospace" style={{ fontSize: '0.78rem' }}>
+                LANGUAGE:
+              </span>
+              <select 
+                value={selectedLanguage} 
+                onChange={(e) => handleLanguageChange(e.target.value)}
+                className="form-select form-select-sm border rounded-pill px-3 py-1 font-monospace fw-bold shadow-none"
+                style={{ width: '175px', fontSize: '0.82rem', cursor: 'pointer', backgroundColor: 'var(--bg-card)', color: 'var(--text-primary)', borderColor: 'var(--card-border)' }}
               >
-                <i className="bi bi-collection-play-fill"></i>
-                <span>Questions ({questionsList.length})</span>
-              </button>
-
-              <button 
-                onClick={downloadCode} 
-                className="btn-ide-icon" 
-                title="Download Code"
-              >
-                <i className="bi bi-download"></i>
-              </button>
-
-              <button 
-                onClick={shareCode} 
-                className="btn-ide-icon" 
-                title="Share Workspace Link"
-              >
-                <i className="bi bi-share-fill"></i>
-              </button>
-
-              <button 
-                onClick={resetPlayground} 
-                className="btn-ide-icon btn-ide-danger" 
-                title="Reset Code"
-              >
-                <i className="bi bi-arrow-counterclockwise"></i>
-              </button>
+                <option value="web">HTML / CSS / JS</option>
+                <option value="python">Python 3</option>
+                <option value="java">Java 15</option>
+              </select>
             </div>
-
           </div>
+
+          {/* Middle Status / Active Question Badge */}
+          <div className="d-flex align-items-center">
+            {activeQuestion ? (
+              <div className="d-flex align-items-center gap-2 bg-primary bg-opacity-10 border border-primary border-opacity-30 px-3 py-1.5 rounded-pill shadow-2xs">
+                <span className="badge bg-warning text-dark font-monospace fw-bold" style={{ fontSize: '0.7rem' }}>Q#{activeQuestion.id}</span>
+                <span className="small fw-bold text-dark text-truncate" style={{ maxWidth: '240px' }}>{activeQuestion.title}</span>
+                <button 
+                  onClick={handleExitQuestion} 
+                  className="btn btn-sm btn-outline-dark border-0 rounded-circle p-0 ms-1 d-flex align-items-center justify-content-center"
+                  style={{ width: '20px', height: '20px', fontSize: '0.75rem' }}
+                  title="Exit Question & return to Sandbox"
+                >
+                  ✕
+                </button>
+              </div>
+            ) : (
+              <span className="badge border font-monospace px-3 py-1.5 rounded-pill" style={{ fontSize: '0.76rem', backgroundColor: 'var(--bg-card)', color: 'var(--text-muted)', borderColor: 'var(--card-border)' }}>
+                <i className="bi bi-terminal-fill me-1.5 text-warning"></i> Sandbox Mode
+              </span>
+            )}
+          </div>
+
+          {/* Right Quick Actions */}
+          <div className="d-flex align-items-center gap-2 flex-wrap">
+            <button
+              onClick={handleOpenQuestionDrawer}
+              className="btn btn-sm btn-warning text-dark fw-bold rounded-pill px-3 py-1.5 shadow-2xs d-inline-flex align-items-center gap-1.5 hover-shadow transition-all"
+              style={{ fontSize: '0.82rem' }}
+            >
+              <i className="bi bi-collection-play-fill fs-6"></i> Practice Question Bank
+            </button>
+
+            <div className="vr bg-secondary opacity-50 my-1 mx-1 d-none d-lg-block" style={{ height: '24px' }}></div>
+
+            <button 
+              onClick={downloadCode} 
+              className="btn btn-sm border rounded-circle d-flex align-items-center justify-content-center shadow-2xs hover-shadow" 
+              title="Download Code" 
+              style={{ width: '36px', height: '36px', backgroundColor: 'var(--bg-card)', color: 'var(--text-primary)', borderColor: 'var(--card-border)' }}
+            >
+              <i className="bi bi-download fs-6"></i>
+            </button>
+
+            <button 
+              onClick={shareCode} 
+              className="btn btn-sm border rounded-circle d-flex align-items-center justify-content-center shadow-2xs hover-shadow" 
+              title="Share Code" 
+              style={{ width: '36px', height: '36px', backgroundColor: 'var(--bg-card)', color: 'var(--text-primary)', borderColor: 'var(--card-border)' }}
+            >
+              <i className="bi bi-share-fill fs-6"></i>
+            </button>
+
+            <button 
+              onClick={resetPlayground} 
+              className="btn btn-sm border border-danger border-opacity-30 text-danger rounded-circle d-flex align-items-center justify-content-center shadow-2xs hover-shadow" 
+              title="Reset Sandbox" 
+              style={{ width: '36px', height: '36px', backgroundColor: 'var(--bg-card)' }}
+            >
+              <i className="bi bi-arrow-counterclockwise fs-6"></i>
+            </button>
+          </div>
+
         </div>
+      </div>
 
-        {/* ACTIVE QUESTION MODE (Course Coding View) */}
-        {activeQuestion ? (
-          <div className="d-flex flex-column h-100">
-            {/* Back Button Bar */}
-            <div className="d-flex align-items-center mb-3 pb-2 border-bottom">
-              <button
-                type="button"
-                className="btn btn-sm btn-outline-dark d-flex align-items-center gap-2 px-3 py-1.5 fw-semibold rounded-2 shadow-2xs"
-                onClick={handleExitQuestion}
-              >
-                <i className="bi bi-arrow-left"></i> All Questions
-              </button>
-            </div>
+      {/* Active Question Problem Left Side & Editor Workspace Right Side */}
+      {activeQuestion ? (
+        <div className="row g-4 mb-5" style={{ minHeight: '740px' }}>
+          {/* Left Column: Problem Description Card */}
+          <div className="col-lg-5 col-12 d-flex flex-column">
+            <div className="card shadow-sm border border-secondary border-opacity-10 rounded-4 h-100 d-flex flex-column" style={{ backgroundColor: 'var(--bg-card)' }}>
+              <div className="card-header bg-dark text-white py-2.5 px-3 rounded-top-4 d-flex justify-content-between align-items-center">
+                <div className="d-flex align-items-center gap-2">
+                  <span className="badge bg-primary bg-opacity-20 text-info border border-info border-opacity-30 rounded-pill px-2.5 py-1 font-monospace fw-bold" style={{ fontSize: '0.72rem' }}>
+                    Q#{activeQuestion.id}
+                  </span>
+                  <span className="badge bg-warning text-dark fw-bold text-uppercase px-2 py-0.5" style={{ fontSize: '0.68rem' }}>
+                    {activeQuestion.language || selectedLanguage}
+                  </span>
+                </div>
 
-            {/* Split Pane: Left Problem Description, Right Editor & Console */}
-            <div className="row g-4" style={{ minHeight: '740px' }}>
-              {/* Left Column: Problem Description Card */}
-              <div className="col-lg-6 col-12 d-flex flex-column">
-                <div className="card shadow-sm border border-secondary border-opacity-10 rounded-3 h-100 d-flex flex-column" style={{ backgroundColor: 'var(--card-bg, #ffffff)' }}>
-                  <div className="card-header bg-dark text-white py-2.5 px-3 rounded-top-3 d-flex justify-content-between align-items-center">
-                    <span className="fw-bold small d-flex align-items-center">
-                      <i className="bi bi-file-earmark-text me-2 text-info"></i>Problem Description
-                    </span>
-                    <span className="badge bg-success fw-bold px-2.5 py-1">
-                      Question #{activeQuestion.id}
-                    </span>
-                  </div>
-
-                  <div className="card-body p-3.5 overflow-auto flex-grow-1" style={{ maxHeight: '680px' }}>
-                    <h5 className="fw-bold mb-3 text-dark">{activeQuestion.title}</h5>
-                    
-                    {activeQuestion.module_title && (
-                      <div className="mb-3">
-                        <span className="badge bg-secondary bg-opacity-15 text-secondary font-monospace" style={{ fontSize: '0.74rem' }}>
-                          Topic: {activeQuestion.module_title}
-                        </span>
-                      </div>
-                    )}
-
-                    <div 
-                      className="text-secondary small mb-0" 
-                      style={{ lineHeight: '1.6', fontSize: '0.86rem' }} 
-                      dangerouslySetInnerHTML={{ __html: activeQuestion.description }} 
-                    />
-
-                    {/* Target Design Reference Mockup Image */}
-                    {activeQuestion.reference_image && (
-                      <div className="mt-3 p-3 rounded-3 border bg-light shadow-xs">
-                        <div className="d-flex justify-content-between align-items-center mb-2">
-                          <span className="fw-bold small text-dark d-flex align-items-center">
-                            <i className="bi bi-image-fill text-primary me-1.5 fs-6"></i>Target Design Mockup
-                          </span>
-                          <span className="badge bg-primary-subtle text-primary fw-bold" style={{ fontSize: '9px' }}>Reference Design</span>
-                        </div>
-                        <div className="text-center overflow-hidden rounded border bg-white p-2">
-                          <a href={activeQuestion.reference_image} target="_blank" rel="noreferrer" title="Click to view full resolution mockup in new tab">
-                            <img 
-                              src={activeQuestion.reference_image} 
-                              alt="Target Design Reference" 
-                              className="img-fluid rounded shadow-sm"
-                              style={{ maxHeight: '350px', objectFit: 'contain' }}
-                            />
-                          </a>
-                        </div>
-                      </div>
-                    )}
-
-                    {/* Input/Output Formats & Constraints */}
-                    {activeQuestion.input_format && (
-                      <div className="mt-4">
-                        <strong className="text-dark small d-block mb-1 font-monospace" style={{ fontSize: '0.76rem' }}>Input Format:</strong>
-                        <div className="bg-light p-2 rounded border small text-secondary font-monospace" style={{ fontSize: '0.78rem' }}>
-                          {activeQuestion.input_format}
-                        </div>
-                      </div>
-                    )}
-                    {activeQuestion.output_format && (
-                      <div className="mt-3">
-                        <strong className="text-dark small d-block mb-1 font-monospace" style={{ fontSize: '0.76rem' }}>Output Format:</strong>
-                        <div className="bg-light p-2 rounded border small text-secondary font-monospace" style={{ fontSize: '0.78rem' }}>
-                          {activeQuestion.output_format}
-                        </div>
-                      </div>
-                    )}
-                    {activeQuestion.constraints && (
-                      <div className="mt-3">
-                        <strong className="text-dark small d-block mb-1 font-monospace" style={{ fontSize: '0.76rem' }}>Constraints:</strong>
-                        <div className="bg-light p-2 rounded border small text-secondary font-monospace" style={{ fontSize: '0.78rem' }}>
-                          {activeQuestion.constraints}
-                        </div>
-                      </div>
-                    )}
-
-                    {/* Example Cases */}
-                    {(() => {
-                      const parsedExamples = typeof activeQuestion.examples === 'string' ? JSON.parse(activeQuestion.examples) : (activeQuestion.examples || []);
-                      if (parsedExamples.length === 0) return null;
-                      return (
-                        <div className="mt-4 border-top pt-3">
-                          <strong className="text-dark small d-block mb-2.5 font-monospace" style={{ fontSize: '0.8rem' }}>Example Cases:</strong>
-                          <div className="d-flex flex-column gap-3">
-                            {parsedExamples.map((ex, exIdx) => (
-                              <div key={exIdx} className="bg-light p-3 rounded border small text-secondary">
-                                <div className="mb-2">
-                                  <span className="fw-bold text-dark font-monospace" style={{ fontSize: '0.74rem' }}>Example {exIdx + 1}:</span>
-                                </div>
-                                <div className="font-monospace text-dark" style={{ fontSize: '0.74rem', lineHeight: '1.6' }}>
-                                  <div><strong>Input:</strong> <code>{ex.input}</code></div>
-                                  <div><strong>Output:</strong> <code>{ex.output}</code></div>
-                                  {ex.explanation && (
-                                    <div className="mt-2 text-secondary"><strong>Explanation:</strong> {ex.explanation}</div>
-                                  )}
-                                </div>
-                              </div>
-                            ))}
-                          </div>
-                        </div>
-                      );
-                    })()}
-                  </div>
+                <div className="d-flex align-items-center gap-1.5">
+                  <button
+                    onClick={() => handleNavigateQuestion('prev')}
+                    disabled={!getSiblingQuestion('prev')}
+                    className="btn btn-sm btn-outline-light rounded-pill px-2.5 py-0.5 text-white-50 hover-text-white d-inline-flex align-items-center gap-1"
+                    style={{ fontSize: '0.74rem' }}
+                    title="Previous Question"
+                  >
+                    <i className="bi bi-chevron-left"></i> Prev
+                  </button>
+                  <button
+                    onClick={() => handleNavigateQuestion('next')}
+                    disabled={!getSiblingQuestion('next')}
+                    className="btn btn-sm btn-outline-light rounded-pill px-2.5 py-0.5 text-white-50 hover-text-white d-inline-flex align-items-center gap-1"
+                    style={{ fontSize: '0.74rem' }}
+                    title="Next Question"
+                  >
+                    Next <i className="bi bi-chevron-right"></i>
+                  </button>
+                  <div className="vr bg-secondary opacity-50 mx-1" style={{ height: '16px' }}></div>
+                  <button 
+                    onClick={handleExitQuestion} 
+                    className="btn btn-sm btn-outline-light rounded-circle p-0 d-flex align-items-center justify-content-center"
+                    style={{ width: '22px', height: '22px', fontSize: '0.75rem' }}
+                    title="Exit Question & return to Sandbox Mode"
+                  >
+                    ✕
+                  </button>
                 </div>
               </div>
 
-              {/* Right Column: Code Editor & HackerRank Console Tabs */}
-              <div className="col-lg-6 col-12 d-flex flex-column gap-3">
-                {/* Code Editor */}
-                <div className="card shadow-sm border border-secondary border-opacity-10 rounded-3 overflow-hidden d-flex flex-column" style={{ height: selectedLanguage === 'web' ? '820px' : '420px' }}>
-                  {selectedLanguage === 'web' ? (
-                    <div className="d-flex flex-column h-100 flex-grow-1">
-                      {/* Web IDE Tabs */}
-                      <div className="bg-dark text-light py-1.5 px-3 border-bottom border-secondary d-flex justify-content-between align-items-center">
-                        <div className="d-flex align-items-center gap-2">
-                          <div className="btn-group btn-group-sm">
-                            {['html', 'css', 'javascript'].map(lang => (
-                              <button
-                                key={lang}
-                                className={`btn btn-sm ${activeTab === lang ? 'btn-secondary fw-bold text-white' : 'btn-dark text-white text-opacity-50'}`}
-                                onClick={() => setActiveTab(lang)}
-                              >
-                                {lang === 'javascript' ? 'JS' : lang.toUpperCase()}
-                              </button>
-                            ))}
-                          </div>
-                          <span className="small text-white text-opacity-50 font-monospace ms-2" style={{ fontSize: '0.7rem' }}>
-                            {activeTab === 'html' ? 'index.html' : activeTab === 'css' ? 'style.css' : 'script.js'}
-                          </span>
-                        </div>
-                      </div>
+              <div className="card-body p-3.5 overflow-auto flex-grow-1" style={{ maxHeight: '720px' }}>
+                <h5 className="fw-bold mb-3 text-dark d-flex align-items-center gap-2" style={{ fontSize: '1.05rem' }}>
+                  <i className="bi bi-patch-question-fill text-primary"></i> {activeQuestion.title}
+                </h5>
 
-                      <div className="flex-grow-1" style={{ height: '380px' }}>
-                        {activeTab === 'html' && <Editor height="100%" language="html" theme={editorTheme} value={html} onChange={(val) => setHtml(val || '')} options={{ minimap: { enabled: false }, fontSize: 14, automaticLayout: true, wordWrap: 'on' }} />}
-                        {activeTab === 'css' && <Editor height="100%" language="css" theme={editorTheme} value={css} onChange={(val) => setCss(val || '')} options={{ minimap: { enabled: false }, fontSize: 14, automaticLayout: true, wordWrap: 'on' }} />}
-                        {activeTab === 'javascript' && <Editor height="100%" language="javascript" theme={editorTheme} value={js} onChange={(val) => setJs(val || '')} options={{ minimap: { enabled: false }, fontSize: 14, automaticLayout: true, wordWrap: 'on' }} />}
-                      </div>
+                {activeQuestion.module_title && (
+                  <div className="mb-3">
+                    <span className="badge bg-secondary bg-opacity-15 text-secondary font-monospace" style={{ fontSize: '0.74rem' }}>
+                      Topic: {activeQuestion.module_title}
+                    </span>
+                  </div>
+                )}
 
-                      {/* Live Render Preview */}
-                      <div className="p-2 bg-light border-bottom d-flex align-items-center justify-content-between">
-                        <span className="small fw-bold text-secondary d-flex align-items-center" style={{ fontSize: '0.76rem' }}>
-                          <i className="bi bi-eye me-1.5 text-primary"></i>Live Render Preview
-                        </span>
-                        <button 
-                          type="button"
-                          className="btn btn-sm btn-link text-decoration-none text-muted p-0"
-                          onClick={() => setIsFullscreenPreview(true)}
-                          title="Fullscreen Preview"
-                        >
-                          <i className="bi bi-arrows-angle-expand fs-6"></i>
-                        </button>
-                      </div>
-                      <div className="bg-white overflow-hidden shadow-inner flex-grow-1" style={{ height: '380px' }}>
-                        <iframe
-                          title="Web Preview"
-                          sandbox="allow-scripts"
-                          srcDoc={`<!DOCTYPE html><html><head><style>${css}</style>${consoleInterceptor}</head><body>${html}<script>${js}</script></body></html>`}
-                          className="w-100 h-100 border-0"
+                <div 
+                  className="problem-description-content text-secondary small mb-3"
+                  style={{ lineHeight: '1.6', fontSize: '0.86rem' }}
+                  dangerouslySetInnerHTML={{ __html: activeQuestion.description }}
+                />
+
+                {activeQuestion.reference_image && (
+                  <div className="mt-3 p-3 rounded-3 border bg-light shadow-xs">
+                    <div className="d-flex justify-content-between align-items-center mb-2">
+                      <span className="fw-bold small text-dark d-flex align-items-center">
+                        <i className="bi bi-image-fill text-primary me-1.5 fs-6"></i>Target Design Mockup
+                      </span>
+                      <span className="badge bg-primary-subtle text-primary fw-bold" style={{ fontSize: '9px' }}>Reference Design</span>
+                    </div>
+                    <div className="text-center overflow-hidden rounded border bg-white p-2">
+                      <a href={activeQuestion.reference_image} target="_blank" rel="noreferrer" title="Click to view full resolution mockup in new tab">
+                        <img 
+                          src={activeQuestion.reference_image} 
+                          alt="Target Design Reference" 
+                          className="img-fluid rounded shadow-sm"
+                          style={{ maxHeight: '350px', objectFit: 'contain' }}
                         />
+                      </a>
+                    </div>
+                  </div>
+                )}
+
+                {activeQuestion.input_format && (
+                  <div className="mt-3">
+                    <strong className="text-dark small d-block mb-1 font-monospace" style={{ fontSize: '0.76rem' }}>Input Format:</strong>
+                    <div className="bg-light p-2 rounded border small text-secondary font-monospace" style={{ fontSize: '0.78rem' }}>
+                      {activeQuestion.input_format}
+                    </div>
+                  </div>
+                )}
+                {activeQuestion.output_format && (
+                  <div className="mt-3">
+                    <strong className="text-dark small d-block mb-1 font-monospace" style={{ fontSize: '0.76rem' }}>Output Format:</strong>
+                    <div className="bg-light p-2 rounded border small text-secondary font-monospace" style={{ fontSize: '0.78rem' }}>
+                      {activeQuestion.output_format}
+                    </div>
+                  </div>
+                )}
+                {activeQuestion.constraints && (
+                  <div className="mt-3">
+                    <strong className="text-dark small d-block mb-1 font-monospace" style={{ fontSize: '0.76rem' }}>Constraints:</strong>
+                    <div className="bg-light p-2 rounded border small text-secondary font-monospace" style={{ fontSize: '0.78rem' }}>
+                      {activeQuestion.constraints}
+                    </div>
+                  </div>
+                )}
+
+                {(() => {
+                  const parsedExamples = typeof activeQuestion.examples === 'string' ? JSON.parse(activeQuestion.examples) : (activeQuestion.examples || []);
+                  if (parsedExamples.length === 0) return null;
+                  return (
+                    <div className="mt-4 border-top pt-3">
+                      <strong className="text-dark small d-block mb-2.5 font-monospace" style={{ fontSize: '0.8rem' }}>Example Cases:</strong>
+                      <div className="d-flex flex-column gap-3">
+                        {parsedExamples.map((ex, exIdx) => (
+                          <div key={exIdx} className="bg-light p-3 rounded border small text-secondary">
+                            <div className="mb-2">
+                              <span className="fw-bold text-dark font-monospace" style={{ fontSize: '0.74rem' }}>Example {exIdx + 1}:</span>
+                            </div>
+                            <div className="font-monospace text-dark" style={{ fontSize: '0.74rem', lineHeight: '1.6' }}>
+                              <div><strong>Input:</strong> <code>{ex.input}</code></div>
+                              <div><strong>Output:</strong> <code>{ex.output}</code></div>
+                              {ex.explanation && (
+                                <div className="mt-2 text-secondary"><strong>Explanation:</strong> {ex.explanation}</div>
+                              )}
+                            </div>
+                          </div>
+                        ))}
                       </div>
                     </div>
-                  ) : (
-                    <div className="d-flex flex-column h-100 flex-grow-1">
-                      <div className="bg-dark text-light py-1.5 px-3 border-bottom border-secondary d-flex justify-content-between align-items-center">
-                        <span className="small font-monospace text-white text-opacity-80" style={{ fontSize: '0.74rem' }}>
-                          <i className={`bi ${selectedLanguage === 'javascript' ? 'bi-filetype-js text-warning' : (selectedLanguage === 'java' ? 'bi-filetype-java text-danger' : 'bi-filetype-py text-warning')} me-1.5`}></i>
-                          {selectedLanguage === 'javascript' ? 'solution.js' : (selectedLanguage === 'java' ? 'Main.java' : 'solution.py')}
-                        </span>
-                        <button
-                          type="button"
-                          className="btn btn-sm btn-success text-white fw-bold rounded-pill px-2.5 py-0.5 shadow-2xs d-inline-flex align-items-center gap-1 hover-shadow"
-                          style={{ fontSize: '0.74rem' }}
-                          onClick={runQuestionTestCases}
-                          disabled={isTestingCode}
-                        >
-                          {isTestingCode ? (
-                            <><span className="spinner-border spinner-border-sm" role="status" style={{ width: '10px', height: '10px' }}></span> Running...</>
-                          ) : (
-                            <><i className="bi bi-play-fill fs-6"></i> Run Code</>
-                          )}
-                        </button>
-                      </div>
+                  );
+                })()}
+              </div>
+            </div>
+          </div>
 
-                      <div className="flex-grow-1" style={{ height: '360px' }}>
-                        {selectedLanguage === 'javascript' && (
-                          <Editor height="100%" language="javascript" theme={editorTheme} value={js} onChange={(val) => setJs(val || '')} options={{ minimap: { enabled: false }, fontSize: 14, automaticLayout: true, wordWrap: 'on' }} />
-                        )}
-                        {selectedLanguage === 'python' && (
-                          <Editor height="100%" language="python" theme={editorTheme} value={pythonCode} onChange={(val) => setPythonCode(val || '')} options={{ minimap: { enabled: false }, fontSize: 14, automaticLayout: true, wordWrap: 'on' }} />
-                        )}
-                        {selectedLanguage === 'java' && (
-                          <Editor height="100%" language="java" theme={editorTheme} value={javaCode} onChange={(val) => setJavaCode(val || '')} options={{ minimap: { enabled: false }, fontSize: 14, automaticLayout: true, wordWrap: 'on' }} />
-                        )}
-                      </div>
+          {/* Right Column: Code Editor & Console Workspace */}
+          <div className="col-lg-7 col-12 d-flex flex-column">
+            <div className="playground-card shadow-lg border rounded-4 overflow-hidden h-100 d-flex flex-column">
+              {/* Top Control Bar */}
+              <div className="playground-toolbar d-flex flex-wrap align-items-center justify-content-between gap-3 px-4 py-2.5 bg-light bg-opacity-75 border-bottom">
+                <div className="d-flex align-items-center gap-2">
+                  {selectedLanguage === 'web' ? (
+                    <div className="playground-tabs p-1 bg-white border rounded-3 shadow-2xs">
+                      <button 
+                        onClick={() => setActiveTab('html')} 
+                        className={`playground-tab-btn px-3 py-1 rounded-2 ${activeTab === 'html' ? 'active text-dark fw-bold' : 'text-secondary'}`}
+                        style={{ fontSize: '0.82rem' }}
+                      >
+                        <i className="bi bi-filetype-html tab-icon-html me-1.5 fs-6"></i> index.html
+                      </button>
+                      <button 
+                        onClick={() => setActiveTab('css')} 
+                        className={`playground-tab-btn px-3 py-1 rounded-2 ${activeTab === 'css' ? 'active text-dark fw-bold' : 'text-secondary'}`}
+                        style={{ fontSize: '0.82rem' }}
+                      >
+                        <i className="bi bi-filetype-css tab-icon-css me-1.5 fs-6"></i> style.css
+                      </button>
+                      <button 
+                        onClick={() => setActiveTab('javascript')} 
+                        className={`playground-tab-btn px-3 py-1 rounded-2 ${activeTab === 'javascript' ? 'active text-dark fw-bold' : 'text-secondary'}`}
+                        style={{ fontSize: '0.82rem' }}
+                      >
+                        <i className="bi bi-filetype-js tab-icon-js me-1.5 fs-6"></i> script.js
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="fw-bold text-dark small py-1 px-3 bg-white border rounded-3 shadow-2xs font-monospace">
+                      <i className="bi bi-file-code-fill text-primary me-2"></i>
+                      {selectedLanguage === 'javascript' ? 'index.js' : (selectedLanguage === 'python' ? 'main.py' : 'Main.java')}
                     </div>
                   )}
                 </div>
 
-                {/* Test Cases Console & Custom Test (HackerRank Layout) */}
-                <div className="card shadow-sm border border-secondary border-opacity-10 rounded-3 flex-grow-1 d-flex flex-column" style={{ minHeight: '280px', maxHeight: '340px' }}>
-                  <div className="card-header bg-dark text-white p-0 rounded-top-3 border-bottom border-secondary border-opacity-20">
-                    <div className="nav nav-tabs border-0" role="tablist">
-                      <button
-                        className={`nav-link text-white border-0 py-2 px-3 fw-bold rounded-top-3 ${activeOutputTab === 'testresults' ? 'bg-secondary bg-opacity-20 text-info border-bottom border-2 border-info' : 'text-white text-opacity-50'}`}
-                        onClick={() => setActiveOutputTab('testresults')}
-                        type="button"
-                      >
-                        <i className="bi bi-shield-check me-1.5 text-warning"></i>Test Cases
-                      </button>
-                      <button
-                        className={`nav-link text-white border-0 py-2 px-3 fw-bold rounded-top-3 ${activeOutputTab === 'console' ? 'bg-secondary bg-opacity-20 text-info border-bottom border-2 border-info' : 'text-white text-opacity-50'}`}
-                        onClick={() => setActiveOutputTab('console')}
-                        type="button"
-                      >
-                        <i className="bi bi-terminal me-1.5 text-info"></i>Console Output
-                      </button>
-                      <button
-                        className={`nav-link text-white border-0 py-2 px-3 fw-bold rounded-top-3 ${activeOutputTab === 'customtest' ? 'bg-secondary bg-opacity-20 text-info border-bottom border-2 border-info' : 'text-white text-opacity-50'}`}
-                        onClick={() => setActiveOutputTab('customtest')}
-                        type="button"
-                      >
-                        <i className="bi bi-play-circle me-1.5 text-success"></i>Custom Test
-                      </button>
-                    </div>
-                  </div>
-
-                  <div className="card-body p-3 flex-grow-1 overflow-auto d-flex flex-column" style={{ maxHeight: '280px' }}>
-                    {activeOutputTab === 'testresults' && (
-                      <div className="d-flex flex-column gap-2 flex-grow-1">
-                        {testResults ? (
-                          <div className="d-flex flex-column gap-3">
-                            <div className="d-flex align-items-center justify-content-between mb-1">
-                              <span className="fw-bold small text-dark">
-                                Execution Score: {testResults.passed} / {testResults.total} Test Cases Passed
-                              </span>
-                              <span className={`badge ${testResults.passed === testResults.total ? 'bg-success' : 'bg-danger'}`}>
-                                {testResults.passed === testResults.total ? 'All Passed' : 'Some Failed'}
-                              </span>
-                            </div>
-                            {testResults.results.map((tr, idx) => (
-                              <div key={idx} className="card border rounded-3 shadow-sm" style={{ borderColor: tr.passed ? 'rgba(25, 135, 84, 0.2)' : 'rgba(220, 53, 69, 0.2)' }}>
-                                <div className={`card-header d-flex justify-content-between align-items-center py-2 px-3 rounded-top-3 ${tr.passed ? 'bg-success bg-opacity-10 text-success' : 'bg-danger bg-opacity-10 text-danger'}`}>
-                                  <span className="fw-bold small d-flex align-items-center" style={{ fontSize: '0.8rem' }}>
-                                    <i className={`bi ${tr.passed ? 'bi-check-circle-fill' : 'bi-x-circle-fill'} me-2`}></i>
-                                    Test Case #{tr.index} {tr.isPublic ? '(Public)' : '(Private)'}
-                                  </span>
-                                  <span className={`badge ${tr.passed ? 'bg-success' : 'bg-danger'}`} style={{ fontSize: '0.7rem' }}>
-                                    {tr.passed ? 'Passed' : 'Failed'}
-                                  </span>
-                                </div>
-                                <div className="card-body p-3 bg-white rounded-bottom-3">
-                                  <div className="d-flex flex-column gap-2.5">
-                                    <div>
-                                      <span className="text-secondary small d-block mb-1 font-monospace" style={{ fontSize: '0.72rem' }}>Input (ip):</span>
-                                      <pre className="bg-light p-2 rounded border font-monospace text-dark mb-0 small" style={{ fontSize: '0.78rem', whiteSpace: 'pre-wrap' }}>{tr.input || '(empty)'}</pre>
-                                    </div>
-                                    <div className="row g-2">
-                                      <div className="col-md-6 col-12">
-                                        <span className="text-secondary small d-block mb-1 font-monospace" style={{ fontSize: '0.72rem' }}>Expected Output (op):</span>
-                                        <pre className="bg-light p-2 rounded border font-monospace text-dark mb-0 small" style={{ fontSize: '0.78rem', whiteSpace: 'pre-wrap' }}>{tr.expected}</pre>
-                                      </div>
-                                      <div className="col-md-6 col-12">
-                                        <span className="text-secondary small d-block mb-1 font-monospace" style={{ fontSize: '0.72rem' }}>Actual Output:</span>
-                                        <pre className={`p-2 rounded border font-monospace mb-0 small ${tr.passed ? 'bg-success bg-opacity-10 text-success border-success border-opacity-30' : 'bg-danger bg-opacity-10 text-danger border-danger border-opacity-30'}`} style={{ fontSize: '0.78rem', whiteSpace: 'pre-wrap' }}>{tr.actual}</pre>
-                                      </div>
-                                    </div>
-                                  </div>
-                                </div>
-                              </div>
-                            ))}
-                          </div>
-                        ) : (
-                          <div className="d-flex flex-column gap-3">
-                            {(() => {
-                              const cases = typeof activeQuestion.test_cases === 'string' ? JSON.parse(activeQuestion.test_cases) : (activeQuestion.test_cases || []);
-                              const publicCases = Array.isArray(cases) ? cases.filter(c => c.is_public !== false) : [];
-                              if (publicCases.length === 0) {
-                                return <div className="text-muted small p-3 text-center border rounded bg-light">No public test cases configured.</div>;
-                              }
-                              return publicCases.map((tc, tcIdx) => (
-                                <div key={tcIdx} className="card border border-secondary border-opacity-15 rounded-3 shadow-none bg-light bg-opacity-20">
-                                  <div className="card-header py-2 px-3 bg-secondary bg-opacity-5 text-secondary border-bottom rounded-top-3">
-                                    <span className="fw-bold small font-monospace" style={{ fontSize: '0.78rem' }}>
-                                      <i className="bi bi-gear-fill me-2"></i>Test Case #{tcIdx + 1} (Public)
-                                    </span>
-                                  </div>
-                                  <div className="card-body p-3 bg-white rounded-bottom-3">
-                                    <div className="d-flex flex-column gap-2">
-                                      <div>
-                                        <span className="text-secondary small d-block mb-1 font-monospace" style={{ fontSize: '0.72rem' }}>Input (ip):</span>
-                                        <pre className="bg-light p-2 rounded border font-monospace text-dark mb-0 small" style={{ fontSize: '0.78rem', whiteSpace: 'pre-wrap' }}>{tc.input || tc.stdin || '(empty)'}</pre>
-                                      </div>
-                                      <div>
-                                        <span className="text-secondary small d-block mb-1 font-monospace" style={{ fontSize: '0.72rem' }}>Expected Output (op):</span>
-                                        <pre className="bg-light p-2 rounded border font-monospace text-dark mb-0 small" style={{ fontSize: '0.78rem', whiteSpace: 'pre-wrap' }}>{tc.expected !== undefined ? tc.expected : tc.output}</pre>
-                                      </div>
-                                    </div>
-                                  </div>
-                                </div>
-                              ));
-                            })()}
-                            <div className="alert alert-info border-0 bg-info bg-opacity-10 text-info py-2.5 px-3 rounded-3 mt-2 small d-flex align-items-center">
-                              <i className="bi bi-info-circle-fill me-2.5 fs-5"></i>
-                              <span>Click <strong>Run Code</strong> above to validate your logic against the test cases.</span>
-                            </div>
-                          </div>
-                        )}
-                      </div>
-                    )}
-
-                    {activeOutputTab === 'console' && (
-                      <div className="d-flex flex-column flex-grow-1 font-monospace bg-dark text-white rounded-3 p-3 position-relative" style={{ minHeight: '200px', fontSize: '0.82rem' }}>
-                        <div className="position-absolute top-0 end-0 mt-2 me-2" style={{ zIndex: 5 }}>
-                          <button 
-                            type="button" 
-                            className="btn btn-sm btn-outline-secondary py-0.5 px-2 border-0 text-white text-opacity-50"
-                            onClick={() => setConsoleLogs([])}
-                          >
-                            Clear
-                          </button>
-                        </div>
-                        <div className="flex-grow-1 overflow-auto pe-2" style={{ maxHeight: '280px' }}>
-                          <pre className="mb-0 text-white" style={{ whiteSpace: 'pre-wrap', fontFamily: 'monospace' }}>
-                            {consoleLogs.length === 0 ? '> Console ready. Run your code to see output.\n' : consoleLogs.map(l => `> [${l.time}] ${l.text}\n`).join('')}
-                          </pre>
-                        </div>
-                      </div>
-                    )}
-
-                    {activeOutputTab === 'customtest' && (
-                      <div className="d-flex flex-column gap-3 flex-grow-1">
-                        <div>
-                          <label htmlFor="custom-test-input-pg" className="form-label fw-bold text-dark mb-1 small">
-                            Custom Input (ip)
-                          </label>
-                          <textarea
-                            id="custom-test-input-pg"
-                            className="form-control font-monospace bg-light border-secondary border-opacity-20 text-dark p-2.5 small"
-                            rows="3"
-                            placeholder="e.g. 5 or [1, 2], 3"
-                            value={customInput}
-                            onChange={(e) => setCustomInput(e.target.value)}
-                            style={{ fontSize: '0.85rem', resize: 'none' }}
-                          />
-                        </div>
-
-                        <div className="d-flex justify-content-between align-items-center">
-                          <button
-                            type="button"
-                            className="btn btn-dark fw-bold d-flex align-items-center gap-2 px-3 py-1.5 small"
-                            onClick={runCustomTest}
-                            disabled={isRunningCustom}
-                          >
-                            {isRunningCustom ? (
-                              <><span className="spinner-border spinner-border-sm" role="status"></span> Running Custom Test...</>
-                            ) : (
-                              <><i className="bi bi-play-circle-fill text-success"></i> Run Custom Test</>
-                            )}
-                          </button>
-                        </div>
-
-                        {customOutput && (
-                          <div className="d-flex flex-column gap-3 mt-1 border-top pt-3">
-                            <div className={`card border rounded-3 shadow-sm ${customOutput.success ? 'border-success border-opacity-20' : 'border-danger border-opacity-20'}`}>
-                              <div className={`card-header d-flex justify-content-between align-items-center py-2 px-3 rounded-top-3 ${customOutput.success ? 'bg-success bg-opacity-10 text-success' : 'bg-danger bg-opacity-10 text-danger'}`}>
-                                <span className="fw-bold small d-flex align-items-center" style={{ fontSize: '0.8rem' }}>
-                                  <i className={`bi ${customOutput.success ? 'bi-check-circle-fill' : 'bi-x-circle-fill'} me-2`}></i>
-                                  Execution Result
-                                </span>
-                                <span className={`badge ${customOutput.success ? 'bg-success' : 'bg-danger'}`} style={{ fontSize: '0.7rem' }}>
-                                  {customOutput.success ? 'Success' : 'Error'}
-                                </span>
-                              </div>
-                              <div className="card-body p-3 bg-white rounded-bottom-3">
-                                {customOutput.actual && (
-                                  <div>
-                                    <span className="text-secondary small d-block mb-1 font-monospace" style={{ fontSize: '0.72rem' }}>Return Value (op):</span>
-                                    <pre className="bg-light p-2 rounded border font-monospace text-dark mb-0 small" style={{ fontSize: '0.78rem', whiteSpace: 'pre-wrap' }}>{customOutput.actual}</pre>
-                                  </div>
-                                )}
-                                {customOutput.error && (
-                                  <div className="mt-2">
-                                    <span className="text-danger small d-block mb-1 font-monospace" style={{ fontSize: '0.72rem' }}>Traceback / Error:</span>
-                                    <pre className="bg-danger bg-opacity-10 text-danger p-2.5 rounded border border-danger border-opacity-20 font-monospace mb-0 small" style={{ fontSize: '0.78rem', whiteSpace: 'pre-wrap' }}>{customOutput.error}</pre>
-                                  </div>
-                                )}
-                              </div>
-                            </div>
-                          </div>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                {/* Control Buttons */}
-                <div className="d-flex justify-content-end align-items-center mt-2">
+                <div className="d-flex align-items-center justify-content-end gap-2 flex-wrap ms-auto">
                   <button
-                    type="button"
-                    className="btn btn-success fw-bold px-4 py-2 d-flex align-items-center gap-2 shadow-sm"
-                    onClick={handleSubmitQuestion}
-                    disabled={isSubmittingCode}
+                    onClick={runQuestionTestCases}
+                    disabled={isTestingCode || isSubmittingCode}
+                    className="btn btn-sm btn-success text-white fw-bold rounded-pill px-3 py-1.5 shadow-2xs d-inline-flex align-items-center gap-1.5 hover-shadow"
+                    style={{ fontSize: '0.83rem' }}
                   >
-                    {isSubmittingCode ? (
-                      <><span className="spinner-border spinner-border-sm" role="status"></span> Submitting...</>
+                    {isTestingCode ? (
+                      <>
+                        <span className="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
+                        Testing...
+                      </>
                     ) : (
-                      <><i className="bi bi-send-fill"></i>Submit Solution</>
+                      <>
+                        <i className="bi bi-play-circle-fill"></i> Run Test Cases
+                      </>
                     )}
                   </button>
+
+                  <button
+                    onClick={handleSubmitQuestion}
+                    disabled={isTestingCode || isSubmittingCode}
+                    className="btn btn-sm btn-warning text-dark fw-bold rounded-pill px-3.5 py-1.5 shadow-2xs d-inline-flex align-items-center gap-1.5 hover-shadow"
+                    style={{ fontSize: '0.83rem' }}
+                  >
+                    {isSubmittingCode ? (
+                      <>
+                        <span className="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
+                        Submitting...
+                      </>
+                    ) : (
+                      <>
+                        <i className="bi bi-send-check-fill"></i> Submit Solution
+                      </>
+                    )}
+                  </button>
+
+                  {getSiblingQuestion('next') && (
+                    <button
+                      onClick={() => handleNavigateQuestion('next')}
+                      className="btn btn-sm btn-outline-dark fw-bold rounded-pill px-3 py-1.5 shadow-2xs d-inline-flex align-items-center gap-1 hover-shadow"
+                      style={{ fontSize: '0.83rem' }}
+                      title="Proceed to Next Question"
+                    >
+                      Next <i className="bi bi-arrow-right-short fs-5"></i>
+                    </button>
+                  )}
                 </div>
+              </div>
+
+              {/* IDE Editor Inner */}
+              <div className="flex-grow-1 position-relative border-bottom" style={{ minHeight: '380px' }}>
+                {selectedLanguage === 'web' && activeTab === 'html' && (
+                  <Editor height="100%" language="html" theme={editorTheme} value={html} onChange={(val) => setHtml(val || '')} options={{ minimap: { enabled: false }, fontSize: 14, automaticLayout: true, wordWrap: 'on' }} />
+                )}
+                {selectedLanguage === 'web' && activeTab === 'css' && (
+                  <Editor height="100%" language="css" theme={editorTheme} value={css} onChange={(val) => setCss(val || '')} options={{ minimap: { enabled: false }, fontSize: 14, automaticLayout: true, wordWrap: 'on' }} />
+                )}
+                {selectedLanguage === 'web' && activeTab === 'javascript' && (
+                  <Editor height="100%" language="javascript" theme={editorTheme} value={js} onChange={(val) => setJs(val || '')} options={{ minimap: { enabled: false }, fontSize: 14, automaticLayout: true, wordWrap: 'on' }} />
+                )}
+                {selectedLanguage === 'javascript' && (
+                  <Editor height="100%" language="javascript" theme={editorTheme} value={js} onChange={(val) => setJs(val || '')} options={{ minimap: { enabled: false }, fontSize: 14, automaticLayout: true, wordWrap: 'on' }} />
+                )}
+                {selectedLanguage === 'python' && (
+                  <Editor height="100%" language="python" theme={editorTheme} value={pythonCode} onChange={(val) => setPythonCode(val || '')} options={{ minimap: { enabled: false }, fontSize: 14, automaticLayout: true, wordWrap: 'on' }} />
+                )}
+                {selectedLanguage === 'java' && (
+                  <Editor height="100%" language="java" theme={editorTheme} value={javaCode} onChange={(val) => setJavaCode(val || '')} options={{ minimap: { enabled: false }, fontSize: 14, automaticLayout: true, wordWrap: 'on' }} />
+                )}
+              </div>
+
+              {/* Test Results / Preview Section Below Editor */}
+              <div className="bg-light p-3 border-top" style={{ minHeight: '220px', maxHeight: '300px', overflowY: 'auto' }}>
+                {submissionSuccess && testResults && testResults.passed === testResults.total && (
+                  <div className="alert alert-success border-0 shadow-sm rounded-3 p-3 mb-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
+                    <div className="d-flex align-items-center gap-2.5">
+                      <div className="bg-success text-white p-2 rounded-circle d-flex align-items-center justify-content-center" style={{ width: '36px', height: '36px' }}>
+                        <i className="bi bi-check-lg fs-5"></i>
+                      </div>
+                      <div>
+                        <h6 className="fw-bold text-success mb-0">🎉 Outstanding Solution Submitted!</h6>
+                        <span className="text-secondary small">All test cases passed cleanly. Your solution has been saved.</span>
+                      </div>
+                    </div>
+                    {getSiblingQuestion('next') && (
+                      <button
+                        onClick={() => handleNavigateQuestion('next')}
+                        className="btn btn-sm btn-success text-white fw-bold rounded-pill px-3.5 py-1.5 shadow-sm d-inline-flex align-items-center gap-2 hover-shadow"
+                      >
+                        Proceed to Next Question (Q#{getSiblingQuestion('next').id}) <i className="bi bi-arrow-right-circle-fill"></i>
+                      </button>
+                    )}
+                  </div>
+                )}
+
+                {testResults ? (
+                  <div>
+                    <div className="d-flex align-items-center justify-content-between mb-2">
+                      <span className="fw-bold small text-dark"><i className="bi bi-shield-check me-1.5 text-warning"></i> Test Case Execution Results</span>
+                      <span className={`badge ${testResults.passed === testResults.total ? 'bg-success' : 'bg-danger'}`}>
+                        Passed: {testResults.passed} / {testResults.total}
+                      </span>
+                    </div>
+                    <div className="d-flex flex-column gap-2">
+                      {testResults.results.map((tr, idx) => (
+                        <div key={idx} className={`p-2.5 rounded border small font-monospace ${tr.passed ? 'bg-success bg-opacity-10 border-success border-opacity-30 text-success' : 'bg-danger bg-opacity-10 border-danger border-opacity-30 text-danger'}`}>
+                          <div className="d-flex justify-content-between fw-bold mb-1">
+                            <span>Test Case #{tr.index} {tr.isPublic ? '(Public)' : '(Private)'}</span>
+                            <span>{tr.passed ? 'PASSED' : 'FAILED'}</span>
+                          </div>
+                          <div>Input: <code>{tr.input || '(empty)'}</code></div>
+                          <div>Expected: <code>{tr.expected}</code></div>
+                          <div>Actual: <code>{tr.actual}</code></div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ) : (
+                  <div className="text-center py-4 text-muted small">
+                    <i className="bi bi-info-circle me-1.5"></i> Click <strong>Submit Solution</strong> or <strong>Run Test Cases</strong> to evaluate your solution.
+                  </div>
+                )}
               </div>
             </div>
           </div>
-        ) : (
-          /* FREE SANDBOX MODE (Split Layout matching Course Coding style) */
-          <div className="row g-4 mb-5" style={{ minHeight: '740px' }}>
-            {/* Left Pane: Code Editor */}
-            <div className="col-lg-6 col-12 d-flex flex-column gap-3">
-              <div className="card shadow-sm border border-secondary border-opacity-10 rounded-3 overflow-hidden d-flex flex-column" style={{ height: '740px' }}>
-                <div className="bg-dark text-light py-1.5 px-3 border-bottom border-secondary d-flex justify-content-between align-items-center">
-                  <div className="d-flex align-items-center gap-2">
-                    {selectedLanguage === 'web' ? (
-                      <div className="btn-group btn-group-sm">
-                        {['html', 'css', 'javascript'].map(lang => (
-                          <button
-                            key={lang}
-                            className={`btn btn-sm ${activeTab === lang ? 'btn-secondary fw-bold text-white' : 'btn-dark text-white text-opacity-50'}`}
-                            onClick={() => setActiveTab(lang)}
-                          >
-                            {lang === 'javascript' ? 'JS' : lang.toUpperCase()}
-                          </button>
-                        ))}
-                      </div>
-                    ) : (
-                      <span className="small font-monospace text-white text-opacity-80" style={{ fontSize: '0.74rem' }}>
-                        <i className={`bi ${selectedLanguage === 'javascript' ? 'bi-filetype-js text-warning' : (selectedLanguage === 'java' ? 'bi-filetype-java text-danger' : 'bi-filetype-py text-warning')} me-1.5`}></i>
-                        {selectedLanguage === 'javascript' ? 'main.js' : (selectedLanguage === 'python' ? 'main.py' : 'Main.java')}
-                      </span>
-                    )}
-                  </div>
+        </div>
+      ) : (
+        <div className="playground-card mb-5 shadow-lg border rounded-4 overflow-hidden">
+          {/* Top Control Bar */}
+        <div className="playground-toolbar d-flex flex-wrap align-items-center justify-content-between gap-3 px-4 py-2.5 bg-light bg-opacity-75 border-bottom">
+          
+          {/* File Tabs Area */}
+          <div className="d-flex align-items-center gap-2">
+            {selectedLanguage === 'web' ? (
+              <div className="playground-tabs p-1 bg-white border rounded-3 shadow-2xs">
+                <button 
+                  onClick={() => setActiveTab('html')} 
+                  className={`playground-tab-btn px-3 py-1 rounded-2 ${activeTab === 'html' ? 'active text-dark fw-bold' : 'text-secondary'}`}
+                  style={{ fontSize: '0.82rem' }}
+                >
+                  <i className="bi bi-filetype-html tab-icon-html me-1.5 fs-6"></i> index.html
+                </button>
+                <button 
+                  onClick={() => setActiveTab('css')} 
+                  className={`playground-tab-btn px-3 py-1 rounded-2 ${activeTab === 'css' ? 'active text-dark fw-bold' : 'text-secondary'}`}
+                  style={{ fontSize: '0.82rem' }}
+                >
+                  <i className="bi bi-filetype-css tab-icon-css me-1.5 fs-6"></i> style.css
+                </button>
+                <button 
+                  onClick={() => setActiveTab('javascript')} 
+                  className={`playground-tab-btn px-3 py-1 rounded-2 ${activeTab === 'javascript' ? 'active text-dark fw-bold' : 'text-secondary'}`}
+                  style={{ fontSize: '0.82rem' }}
+                >
+                  <i className="bi bi-filetype-js tab-icon-js me-1.5 fs-6"></i> script.js
+                </button>
+              </div>
+            ) : (
+              <div className="fw-bold text-dark small py-1 px-3 bg-white border rounded-3 shadow-2xs font-monospace">
+                <i className="bi bi-file-code-fill text-primary me-2"></i>
+                {selectedLanguage === 'python' ? 'main.py' : 'Main.java'}
+              </div>
+            )}
+          </div>
 
-                  <div className="d-flex align-items-center gap-2">
-                    {selectedLanguage === 'web' && (
-                      <div className="form-check form-switch mb-0 d-flex align-items-center gap-1.5 bg-secondary bg-opacity-25 px-2.5 py-0.5 rounded-pill border border-secondary border-opacity-30">
-                        <input 
-                          className="form-check-input mt-0" 
-                          type="checkbox" 
-                          role="switch" 
-                          id="autoRunSwitchPg" 
-                          checked={runMode === 'auto'}
-                          onChange={() => setRunMode(runMode === 'auto' ? 'manual' : 'auto')}
-                          style={{ cursor: 'pointer', transform: 'scale(0.8)' }}
-                        />
-                        <label className="form-check-label text-white-50 small fw-semibold mb-0" htmlFor="autoRunSwitchPg" style={{ cursor: 'pointer', fontSize: '0.7rem' }}>
-                          Auto
-                        </label>
-                      </div>
-                    )}
-                    <button
-                      type="button"
-                      className="btn btn-sm btn-success text-white fw-bold rounded-pill px-2.5 py-0.5 shadow-2xs d-inline-flex align-items-center gap-1 hover-shadow"
-                      style={{ fontSize: '0.74rem' }}
-                      onClick={runCode}
-                      disabled={isLoading}
-                    >
-                      {isLoading ? (
-                        <><span className="spinner-border spinner-border-sm" role="status" style={{ width: '10px', height: '10px' }}></span> Running...</>
-                      ) : (
-                        <><i className="bi bi-play-fill fs-6"></i> Run Code</>
-                      )}
-                    </button>
-                  </div>
-                </div>
+          {/* Running compiler settings */}
+          <div className="d-flex align-items-center gap-3">
+            {selectedLanguage === 'web' && (
+              <div className="form-check form-switch mb-0 d-flex align-items-center gap-2 bg-white px-3 py-1 rounded-pill border shadow-2xs">
+                <input 
+                  className="form-check-input mt-0" 
+                  type="checkbox" 
+                  role="switch" 
+                  id="autoRunSwitch" 
+                  checked={runMode === 'auto'}
+                  onChange={() => setRunMode(runMode === 'auto' ? 'manual' : 'auto')}
+                  style={{ cursor: 'pointer' }}
+                />
+                <label className="form-check-label text-secondary small fw-semibold mb-0" htmlFor="autoRunSwitch" style={{ cursor: 'pointer', fontSize: '0.8rem' }}>
+                  Auto-run Compile
+                </label>
+              </div>
+            )}
 
-                <div className="flex-grow-1" style={{ height: '680px' }}>
-                  {selectedLanguage === 'web' && activeTab === 'html' && <Editor height="100%" language="html" theme={editorTheme} value={html} onChange={(val) => setHtml(val || '')} options={{ minimap: { enabled: false }, fontSize: 14, automaticLayout: true, wordWrap: 'on' }} />}
-                  {selectedLanguage === 'web' && activeTab === 'css' && <Editor height="100%" language="css" theme={editorTheme} value={css} onChange={(val) => setCss(val || '')} options={{ minimap: { enabled: false }, fontSize: 14, automaticLayout: true, wordWrap: 'on' }} />}
-                  {selectedLanguage === 'web' && activeTab === 'javascript' && <Editor height="100%" language="javascript" theme={editorTheme} value={js} onChange={(val) => setJs(val || '')} options={{ minimap: { enabled: false }, fontSize: 14, automaticLayout: true, wordWrap: 'on' }} />}
-                  {selectedLanguage === 'javascript' && <Editor height="100%" language="javascript" theme={editorTheme} value={js} onChange={(val) => setJs(val || '')} options={{ minimap: { enabled: false }, fontSize: 14, automaticLayout: true, wordWrap: 'on' }} />}
-                  {selectedLanguage === 'python' && <Editor height="100%" language="python" theme={editorTheme} value={pythonCode} onChange={(val) => setPythonCode(val || '')} options={{ minimap: { enabled: false }, fontSize: 14, automaticLayout: true, wordWrap: 'on' }} />}
-                  {selectedLanguage === 'java' && <Editor height="100%" language="java" theme={editorTheme} value={javaCode} onChange={(val) => setJavaCode(val || '')} options={{ minimap: { enabled: false }, fontSize: 14, automaticLayout: true, wordWrap: 'on' }} />}
-                </div>
+            {activeQuestion ? (
+              <button
+                onClick={runQuestionTestCases}
+                disabled={isTestingCode}
+                className="btn btn-sm btn-success text-white fw-bold rounded-pill px-4 py-1.5 shadow-2xs d-inline-flex align-items-center gap-2 hover-shadow"
+                style={{ fontSize: '0.85rem' }}
+              >
+                {isTestingCode ? (
+                  <>
+                    <span className="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
+                    Testing...
+                  </>
+                ) : (
+                  <>
+                    <i className="bi bi-check-circle-fill"></i> Run Test Cases
+                  </>
+                )}
+              </button>
+            ) : (
+              <button 
+                onClick={runCode} 
+                disabled={isLoading || (selectedLanguage === 'web' && runMode === 'auto')}
+                className={`btn btn-sm px-4 py-1.5 rounded-pill fw-bold d-inline-flex align-items-center gap-2 shadow-2xs ${
+                  isLoading || (selectedLanguage === 'web' && runMode === 'auto')
+                    ? 'btn-secondary opacity-50' 
+                    : 'btn-success text-white hover-shadow'
+                }`}
+                style={{ fontSize: '0.85rem' }}
+              >
+                {isLoading ? (
+                  <>
+                    <span className="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
+                    Compiling...
+                  </>
+                ) : (
+                  <>
+                    <i className="bi bi-play-fill fs-6"></i> Run Code
+                  </>
+                )}
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* IDE Split Area with Mouse-Draggable Resize Divider */}
+        <div 
+          ref={playgroundSplitRef}
+          className={`playground-split-flex-container d-flex position-relative w-100 ${isDragging ? 'dragging-active' : ''}`}
+          style={{ userSelect: isDragging ? 'none' : 'auto', minHeight: '620px', gap: '0' }}
+        >
+          
+          {/* Editor Side */}
+          <div 
+            className="editor-wrapper flex-shrink-0"
+            style={{ width: `calc(${splitPercentage}% - 5px)` }}
+          >
+            <div className="editor-header-bar d-flex justify-content-between align-items-center px-3 py-1.5 bg-light border-bottom text-dark" style={{ borderColor: 'var(--card-border)' }}>
+              <div className="d-flex align-items-center gap-2">
+                <i className="bi bi-code-square text-primary" style={{ fontSize: '0.85rem' }}></i>
+                <span className="font-monospace fw-bold text-secondary small" style={{ fontSize: '0.78rem' }}>
+                  {selectedLanguage === 'web' ? `EDITOR / ${activeTab.toUpperCase()} (${activeTab === 'html' ? 'index.html' : activeTab === 'css' ? 'style.css' : 'script.js'})` : `EDITOR / ${selectedLanguage.toUpperCase()}`}
+                </span>
+              </div>
+              <div className="d-flex align-items-center gap-2">
+                <span className="badge bg-white text-secondary border font-monospace" style={{ fontSize: '0.68rem' }}>
+                  UTF-8
+                </span>
               </div>
             </div>
 
-            {/* Right Pane: Live Preview (Web) OR Console + Stdin (Python/Java) */}
-            <div className="col-lg-6 col-12 d-flex flex-column gap-3">
-              {selectedLanguage === 'web' ? (
-                <div className="card shadow-sm border border-secondary border-opacity-10 rounded-3 overflow-hidden d-flex flex-column" style={{ height: '740px' }}>
-                  <div className="bg-dark text-light py-2 px-3 border-bottom border-secondary d-flex justify-content-between align-items-center">
-                    <span className="small font-monospace text-white fw-semibold" style={{ fontSize: '0.78rem' }}>
-                      <i className="bi bi-eye me-1.5 text-primary"></i>Live Web Render
+            <div className="editor-container-inner">
+              {selectedLanguage === 'web' && activeTab === 'html' && (
+                <Editor
+                  height="100%"
+                  language="html"
+                  theme={editorTheme}
+                  value={html}
+                  onChange={(val) => setHtml(val || '')}
+                  options={{
+                    minimap: { enabled: false },
+                    fontSize: 14,
+                    automaticLayout: true,
+                    wordWrap: 'on',
+                    scrollBeyondLastLine: false,
+                    padding: { top: 10 }
+                  }}
+                />
+              )}
+              {selectedLanguage === 'web' && activeTab === 'css' && (
+                <Editor
+                  height="100%"
+                  language="css"
+                  theme={editorTheme}
+                  value={css}
+                  onChange={(val) => setCss(val || '')}
+                  options={{
+                    minimap: { enabled: false },
+                    fontSize: 14,
+                    automaticLayout: true,
+                    wordWrap: 'on',
+                    scrollBeyondLastLine: false,
+                    padding: { top: 10 }
+                  }}
+                />
+              )}
+              {selectedLanguage === 'web' && activeTab === 'javascript' && (
+                <Editor
+                  height="100%"
+                  language="javascript"
+                  theme={editorTheme}
+                  value={js}
+                  onChange={(val) => setJs(val || '')}
+                  options={{
+                    minimap: { enabled: false },
+                    fontSize: 14,
+                    automaticLayout: true,
+                    wordWrap: 'on',
+                    scrollBeyondLastLine: false,
+                    padding: { top: 10 }
+                  }}
+                />
+              )}
+              
+              {selectedLanguage === 'javascript' && (
+                <Editor
+                  height="100%"
+                  language="javascript"
+                  theme={editorTheme}
+                  value={js}
+                  onChange={(val) => setJs(val || '')}
+                  options={{
+                    minimap: { enabled: false },
+                    fontSize: 14,
+                    automaticLayout: true,
+                    wordWrap: 'on',
+                    scrollBeyondLastLine: false,
+                    padding: { top: 10 }
+                  }}
+                />
+              )}
+
+              {selectedLanguage === 'python' && (
+                <Editor
+                  height="100%"
+                  language="python"
+                  theme={editorTheme}
+                  value={pythonCode}
+                  onChange={(val) => setPythonCode(val || '')}
+                  options={{
+                    minimap: { enabled: false },
+                    fontSize: 14,
+                    automaticLayout: true,
+                    wordWrap: 'on',
+                    scrollBeyondLastLine: false,
+                    padding: { top: 10 }
+                  }}
+                />
+              )}
+
+              {selectedLanguage === 'java' && (
+                <Editor
+                  height="100%"
+                  language="java"
+                  theme={editorTheme}
+                  value={javaCode}
+                  onChange={(val) => setJavaCode(val || '')}
+                  options={{
+                    minimap: { enabled: false },
+                    fontSize: 14,
+                    automaticLayout: true,
+                    wordWrap: 'on',
+                    scrollBeyondLastLine: false,
+                    padding: { top: 10 }
+                  }}
+                />
+              )}
+            </div>
+          </div>
+
+          {/* Mouse-Draggable Resize Divider */}
+          <div 
+            className="drag-resize-divider d-flex align-items-center justify-content-center flex-shrink-0"
+            onMouseDown={handleDividerMouseDown}
+            title="Drag left or right to resize preview width"
+            style={{
+              width: '10px',
+              cursor: 'col-resize',
+              backgroundColor: isDragging ? '#0ea5e9' : 'rgba(0, 0, 0, 0.06)',
+              borderLeft: '1px solid rgba(0, 0, 0, 0.08)',
+              borderRight: '1px solid rgba(0, 0, 0, 0.08)',
+              transition: isDragging ? 'none' : 'background-color 0.2s',
+              zIndex: 10
+            }}
+          >
+            <div style={{ width: '3px', height: '28px', backgroundColor: isDragging ? '#ffffff' : '#94a3b8', borderRadius: '2px' }}></div>
+          </div>
+
+          {/* Preview + Console Side */}
+          <div 
+            className="preview-console-wrapper flex-grow-1"
+            style={{ width: `calc(${100 - splitPercentage}% - 5px)`, pointerEvents: isDragging ? 'none' : 'auto' }}
+          >
+            
+            {/* Live Web Preview (web mode) or Stdin Input (Python/Java mode) */}
+            {selectedLanguage === 'web' ? (
+              <div className="preview-container">
+                <div className="bg-light px-3 py-2 border-bottom d-flex justify-content-between align-items-center" style={{ backgroundColor: 'var(--bg-color)' }}>
+                  <div className="d-flex align-items-center gap-2">
+                    <span className="small text-secondary fw-bold">
+                      <i className="bi bi-browser-chrome text-primary me-2"></i> Live Web Preview
                     </span>
-                    <button 
-                      type="button"
-                      className="btn btn-sm btn-link text-decoration-none text-white-50 p-0"
-                      onClick={() => setIsFullscreenPreview(true)}
-                      title="Fullscreen Preview"
-                    >
-                      <i className="bi bi-arrows-angle-expand fs-6"></i>
-                    </button>
                   </div>
-                  <div className="flex-grow-1 bg-white" style={{ height: '440px' }}>
+                  
+                  <button 
+                    onClick={() => setIsFullscreenPreview(true)}
+                    className="btn btn-sm btn-link text-decoration-none text-muted p-0 hover-primary"
+                    title="Fullscreen preview"
+                  >
+                    <i className="bi bi-fullscreen fs-6"></i>
+                  </button>
+                </div>
+                
+                <div className="flex-grow-1 bg-white">
+                  {previewDoc ? (
                     <iframe
-                      title="Web Preview"
+                      title="Code Playground Preview"
                       sandbox="allow-scripts"
-                      srcDoc={previewDoc || `<!DOCTYPE html><html><head><style>${css}</style>${consoleInterceptor}</head><body>${html}<script>${js}</script></body></html>`}
-                      className="w-100 h-100 border-0"
+                      srcDoc={previewDoc}
+                      className="preview-iframe w-100 h-100 border-0"
                     />
-                  </div>
-                  <div className="bg-dark border-top border-secondary border-opacity-25 p-2 px-3 d-flex justify-content-between align-items-center">
-                    <span className="small text-white-50 font-monospace" style={{ fontSize: '0.72rem' }}>
-                      <i className="bi bi-terminal me-1"></i> Console Output ({consoleLogs.length})
-                    </span>
+                  ) : (
+                    <div className="d-flex align-items-center justify-content-center h-100 text-muted italic small">
+                      Click "Run Code" to compile
+                    </div>
+                  )}
+                </div>
+              </div>
+            ) : (
+              <div className="stdin-container">
+                <div className="d-flex justify-content-between align-items-center mb-2">
+                  <span className="small text-secondary fw-bold">
+                    <i className="bi bi-keyboard text-primary me-2"></i> Stdin Input (Standard Input)
+                  </span>
+                  <span className="text-muted small" style={{ fontSize: '0.75rem' }}>Line-separated for execution prompts</span>
+                </div>
+                <textarea
+                  value={stdin}
+                  onChange={(e) => setStdin(e.target.value)}
+                  className="stdin-textarea"
+                  placeholder="Type parameters or inputs here that your code reads at runtime... (e.g. name, favorite color, numbers)"
+                />
+              </div>
+            )}
+
+            {/* Console Log & Test Results Panel */}
+            <div className="console-container">
+              <div className="console-header-bar d-flex justify-content-between align-items-center">
+                <div className="d-flex align-items-center gap-2">
+                  <button 
+                    onClick={() => setActiveOutputTab('console')}
+                    className={`btn btn-sm py-1 px-2.5 rounded-pill font-monospace small ${activeOutputTab === 'console' ? 'btn-warning text-dark fw-bold' : 'btn-outline-secondary text-white-50 border-0'}`}
+                  >
+                    <i className="bi bi-terminal-fill me-1"></i> Console Logs ({consoleLogs.length})
+                  </button>
+
+                  {activeQuestion && (
                     <button 
-                      type="button" 
-                      className="btn btn-sm btn-outline-secondary py-0 px-2 border-0 text-white-50"
-                      onClick={() => setConsoleLogs([])}
-                      style={{ fontSize: '0.72rem' }}
+                      onClick={() => setActiveOutputTab('testresults')}
+                      className={`btn btn-sm py-1 px-2.5 rounded-pill font-monospace small ${activeOutputTab === 'testresults' ? 'btn-success text-white fw-bold' : 'btn-outline-secondary text-white-50 border-0'}`}
                     >
-                      Clear
+                      <i className="bi bi-check-all me-1"></i> Test Results {testResults ? `(${testResults.passed}/${testResults.total})` : ''}
                     </button>
-                  </div>
-                  <div className="bg-dark text-white p-3 font-monospace overflow-auto" style={{ height: '220px', fontSize: '0.8rem' }}>
-                    {consoleLogs.length === 0 ? (
-                      <span className="text-secondary">&gt; Console ready. Logs will appear here.</span>
-                    ) : (
-                      consoleLogs.map((log, idx) => (
-                        <div key={idx} className={`console-log-item ${log.type}`}>
-                          <span className="console-log-time">[{log.time}]</span>
-                          <span className="console-log-text">{log.text}</span>
-                        </div>
-                      ))
-                    )}
-                  </div>
+                  )}
+                </div>
+                
+                {activeOutputTab === 'console' && (
+                  <button 
+                    onClick={() => setConsoleLogs([])}
+                    className="btn btn-sm btn-outline-secondary border-0 text-white-50 hover-primary p-1"
+                    title="Clear Console"
+                    style={{ fontSize: '0.8rem' }}
+                  >
+                    <i className="bi bi-slash-circle me-1"></i> Clear
+                  </button>
+                )}
+              </div>
+
+              {activeOutputTab === 'console' ? (
+                <div className="console-logs">
+                  {consoleLogs.length === 0 ? (
+                    <div className="console-empty">
+                      Console is empty. Run your program to view output logs or exceptions.
+                    </div>
+                  ) : (
+                    consoleLogs.map((log, index) => (
+                      <div className={`console-log-item ${log.type}`} key={index}>
+                        <span className="console-log-time">[{log.time}]</span>
+                        <span className="console-log-text">{log.text}</span>
+                      </div>
+                    ))
+                  )}
+                  <div ref={consoleLogsEndRef} />
                 </div>
               ) : (
-                <div className="card shadow-sm border border-secondary border-opacity-10 rounded-3 overflow-hidden d-flex flex-column" style={{ height: '740px' }}>
-                  <div className="card-header bg-dark text-white p-0 rounded-top-3 border-bottom border-secondary border-opacity-20">
-                    <div className="nav nav-tabs border-0" role="tablist">
-                      <button
-                        className={`nav-link text-white border-0 py-2 px-3 fw-bold rounded-top-3 ${activeOutputTab === 'console' ? 'bg-secondary bg-opacity-20 text-info border-bottom border-2 border-info' : 'text-white text-opacity-50'}`}
-                        onClick={() => setActiveOutputTab('console')}
-                        type="button"
-                      >
-                        <i className="bi bi-terminal me-1.5 text-info"></i>Console Output
-                      </button>
-                      <button
-                        className={`nav-link text-white border-0 py-2 px-3 fw-bold rounded-top-3 ${activeOutputTab === 'stdin' ? 'bg-secondary bg-opacity-20 text-info border-bottom border-2 border-info' : 'text-white text-opacity-50'}`}
-                        onClick={() => setActiveOutputTab('stdin')}
-                        type="button"
-                      >
-                        <i className="bi bi-keyboard me-1.5 text-warning"></i>Stdin Input
-                      </button>
+                <div className="test-results-panel p-3 overflow-auto text-light" style={{ maxHeight: '240px' }}>
+                  {!testResults ? (
+                    <div className="text-center py-4 text-white-50 small">
+                      <i className="bi bi-play-circle fs-3 text-warning mb-2 d-block"></i>
+                      Click <strong>"Run Test Cases"</strong> in the problem header above to evaluate your code solution.
                     </div>
-                  </div>
-
-                  <div className="card-body p-3 flex-grow-1 overflow-auto d-flex flex-column">
-                    {activeOutputTab === 'console' ? (
-                      <div className="d-flex flex-column flex-grow-1 font-monospace bg-dark text-white rounded-3 p-3 position-relative" style={{ height: '100%', fontSize: '0.82rem' }}>
-                        <div className="position-absolute top-0 end-0 mt-2 me-2" style={{ zIndex: 5 }}>
-                          <button 
-                            type="button" 
-                            className="btn btn-sm btn-outline-secondary py-0.5 px-2 border-0 text-white text-opacity-50"
-                            onClick={() => setConsoleLogs([])}
-                          >
-                            Clear
-                          </button>
-                        </div>
-                        <div className="flex-grow-1 overflow-auto pe-2">
-                          <pre className="mb-0 text-white" style={{ whiteSpace: 'pre-wrap', fontFamily: 'monospace' }}>
-                            {consoleLogs.length === 0 ? '> Program output will appear here.\n> Click "Run Code" above to execute.' : consoleLogs.map(l => `> [${l.time}] ${l.text}\n`).join('')}
-                          </pre>
-                        </div>
-                      </div>
-                    ) : (
-                      <div className="d-flex flex-column h-100 gap-2">
-                        <label htmlFor="pg-stdin" className="form-label fw-bold text-dark small mb-0">
-                          Standard Input (stdin)
-                        </label>
-                        <span className="text-secondary small" style={{ fontSize: '0.75rem' }}>
-                          Enter line-separated inputs before running your program.
+                  ) : (
+                    <div>
+                      <div className="d-flex align-items-center justify-content-between mb-3 pb-2 border-bottom border-secondary border-opacity-25">
+                        <span className="fw-bold fs-6 text-white">
+                          Test Case Evaluation: {testResults.passed} / {testResults.total} Passed
                         </span>
-                        <textarea
-                          id="pg-stdin"
-                          value={stdin}
-                          onChange={(e) => setStdin(e.target.value)}
-                          className="form-control font-monospace bg-light border-secondary border-opacity-20 text-dark p-2.5 flex-grow-1"
-                          placeholder="e.g. 5&#10;10&#10;Alice"
-                          style={{ fontSize: '0.85rem', resize: 'none' }}
-                        />
+                        <span className={`badge ${testResults.passed === testResults.total ? 'bg-success' : 'bg-danger'} px-3 py-1.5 fs-6`}>
+                          {testResults.passed === testResults.total ? '✅ ALL PASSED' : '❌ SOME FAILED'}
+                        </span>
                       </div>
-                    )}
-                  </div>
+
+                      <div className="d-flex flex-column gap-2">
+                        {testResults.results.map((res, idx) => (
+                          <div 
+                            key={idx}
+                            className={`p-3 rounded-3 border ${res.passed ? 'bg-success bg-opacity-10 border-success border-opacity-25' : 'bg-danger bg-opacity-10 border-danger border-opacity-25'}`}
+                          >
+                            <div className="d-flex justify-content-between align-items-center mb-1">
+                              <span className="fw-bold small text-white">
+                                Test Case #{res.index} {res.isPublic ? '' : '(Hidden)'}
+                              </span>
+                              <span className={`badge ${res.passed ? 'bg-success' : 'bg-danger'} text-white`}>
+                                {res.passed ? '✓ PASSED' : '✕ FAILED'}
+                              </span>
+                            </div>
+
+                            <div className="small text-white-50 font-monospace mt-1">
+                              {res.input && <div><strong>Input:</strong> <code>{res.input}</code></div>}
+                              <div><strong>Expected Output:</strong> <code className="text-success">{res.expected}</code></div>
+                              <div><strong>Your Output:</strong> <code className={res.passed ? 'text-success' : 'text-danger'}>{res.actual}</code></div>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                 </div>
               )}
             </div>
           </div>
-        )}
 
-      </div>
-
-      {/* PRACTICE QUESTIONS BANK (NextWave Row-by-Row Cards Offcanvas) */}
-      {isQuestionDrawerOpen && (
-        <div className="fullscreen-preview-overlay d-flex justify-content-end" style={{ backgroundColor: 'rgba(15, 23, 42, 0.65)', backdropFilter: 'blur(4px)', zIndex: 1050 }}>
-          <div 
-            className="h-100 bg-white shadow-2xl d-flex flex-column animate-slide-in-right border-start"
-            style={{ width: '680px', maxWidth: '94vw', backgroundColor: '#f8fafc', color: 'var(--text-primary)' }}
-          >
-            {/* Drawer Header */}
-            <div className="px-4 py-3 bg-dark text-white d-flex align-items-center justify-content-between border-bottom border-secondary border-opacity-25 shadow-sm">
-              <div className="d-flex align-items-center gap-2.5">
-                <div className="p-2 rounded-3 bg-secondary bg-opacity-20 border border-secondary border-opacity-30 d-flex align-items-center justify-content-center" style={{ width: '36px', height: '36px' }}>
-                  <i className="bi bi-collection-play-fill text-warning fs-5"></i>
-                </div>
-                <div>
-                  <h5 className="fw-bold mb-0 text-white fs-6">Practice Question Bank</h5>
-                  <span className="text-white-50 small font-monospace" style={{ fontSize: '0.72rem' }}>
-                    {questionsList.length} Questions Available
-                  </span>
-                </div>
+        {/* Fullscreen Preview Modal */}
+        {isFullscreenPreview && selectedLanguage === 'web' && (
+          <div className="fullscreen-preview-overlay d-flex flex-column">
+            <div className="fullscreen-preview-header bg-dark text-white p-3 d-flex justify-content-between align-items-center border-bottom border-secondary border-opacity-30">
+              <div className="d-flex align-items-center gap-3">
+                <span className="fw-bold fs-6 text-info"><i className="bi bi-aspect-ratio-fill me-2 text-warning"></i> NextGen Sandbox Preview (Fullscreen)</span>
               </div>
-              <button 
-                onClick={() => setIsQuestionDrawerOpen(false)}
-                className="btn btn-sm btn-outline-light rounded-circle p-0 d-flex align-items-center justify-content-center hover-shadow"
-                style={{ width: '32px', height: '32px', transition: 'all 0.2s' }}
-                title="Close"
-              >
-                ✕
-              </button>
+
+              <div className="d-flex align-items-center gap-2">
+                <button 
+                  type="button"
+                  onClick={() => setIsFullscreenPreview(false)}
+                  className="btn btn-outline-light btn-sm ms-3"
+                >
+                  <i className="bi bi-x-lg me-1"></i> Close Fullscreen
+                </button>
+              </div>
             </div>
 
-            {/* Filter & Search Bar */}
-            <div className="p-3 border-bottom bg-white shadow-2xs">
-              {/* Language Filter Tabs */}
-              <div className="d-flex gap-1.5 mb-2.5 overflow-auto pb-1 scrollbar-none">
-                {['all', 'python', 'javascript', 'web'].map(lang => (
-                  <button
-                    key={lang}
-                    onClick={() => { setQuestionFilterLang(lang); fetchPlaygroundQuestions(lang); }}
-                    className={`btn btn-sm rounded-pill px-3 fw-bold text-nowrap transition-all ${questionFilterLang === lang ? 'btn-dark shadow-2xs text-white' : 'btn-light border text-secondary'}`}
-                    style={{ fontSize: '0.78rem' }}
-                  >
-                    {lang === 'all' ? 'All Languages' : lang === 'python' ? '🐍 Python' : lang === 'javascript' ? '🟨 JavaScript' : '🌐 Web'}
-                  </button>
-                ))}
-              </div>
-
-              {/* Search Bar */}
-              <div className="input-group input-group-sm rounded-pill overflow-hidden border bg-light">
-                <span className="input-group-text bg-transparent border-0 ps-3"><i className="bi bi-search text-muted"></i></span>
-                <input
-                  type="text"
-                  value={questionSearchQuery}
-                  onChange={(e) => setQuestionSearchQuery(e.target.value)}
-                  className="form-control form-control-sm border-0 bg-transparent ps-1 shadow-none"
-                  placeholder="Search questions by title or topic..."
-                  style={{ fontSize: '0.84rem' }}
+            <div className="flex-grow-1 p-4 d-flex justify-content-center align-items-center overflow-auto" style={{ backgroundColor: '#0f172a' }}>
+              <div className="h-100 w-100 bg-white shadow-2xl rounded overflow-hidden position-relative">
+                <iframe
+                  title="Code Playground Fullscreen Preview"
+                  sandbox="allow-scripts"
+                  srcDoc={previewDoc}
+                  className="w-100 h-100 border-0"
                 />
               </div>
             </div>
+          </div>
+        )}
+      </div>
+    </div>
+  )}
+</div>
 
-            {/* NextWave-Style Row-by-Row Question Cards List */}
-            <div className="flex-grow-1 p-3 overflow-auto">
-              {isFetchingQuestions ? (
-                <div className="text-center py-5">
-                  <div className="spinner-border text-success mb-2" role="status"></div>
-                  <p className="text-muted small fw-semibold">Loading questions...</p>
-                </div>
-              ) : questionsList.length === 0 ? (
-                <div className="card text-center p-4 border-dashed rounded-3 my-4 bg-white shadow-xs">
-                  <i className="bi bi-journal-code display-5 text-muted mb-2"></i>
-                  <h6 className="fw-bold mb-1">No Practice Questions Found</h6>
-                  <p className="small text-muted mb-0">No questions available for {questionFilterLang.toUpperCase()} yet.</p>
-                </div>
-              ) : (
-                <div className="d-flex flex-column gap-3">
-                  {questionsList
-                    .filter(q => {
-                      const qLang = (q.language || '').toLowerCase();
-                      if (questionFilterLang === 'javascript') return qLang === 'javascript' || qLang === 'js';
-                      if (questionFilterLang === 'web') return qLang === 'web';
-                      if (questionFilterLang === 'python') return qLang === 'python';
-                      if (questionFilterLang === 'java') return qLang === 'java';
-                      return true;
-                    })
-                    .filter(q => !questionSearchQuery || q.title.toLowerCase().includes(questionSearchQuery.toLowerCase()) || (q.module_title && q.module_title.toLowerCase().includes(questionSearchQuery.toLowerCase())))
-                    .map((q, idx) => {
-                      const parsedCases = q.test_cases ? (typeof q.test_cases === 'string' ? JSON.parse(q.test_cases) : q.test_cases) : [];
-                      const totalCases = Array.isArray(parsedCases) && parsedCases.length > 0 ? parsedCases.length : 5;
-                      const difficulty = q.difficulty ? (q.difficulty.charAt(0).toUpperCase() + q.difficulty.slice(1)) : (idx === 0 ? '-' : 'Easy');
-                      const maxPoints = q.points || (idx === 1 ? 20 : 10);
-
-                      return (
-                        <div
-                          key={q.id || idx}
-                          className="card border rounded-3 p-3 bg-white cursor-pointer"
-                          style={{
-                            cursor: 'pointer',
-                            transition: 'all 0.25s ease',
-                            borderColor: '#e2e8f0',
-                            boxShadow: '0 4px 16px rgba(0, 0, 0, 0.06), 0 1px 4px rgba(0, 0, 0, 0.04)'
-                          }}
-                          onClick={() => handleSelectQuestion(q)}
-                          onMouseEnter={(e) => {
-                            e.currentTarget.style.borderColor = '#818cf8';
-                            e.currentTarget.style.boxShadow = '0 8px 24px rgba(99, 102, 241, 0.16), 0 2px 6px rgba(0, 0, 0, 0.04)';
-                            e.currentTarget.style.transform = 'translateY(-2px)';
-                          }}
-                          onMouseLeave={(e) => {
-                            e.currentTarget.style.borderColor = '#e2e8f0';
-                            e.currentTarget.style.boxShadow = '0 4px 16px rgba(0, 0, 0, 0.06), 0 1px 4px rgba(0, 0, 0, 0.04)';
-                            e.currentTarget.style.transform = 'translateY(0)';
-                          }}
-                        >
-                          <div className="d-flex align-items-center justify-content-between flex-wrap gap-2">
-                            {/* Title & Lang Badge */}
-                            <div style={{ flex: '1 1 180px', minWidth: '160px' }}>
-                              <span className="fw-bold text-dark fs-6 d-block" style={{ color: '#1e293b' }}>
-                                {q.title}
-                              </span>
-                              <div className="d-flex align-items-center gap-1.5 mt-1">
-                                <span className="badge bg-secondary bg-opacity-15 text-secondary font-monospace" style={{ fontSize: '0.68rem' }}>
-                                  {(q.language || selectedLanguage).toUpperCase()}
-                                </span>
-                                {q.module_title && (
-                                  <span className="text-muted small" style={{ fontSize: '0.72rem' }}>• {q.module_title}</span>
-                                )}
-                              </div>
-                            </div>
-
-                            {/* Difficulty */}
-                            <div style={{ width: '60px', textAlign: 'center' }}>
-                              <span className="fw-semibold" style={{ color: difficulty === 'Easy' ? '#10b981' : difficulty === 'Medium' ? '#f59e0b' : difficulty === 'Hard' ? '#ef4444' : '#64748b', fontSize: '0.85rem' }}>
-                                {difficulty}
-                              </span>
-                            </div>
-
-                            {/* Latest Attempt */}
-                            <div className="d-flex flex-column align-items-center" style={{ minWidth: '110px' }}>
-                              <div className="d-flex align-items-baseline">
-                                <span className="fw-bold text-dark fs-6">-</span>
-                              </div>
-                              <div style={{ width: '48px', height: '2.5px', background: '#7c3aed', borderRadius: '2px', margin: '2px 0 4px 0' }}></div>
-                              <span className="badge rounded-1 px-1.5 py-0.5" style={{ background: '#f1f5f9', color: '#475569', fontSize: '0.68rem', fontWeight: '500' }}>
-                                Latest Attempt : -/-
-                              </span>
-                            </div>
-
-                            {/* Latest Score */}
-                            <div className="d-flex flex-column align-items-center" style={{ minWidth: '110px' }}>
-                              <div className="d-flex align-items-baseline">
-                                <span className="fw-bold text-dark fs-6">-</span>
-                              </div>
-                              <div style={{ width: '48px', height: '2.5px', background: '#7c3aed', borderRadius: '2px', margin: '2px 0 4px 0' }}></div>
-                              <span className="badge rounded-1 px-1.5 py-0.5" style={{ background: '#f1f5f9', color: '#475569', fontSize: '0.68rem', fontWeight: '500' }}>
-                                Latest Score : -/-
-                              </span>
-                            </div>
-
-                            {/* Status */}
-                            <div className="d-flex align-items-center gap-1" style={{ minWidth: '85px', justifyContent: 'center' }}>
-                              <span style={{ fontSize: '10px', color: '#94a3b8' }}>●</span>
-                              <span className="fw-bold font-monospace" style={{ fontSize: '0.74rem', color: '#64748b', letterSpacing: '0.5px' }}>
-                                UNSOLVED
-                              </span>
-                            </div>
-
-                            {/* Arrow Action */}
-                            <div className="d-flex align-items-center justify-content-end" style={{ width: '36px' }}>
-                              <div 
-                                className="d-flex align-items-center justify-content-center rounded-circle"
-                                style={{
-                                  width: '30px',
-                                  height: '30px',
-                                  border: '1.5px solid #7c3aed',
-                                  color: '#7c3aed',
-                                  background: 'transparent',
-                                  transition: 'all 0.2s ease'
-                                }}
-                              >
-                                <i className="bi bi-arrow-right fw-bold" style={{ fontSize: '0.9rem' }}></i>
-                              </div>
-                            </div>
-                          </div>
-                        </div>
-                      );
-                    })}
-                </div>
-              )}
+  {/* Question Bank Offcanvas Drawer */}
+  {isQuestionDrawerOpen && (
+    <div className="fullscreen-preview-overlay d-flex justify-content-end" style={{ backgroundColor: 'rgba(15, 23, 42, 0.65)', backdropFilter: 'blur(4px)', zIndex: 1050 }}>
+      <div 
+        className="h-100 bg-white shadow-2xl d-flex flex-column animate-slide-in-right border-start"
+        style={{ width: '480px', maxWidth: '92vw', backgroundColor: 'var(--bg-card)', color: 'var(--text-primary)' }}
+      >
+        {/* Drawer Header */}
+        <div className="px-4 py-3 bg-dark text-white d-flex align-items-center justify-content-between border-bottom border-secondary border-opacity-25 shadow-sm">
+          <div className="d-flex align-items-center gap-2.5">
+            <div className="p-2 rounded-3 bg-secondary bg-opacity-20 border border-secondary border-opacity-30 d-flex align-items-center justify-content-center" style={{ width: '36px', height: '36px' }}>
+              <i className="bi bi-collection-play-fill text-info fs-5"></i>
+            </div>
+            <div>
+              <h5 className="fw-bold mb-0 text-white fs-6">Practice Question Bank</h5>
+              <span className="text-white-50 small font-monospace" style={{ fontSize: '0.72rem' }}>
+                {questionsList.length} {questionsList.length === 1 ? 'Question' : 'Questions'} Available
+              </span>
             </div>
           </div>
+          <button 
+            onClick={() => setIsQuestionDrawerOpen(false)}
+            className="btn btn-sm btn-outline-light rounded-circle p-0 d-flex align-items-center justify-content-center hover-shadow"
+            style={{ width: '32px', height: '32px', transition: 'all 0.2s' }}
+            title="Close Question Bank"
+          >
+            ✕
+          </button>
         </div>
-      )}
 
-      {/* Fullscreen Web Preview Modal */}
-      {isFullscreenPreview && (
-        <div className="fullscreen-preview-overlay d-flex flex-column">
-          <div className="fullscreen-preview-header bg-dark text-white p-3 d-flex justify-content-between align-items-center border-bottom border-secondary border-opacity-30">
-            <div className="d-flex align-items-center gap-3">
-              <span className="fw-bold fs-6 text-info"><i className="bi bi-aspect-ratio-fill me-2 text-warning"></i> Live Web Preview (Fullscreen)</span>
-            </div>
-            <button 
-              type="button"
-              onClick={() => setIsFullscreenPreview(false)}
-              className="btn btn-outline-light btn-sm ms-3"
+        {/* Filter & Search Bar */}
+        <div className="p-3 border-bottom bg-light bg-opacity-50">
+          {/* Language Filter Tabs */}
+          <div className="d-flex gap-1.5 mb-3 overflow-auto pb-1 scrollbar-none">
+            <button
+              onClick={() => { setQuestionFilterLang('all'); fetchPlaygroundQuestions('all'); }}
+              className={`btn btn-sm rounded-pill px-3 fw-bold text-nowrap transition-all ${questionFilterLang === 'all' ? 'btn-dark shadow-2xs' : 'btn-outline-secondary bg-white text-dark'}`}
+              style={{ fontSize: '0.8rem' }}
             >
-              <i className="bi bi-x-lg me-1"></i> Close Fullscreen
+              All Languages
+            </button>
+            <button
+              onClick={() => { setQuestionFilterLang('python'); fetchPlaygroundQuestions('python'); }}
+              className={`btn btn-sm rounded-pill px-3 fw-bold text-nowrap transition-all ${questionFilterLang === 'python' ? 'btn-dark shadow-2xs' : 'btn-outline-secondary bg-white text-dark'}`}
+              style={{ fontSize: '0.8rem' }}
+            >
+              Python
+            </button>
+            <button
+              onClick={() => { setQuestionFilterLang('javascript'); fetchPlaygroundQuestions('javascript'); }}
+              className={`btn btn-sm rounded-pill px-3 fw-bold text-nowrap transition-all ${questionFilterLang === 'javascript' ? 'btn-dark shadow-2xs' : 'btn-outline-secondary bg-white text-dark'}`}
+              style={{ fontSize: '0.8rem' }}
+            >
+              JavaScript
+            </button>
+            <button
+              onClick={() => { setQuestionFilterLang('web'); fetchPlaygroundQuestions('web'); }}
+              className={`btn btn-sm rounded-pill px-3 fw-bold text-nowrap transition-all ${questionFilterLang === 'web' ? 'btn-dark shadow-2xs' : 'btn-outline-secondary bg-white text-dark'}`}
+              style={{ fontSize: '0.8rem' }}
+            >
+              Web (HTML/CSS/JS)
             </button>
           </div>
-          <div className="flex-grow-1 p-4 d-flex justify-content-center align-items-center overflow-auto" style={{ backgroundColor: '#0f172a' }}>
-            <div className="h-100 w-100 bg-white shadow-2xl rounded overflow-hidden position-relative">
-              <iframe
-                title="Fullscreen Preview"
-                sandbox="allow-scripts"
-                srcDoc={previewDoc || `<!DOCTYPE html><html><head><style>${css}</style>${consoleInterceptor}</head><body>${html}<script>${js}</script></body></html>`}
-                className="w-100 h-100 border-0"
-              />
-            </div>
+
+          {/* Search Bar */}
+          <div className="input-group input-group-sm shadow-2xs rounded-pill overflow-hidden border">
+            <span className="input-group-text bg-white border-0 ps-3"><i className="bi bi-search text-muted"></i></span>
+            <input
+              type="text"
+              value={questionSearchQuery}
+              onChange={(e) => setQuestionSearchQuery(e.target.value)}
+              className="form-control form-control-sm border-0 bg-white ps-1 shadow-none"
+              placeholder="Search practice questions by title or topic..."
+              style={{ fontSize: '0.85rem' }}
+            />
+            {questionSearchQuery && (
+              <button 
+                onClick={() => setQuestionSearchQuery('')}
+                className="btn btn-sm bg-white border-0 text-muted px-2"
+                title="Clear search"
+              >
+                ✕
+              </button>
+            )}
           </div>
         </div>
-      )}
+
+        {/* Question Cards List */}
+        <div className="flex-grow-1 p-3 overflow-auto">
+          {isFetchingQuestions ? (
+            <div className="text-center py-5">
+              <div className="spinner-border text-primary mb-2" role="status"></div>
+              <p className="text-muted small fw-semibold">Loading practice question bank...</p>
+            </div>
+          ) : questionsList.length === 0 ? (
+            <div className="card text-center p-4 border-dashed rounded-4 my-4 bg-light">
+              <div className="bg-primary bg-opacity-10 p-3 rounded-circle d-inline-flex align-items-center justify-content-center mx-auto mb-3" style={{ width: '60px', height: '60px' }}>
+                <i className="bi bi-journal-code fs-2 text-primary"></i>
+              </div>
+              <h6 className="fw-bold mb-2">Practice Platform Ready</h6>
+              <p className="small text-muted mb-0">
+                No admin-created practice questions found for <strong>{questionFilterLang.toUpperCase()}</strong> yet.
+                <br /><br />
+                Once coding questions are created in the <strong>Admin Panel</strong>, they will automatically populate here for student practice!
+              </p>
+            </div>
+          ) : (
+            <div className="d-flex flex-column gap-3">
+              {questionsList
+                .filter(q => {
+                  const qLang = (q.language || '').toLowerCase();
+                  if (questionFilterLang === 'javascript') {
+                    return qLang === 'javascript' || qLang === 'js';
+                  }
+                  if (questionFilterLang === 'web') {
+                    return qLang === 'web';
+                  }
+                  if (questionFilterLang === 'python') {
+                    return qLang === 'python';
+                  }
+                  if (questionFilterLang === 'java') {
+                    return qLang === 'java';
+                  }
+                  return true;
+                })
+                .filter(q => !questionSearchQuery || q.title.toLowerCase().includes(questionSearchQuery.toLowerCase()) || (q.practice_title && q.practice_title.toLowerCase().includes(questionSearchQuery.toLowerCase())))
+                .sort((a, b) => (a.practice_id || a.id) - (b.practice_id || b.id) || a.id - b.id)
+                .map((q, index) => (
+                  <div 
+                    key={q.id}
+                    className="card border rounded-3 p-3 shadow-2xs hover-shadow transition-all d-flex flex-column justify-content-between position-relative overflow-hidden"
+                    style={{ borderColor: 'var(--card-border)', backgroundColor: 'var(--bg-card)', transition: 'all 0.2s ease-in-out' }}
+                  >
+                    <div>
+                      {/* Top Badges Row */}
+                      <div className="d-flex align-items-center justify-content-between mb-2">
+                        <div className="d-flex align-items-center gap-2">
+                          {/* Small Question Number Badge */}
+                          <span 
+                            className="font-monospace fw-bold rounded-pill px-2.5 py-0.5 d-inline-flex align-items-center"
+                            style={{ 
+                              fontSize: '0.72rem', 
+                              backgroundColor: '#0f172a', 
+                              color: '#ffffff', 
+                              border: '1px solid #334155',
+                              boxShadow: '0 1px 2px rgba(0,0,0,0.1)'
+                            }}
+                          >
+                            Q{index + 1}
+                          </span>
+
+                          {/* Language Pill */}
+                          <span 
+                            className="font-monospace fw-bold text-uppercase rounded-pill px-2.5 py-0.5 d-inline-flex align-items-center"
+                            style={{ 
+                              fontSize: '0.7rem', 
+                              backgroundColor: (q.language || '').toLowerCase() === 'python' ? '#2563eb' : ((q.language || '').toLowerCase() === 'javascript' ? '#d97706' : '#0284c7'), 
+                              color: '#ffffff',
+                              letterSpacing: '0.5px'
+                            }}
+                          >
+                            {q.language || 'WEB'}
+                          </span>
+                        </div>
+
+                        {/* Module Sub-title Badge */}
+                        {q.module_title && (
+                          <span 
+                            className="badge bg-light text-dark border font-monospace text-truncate px-2 py-1"
+                            style={{ maxWidth: '170px', fontSize: '0.68rem', backgroundColor: '#f1f5f9', color: '#475569' }}
+                            title={q.module_title}
+                          >
+                            {q.module_title}
+                          </span>
+                        )}
+                      </div>
+
+                      {/* Question Title */}
+                      <h6 className="fw-bold mb-1 text-dark fs-6" style={{ lineHeight: '1.4' }}>
+                        {q.title}
+                      </h6>
+
+                      {/* Topic Subtitle */}
+                      {q.practice_title && (
+                        <p className="small text-muted mb-2 d-flex align-items-center gap-1" style={{ fontSize: '0.78rem' }}>
+                          <i className="bi bi-tag-fill text-secondary opacity-50" style={{ fontSize: '0.72rem' }}></i>
+                          Topic: {q.practice_title}
+                        </p>
+                      )}
+                    </div>
+
+                    {/* Bottom Action Footer */}
+                    <div className="pt-2 border-top border-light mt-2 d-flex justify-content-between align-items-center">
+                      <span className="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25 rounded-pill px-2.5 py-1 small fw-semibold" style={{ fontSize: '0.72rem' }}>
+                        <i className="bi bi-check-circle-fill me-1"></i> Interactive Practice
+                      </span>
+                      
+                      <button
+                        onClick={() => handleSelectQuestion(q)}
+                        className="btn btn-sm btn-primary text-dark fw-bold rounded-pill px-3 shadow-2xs d-inline-flex align-items-center gap-1.5 hover-shadow"
+                        style={{ fontSize: '0.8rem' }}
+                      >
+                        Start Practice <i className="bi bi-arrow-right-short fs-6"></i>
+                      </button>
+                    </div>
+                  </div>
+                ))}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  )}
     </>
   );
 };
