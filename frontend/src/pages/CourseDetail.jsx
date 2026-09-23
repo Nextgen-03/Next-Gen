@@ -129,7 +129,7 @@ const CourseDetail = () => {
         duration: 45,
         url: lc.meeting_link,
         topicType: 'live',
-        sortOrder: idx * 10 + 0,
+        sortOrder: idx * 100 + 0,
         class_date: lc.class_date,
         status: lc.status,
         recording_link: lc.recording_link,
@@ -163,7 +163,7 @@ const CourseDetail = () => {
         content: mat.content,
         topicType: 'material',
         live_class_id: mat.live_class_id,
-        sortOrder: classIdx !== null ? classIdx * 10 + 1 : 1000 + idx
+        sortOrder: classIdx !== null ? classIdx * 100 + 10 : 10000 + idx
       });
     });
 
@@ -179,7 +179,7 @@ const CourseDetail = () => {
         duration: ass.duration || '20 mins',
         difficulty: ass.difficulty || 'Beginner',
         live_class_id: ass.live_class_id,
-        sortOrder: classIdx !== null ? classIdx * 10 + 2 : 2000 + idx
+        sortOrder: classIdx !== null ? classIdx * 100 + 20 : 20000 + idx
       });
     });
 
@@ -206,7 +206,7 @@ const CourseDetail = () => {
         language: cp.language || 'python',
         description: cp.description,
         live_class_id: cp.live_class_id,
-        sortOrder: classIdx !== null ? classIdx * 100 + 30 + cpIdx : 3000 + cpIdx
+        sortOrder: classIdx !== null ? classIdx * 100 + 30 + cpIdx : 30000 + cpIdx
       });
     });
 
