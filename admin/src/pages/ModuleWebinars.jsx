@@ -27,9 +27,11 @@ const ModuleWebinars = () => {
     let dateStr = '';
     if (lc.class_date) {
       const d = new Date(lc.class_date);
-      // Format as YYYY-MM-THH:mm for datetime-local input
-      const pad = (n) => String(n).padStart(2, '0');
-      dateStr = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+      if (!isNaN(d.getTime())) {
+        // Format as YYYY-MM-DDTHH:mm for datetime-local input using local timezone
+        const pad = (n) => String(n).padStart(2, '0');
+        dateStr = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+      }
     }
     setNewWebinar({
       title: lc.title || '',
@@ -100,13 +102,21 @@ const ModuleWebinars = () => {
     e.preventDefault();
     setLoading(true);
     try {
+      let formattedDate = newWebinar.class_date;
+      if (newWebinar.class_date) {
+        const parsed = new Date(newWebinar.class_date);
+        if (!isNaN(parsed.getTime())) {
+          formattedDate = parsed.toISOString();
+        }
+      }
+
       if (editingClassId) {
         await axios.put(
           `${API_URL}/api/live-classes/${editingClassId}`,
           {
             title: newWebinar.title,
             meeting_link: newWebinar.meeting_link,
-            class_date: newWebinar.class_date,
+            class_date: formattedDate,
             recording_link: newWebinar.recording_link || null,
             ppt_link: newWebinar.ppt_link || null
           },
@@ -120,7 +130,7 @@ const ModuleWebinars = () => {
           {
             title: newWebinar.title,
             meeting_link: newWebinar.meeting_link,
-            class_date: newWebinar.class_date,
+            class_date: formattedDate,
             module_id: parseInt(moduleId),
             recording_link: newWebinar.recording_link || null,
             status: newWebinar.recording_link ? 'completed' : 'upcoming',
@@ -314,31 +324,30 @@ const ModuleWebinars = () => {
                           </div>
 
                           <div className="d-flex gap-1.5 align-items-center">
+                            <button 
+                              type="button" 
+                              className="btn btn-xs btn-outline-primary py-1 px-2.5 rounded d-flex align-items-center gap-1 fw-bold me-1"
+                              style={{ fontSize: '11px' }}
+                              onClick={() => handleStartEditClass(lc)}
+                              title="Edit Class Details, Link, Date & Resources"
+                            >
+                              <i className="bi bi-pencil-square"></i> Edit
+                            </button>
                             {lc.status !== 'completed' && (
-                              <>
-                                <button 
-                                  type="button" 
-                                  className="btn btn-xs btn-outline-primary py-1 px-2.5 rounded d-flex align-items-center gap-1 fw-bold me-1"
-                                  style={{ fontSize: '11px' }}
-                                  onClick={() => handleStartEditClass(lc)}
-                                  title="Edit Class Details, Link & Date"
-                                >
-                                  <i className="bi bi-pencil-square"></i> Edit
-                                </button>
-                                <button 
-                                  type="button" 
-                                  className="btn btn-xs btn-success py-1 px-2.5 rounded d-flex align-items-center gap-1 text-white fw-bold"
-                                  style={{ fontSize: '11px' }}
-                                  onClick={() => handleDirectWindUp(lc)}
-                                >
-                                  <i className="bi bi-flag-fill"></i> Wind Up
-                                </button>
-                              </>
+                              <button 
+                                type="button" 
+                                className="btn btn-xs btn-success py-1 px-2.5 rounded d-flex align-items-center gap-1 text-white fw-bold"
+                                style={{ fontSize: '11px' }}
+                                onClick={() => handleDirectWindUp(lc)}
+                              >
+                                <i className="bi bi-flag-fill"></i> Wind Up
+                              </button>
                             )}
                             <button 
                               type="button" 
                               className="btn btn-link text-danger p-0 border-0 fs-7 ms-2"
                               onClick={() => handleDeleteClass(lc.id)}
+                              title="Delete Live Class"
                             >
                               <i className="bi bi-trash"></i>
                             </button>
