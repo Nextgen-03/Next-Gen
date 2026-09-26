@@ -55,9 +55,11 @@ const ModuleWebinars = () => {
 
   // Attendance Modal States
   const [showLogs, setShowLogs] = useState(false);
+  const [logClassId, setLogClassId] = useState(null);
   const [logClassTitle, setLogClassTitle] = useState('');
   const [attendanceList, setAttendanceList] = useState([]);
   const [loadingLogs, setLoadingLogs] = useState(false);
+  const [updatingLogUserId, setUpdatingLogUserId] = useState(null);
 
   const getAuthHeaders = () => {
     const token = localStorage.getItem('admin_token');
@@ -214,6 +216,7 @@ const ModuleWebinars = () => {
 
   const fetchAttendanceLogs = async (classId, title) => {
     setLoadingLogs(true);
+    setLogClassId(classId);
     setLogClassTitle(title);
     setShowLogs(true);
     try {
@@ -224,6 +227,31 @@ const ModuleWebinars = () => {
       showMsg('Failed to fetch attendance logs', 'danger');
     } finally {
       setLoadingLogs(false);
+    }
+  };
+
+  const handleToggleLogAttendance = async (userId, newStatus) => {
+    if (!logClassId) return;
+    setUpdatingLogUserId(userId);
+    try {
+      await axios.post(
+        `${API_URL}/api/admin/attendance/update`,
+        {
+          userId,
+          classId: logClassId,
+          status: newStatus
+        },
+        getAuthHeaders()
+      );
+      // Refresh list
+      const res = await axios.get(`${API_URL}/api/admin/attendance/${logClassId}`, getAuthHeaders());
+      setAttendanceList(res.data || []);
+      showMsg(`Attendance updated to ${newStatus}`);
+    } catch (err) {
+      console.error(err);
+      showMsg('Failed to update student attendance', 'danger');
+    } finally {
+      setUpdatingLogUserId(null);
     }
   };
 
@@ -544,32 +572,21 @@ const ModuleWebinars = () => {
                   </div>
                 ) : (
                   <div className="table-responsive">
-                    <table className="table table-hover align-middle border">
+                    <table className="table table-hover align-middle border mb-0">
                       <thead className="table-light">
-                        <tr className="small text-uppercase">
+                        <tr className="small text-uppercase" style={{ fontSize: '11px' }}>
                           <th>Student</th>
                           <th className="text-center">Status</th>
                           <th>Joined At</th>
                           <th>Verified At</th>
+                          <th className="text-end">Mark Attendance</th>
                         </tr>
                       </thead>
                       <tbody>
                         {attendanceList.map(record => {
-                          let badgeBg = 'bg-secondary';
-                          let label = 'Not Joined';
-                          if (record.status === 'present') {
-                            badgeBg = 'bg-success';
-                            label = 'Present';
-                          } else if (record.status === 'absent') {
-                            badgeBg = 'bg-danger';
-                            label = 'Absent';
-                          } else if (record.status === 'joined') {
-                            badgeBg = 'bg-warning text-dark';
-                            label = 'Joined (In Class)';
-                          } else if (record.status === 'absent_no_join') {
-                            badgeBg = 'bg-secondary';
-                            label = 'Not Joined';
-                          }
+                          const isPresent = record.status === 'present';
+                          const isAbsent = record.status === 'absent';
+                          const isJoined = record.status === 'joined';
 
                           return (
                             <tr key={record.user_id} className="small">
@@ -578,15 +595,41 @@ const ModuleWebinars = () => {
                                 <div className="text-muted" style={{ fontSize: '11px' }}>{record.email}</div>
                               </td>
                               <td className="text-center">
-                                <span className={`badge px-2.5 py-1.5 rounded-pill ${badgeBg}`} style={{ fontSize: '10px' }}>
-                                  {label}
+                                <span className={`badge px-2.5 py-1.5 rounded-pill ${
+                                  isPresent ? 'bg-success' :
+                                  isAbsent ? 'bg-danger' :
+                                  isJoined ? 'bg-warning text-dark' : 'bg-secondary'
+                                }`} style={{ fontSize: '10px' }}>
+                                  {isPresent ? 'Present' : isAbsent ? 'Absent' : isJoined ? 'Joined (In Class)' : 'Not Joined'}
                                 </span>
                               </td>
                               <td className="text-secondary font-monospace" style={{ fontSize: '11px' }}>
-                                {record.joined_at ? new Date(record.joined_at).toLocaleString() : '—'}
+                                {record.joined_at ? new Date(record.joined_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '—'}
                               </td>
                               <td className="text-secondary font-monospace" style={{ fontSize: '11px' }}>
-                                {record.marked_at ? new Date(record.marked_at).toLocaleString() : '—'}
+                                {record.marked_at ? new Date(record.marked_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '—'}
+                              </td>
+                              <td className="text-end">
+                                <div className="d-inline-flex gap-1.5">
+                                  <button
+                                    className={`btn btn-xs py-0.5 px-2 fw-semibold rounded ${isPresent ? 'btn-success' : 'btn-outline-success'}`}
+                                    style={{ fontSize: '10px' }}
+                                    onClick={() => handleToggleLogAttendance(record.user_id, 'present')}
+                                    disabled={updatingLogUserId === record.user_id}
+                                    title="Mark Student Present"
+                                  >
+                                    <i className="bi bi-check"></i> Present
+                                  </button>
+                                  <button
+                                    className={`btn btn-xs py-0.5 px-2 fw-semibold rounded ${isAbsent ? 'btn-danger' : 'btn-outline-danger'}`}
+                                    style={{ fontSize: '10px' }}
+                                    onClick={() => handleToggleLogAttendance(record.user_id, 'absent')}
+                                    disabled={updatingLogUserId === record.user_id}
+                                    title="Mark Student Absent"
+                                  >
+                                    <i className="bi bi-x"></i> Absent
+                                  </button>
+                                </div>
                               </td>
                             </tr>
                           );

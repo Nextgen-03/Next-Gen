@@ -7,8 +7,9 @@ const Students = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
+  const [courseFilter, setCourseFilter] = useState('all');
 
-  // Add Student Form State
+  // Add Student Modal State
   const [showModal, setShowModal] = useState(false);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -19,6 +20,17 @@ const Students = () => {
   const [formError, setFormError] = useState('');
   const [formSuccess, setFormSuccess] = useState('');
 
+  // Edit Student Modal State
+  const [showEditModal, setShowEditModal] = useState(false);
+  const [editStudentId, setEditStudentId] = useState(null);
+  const [editName, setEditName] = useState('');
+  const [editEmail, setEditEmail] = useState('');
+  const [editPassword, setEditPassword] = useState('');
+  const [editCourseId, setEditCourseId] = useState('');
+  const [editSubmitting, setEditSubmitting] = useState(false);
+  const [editError, setEditError] = useState('');
+  const [editSuccess, setEditSuccess] = useState('');
+
   // Student Attendance Modal State
   const [showAttendanceModal, setShowAttendanceModal] = useState(false);
   const [attendanceStudent, setAttendanceStudent] = useState(null);
@@ -27,27 +39,15 @@ const Students = () => {
   const [attendanceError, setAttendanceError] = useState('');
   const [selectedDayRecord, setSelectedDayRecord] = useState(null);
   const [currentMonth, setCurrentMonth] = useState(new Date());
+  const [updatingAttendanceId, setUpdatingAttendanceId] = useState(null);
 
-  const handleOpenAttendanceModal = async (student) => {
-    setAttendanceStudent(student);
-    setShowAttendanceModal(true);
-    setLoadingAttendance(true);
-    setAttendanceError('');
-    setAttendanceRecords([]);
-    setSelectedDayRecord(null);
-    setCurrentMonth(new Date());
-    try {
-      const token = localStorage.getItem('admin_token');
-      const res = await axios.get(`${API_URL}/api/admin/students/${student.id}/attendance`, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
-      setAttendanceRecords(res.data || []);
-    } catch (err) {
-      console.error('Error fetching student attendance details:', err);
-      setAttendanceError('Failed to load student attendance details.');
-    } finally {
-      setLoadingAttendance(false);
-    }
+  const getAuthHeaders = () => {
+    const token = localStorage.getItem('admin_token');
+    return {
+      headers: {
+        Authorization: `Bearer ${token}`
+      }
+    };
   };
 
   // Fetch Students
@@ -55,11 +55,8 @@ const Students = () => {
     setLoading(true);
     setError('');
     try {
-      const token = localStorage.getItem('admin_token');
-      const res = await axios.get(`${API_URL}/api/admin/students`, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
-      setStudents(res.data);
+      const res = await axios.get(`${API_URL}/api/admin/students`, getAuthHeaders());
+      setStudents(res.data || []);
     } catch (err) {
       console.error('Error fetching students:', err);
       setError(err.response?.data?.message || 'Failed to load students. Make sure you are authenticated.');
@@ -72,7 +69,7 @@ const Students = () => {
   const fetchCourses = async () => {
     try {
       const res = await axios.get(`${API_URL}/api/courses`);
-      setCourses(res.data);
+      setCourses(res.data || []);
     } catch (err) {
       console.error('Error fetching courses:', err);
     }
@@ -83,7 +80,7 @@ const Students = () => {
     fetchCourses();
   }, []);
 
-  // Handle Form Submit
+  // Handle Add Student
   const handleAddStudent = async (e) => {
     e.preventDefault();
     setFormError('');
@@ -101,8 +98,7 @@ const Students = () => {
 
     setSubmitting(true);
     try {
-      const token = localStorage.getItem('admin_token');
-      const res = await axios.post(
+      await axios.post(
         `${API_URL}/api/admin/students`,
         { 
           name, 
@@ -110,30 +106,82 @@ const Students = () => {
           password, 
           course_id: selectedCourseId ? parseInt(selectedCourseId) : null 
         },
-        { headers: { Authorization: `Bearer ${token}` } }
+        getAuthHeaders()
       );
 
       setFormSuccess('Student login access created successfully!');
-      // Reset form
       setName('');
       setEmail('');
       setPassword('');
       setSelectedCourseId('');
-      
-      // Refresh list
       fetchStudents();
 
-      // Close modal after delay
       setTimeout(() => {
         setShowModal(false);
         setFormSuccess('');
-      }, 1500);
+      }, 1200);
 
     } catch (err) {
       console.error('Error adding student:', err);
       setFormError(err.response?.data?.message || 'Failed to create student login access.');
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  // Open Edit Modal
+  const handleOpenEdit = (student) => {
+    setEditStudentId(student.id);
+    setEditName(student.name || '');
+    setEditEmail(student.email || '');
+    setEditPassword('');
+    setEditCourseId(student.course_id ? String(student.course_id) : '');
+    setEditError('');
+    setEditSuccess('');
+    setShowEditModal(true);
+  };
+
+  // Handle Update Student
+  const handleUpdateStudent = async (e) => {
+    e.preventDefault();
+    setEditError('');
+    setEditSuccess('');
+
+    if (!editName || !editEmail) {
+      setEditError('Name and email are required.');
+      return;
+    }
+
+    if (editPassword && editPassword.length < 6) {
+      setEditError('New password must be at least 6 characters.');
+      return;
+    }
+
+    setEditSubmitting(true);
+    try {
+      await axios.put(
+        `${API_URL}/api/admin/students/${editStudentId}`,
+        {
+          name: editName,
+          email: editEmail,
+          password: editPassword || undefined,
+          course_id: editCourseId ? parseInt(editCourseId) : null
+        },
+        getAuthHeaders()
+      );
+
+      setEditSuccess('Student details updated successfully!');
+      fetchStudents();
+
+      setTimeout(() => {
+        setShowEditModal(false);
+        setEditSuccess('');
+      }, 1200);
+    } catch (err) {
+      console.error('Error updating student:', err);
+      setEditError(err.response?.data?.message || 'Failed to update student details.');
+    } finally {
+      setEditSubmitting(false);
     }
   };
 
@@ -144,24 +192,104 @@ const Students = () => {
     }
 
     try {
-      const token = localStorage.getItem('admin_token');
-      await axios.delete(`${API_URL}/api/admin/students/${id}`, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
-      
-      // Update state directly
-      setStudents(students.filter(student => student.id !== id));
+      await axios.delete(`${API_URL}/api/admin/students/${id}`, getAuthHeaders());
+      setStudents(prev => prev.filter(s => s.id !== id));
     } catch (err) {
       console.error('Error deleting student:', err);
       alert(err.response?.data?.message || 'Failed to delete student.');
     }
   };
 
-  // Filter students based on search query
-  const filteredStudents = students.filter(student => 
-    student.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    student.email.toLowerCase().includes(searchQuery.toLowerCase())
-  );
+  // Attendance Modal Open
+  const handleOpenAttendanceModal = async (student) => {
+    setAttendanceStudent(student);
+    setShowAttendanceModal(true);
+    setLoadingAttendance(true);
+    setAttendanceError('');
+    setAttendanceRecords([]);
+    setSelectedDayRecord(null);
+    setCurrentMonth(new Date());
+    try {
+      const res = await axios.get(`${API_URL}/api/admin/students/${student.id}/attendance`, getAuthHeaders());
+      setAttendanceRecords(res.data || []);
+    } catch (err) {
+      console.error('Error fetching student attendance details:', err);
+      setAttendanceError('Failed to load student attendance details.');
+    } finally {
+      setLoadingAttendance(false);
+    }
+  };
+
+  // Quick Toggle Attendance Status
+  const handleToggleAttendance = async (classId, newStatus) => {
+    if (!attendanceStudent) return;
+    setUpdatingAttendanceId(classId);
+    try {
+      await axios.post(
+        `${API_URL}/api/admin/attendance/update`,
+        {
+          userId: attendanceStudent.id,
+          classId: classId,
+          status: newStatus
+        },
+        getAuthHeaders()
+      );
+
+      // Refresh records inside modal
+      const res = await axios.get(`${API_URL}/api/admin/students/${attendanceStudent.id}/attendance`, getAuthHeaders());
+      setAttendanceRecords(res.data || []);
+      
+      // Also update selected day record if open
+      if (selectedDayRecord && selectedDayRecord.class_id === classId) {
+        setSelectedDayRecord(prev => ({
+          ...prev,
+          attendance_status: newStatus,
+          marked_at: newStatus === 'present' ? new Date().toISOString() : prev.marked_at
+        }));
+      }
+
+      // Refresh main students list in background
+      fetchStudents();
+    } catch (err) {
+      console.error('Error updating attendance status:', err);
+      alert('Failed to update attendance status.');
+    } finally {
+      setUpdatingAttendanceId(null);
+    }
+  };
+
+  // Filter students based on search query & course filter
+  const filteredStudents = students.filter(student => {
+    const matchesQuery = 
+      student.name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      student.email?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      String(student.id).includes(searchQuery);
+
+    const matchesCourse = 
+      courseFilter === 'all' ||
+      (courseFilter === 'none' && !student.course_id) ||
+      String(student.course_id) === courseFilter;
+
+    return matchesQuery && matchesCourse;
+  });
+
+  // Avatar colors
+  const getAvatarGradient = (name = '') => {
+    const gradients = [
+      'linear-gradient(135deg, #6366f1 0%, #4f46e5 100%)',
+      'linear-gradient(135deg, #3b82f6 0%, #2563eb 100%)',
+      'linear-gradient(135deg, #0ea5e9 0%, #0284c7 100%)',
+      'linear-gradient(135deg, #10b981 0%, #059669 100%)',
+      'linear-gradient(135deg, #8b5cf6 0%, #7c3aed 100%)',
+      'linear-gradient(135deg, #ec4899 0%, #db2777 100%)',
+      'linear-gradient(135deg, #f59e0b 0%, #d97706 100%)'
+    ];
+    let hash = 0;
+    for (let i = 0; i < name.length; i++) {
+      hash = name.charCodeAt(i) + ((hash << 5) - hash);
+    }
+    return gradients[Math.abs(hash) % gradients.length];
+  };
 
   // Calendar and stats logic inside modal
   const modalCompletedClasses = attendanceRecords.filter(
@@ -265,241 +393,383 @@ const Students = () => {
     }
   };
 
+  // Global summary metrics
+  const totalEnrolledStudents = students.filter(s => s.course_id).length;
+  const totalGeneralStudents = students.filter(s => !s.course_id).length;
+
   return (
-    <div className="pb-5">
-      {/* Page Header */}
-      <div className="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-4 border-bottom">
+    <div className="container-fluid px-4 py-4" style={{ maxWidth: '1400px' }}>
+      {/* Top Banner / Header */}
+      <div className="d-flex justify-content-between flex-wrap align-items-center mb-4 gap-3">
         <div>
-          <h1 className="h2 fw-bold text-dark mb-1">Students Directory</h1>
-          <p className="text-muted small">Manage student login credentials and track their registration portal access.</p>
+          <h2 className="fw-bold text-dark mb-1 d-flex align-items-center gap-2">
+            <i className="bi bi-people-fill text-primary"></i>
+            Students Directory
+          </h2>
+          <p className="text-muted small mb-0">
+            Manage student accounts, assign course tracks, edit credentials, and track live class attendance.
+          </p>
         </div>
         <button 
           onClick={() => setShowModal(true)} 
-          className="btn btn-primary d-flex align-items-center gap-2 px-3 py-2 shadow-sm rounded-3"
+          className="btn btn-primary d-flex align-items-center gap-2 px-3 py-2 shadow-sm rounded-3 fw-semibold"
         >
-          <i className="bi bi-person-plus-fill"></i>
+          <i className="bi bi-person-plus-fill fs-6"></i>
           <span>Create Student Access</span>
         </button>
       </div>
 
-      {/* Stats Counter Row */}
-      <div className="row g-4 mb-4">
-        <div className="col-md-4 col-sm-6">
-          <div className="card shadow-sm border-0 bg-white">
-            <div className="card-body d-flex align-items-center gap-3 py-3.5">
-              <div className="bg-primary bg-opacity-10 text-primary rounded-circle d-flex align-items-center justify-content-center" style={{ width: '48px', height: '48px', fontSize: '1.4rem' }}>
-                <i className="bi bi-people-fill"></i>
+      {/* Summary KPI Cards */}
+      <div className="row g-3 mb-4">
+        <div className="col-lg-3 col-sm-6">
+          <div className="card border-0 shadow-sm rounded-3 bg-white p-3 h-100">
+            <div className="d-flex align-items-center gap-3">
+              <div className="rounded-3 p-3 bg-primary bg-opacity-10 text-primary d-flex align-items-center justify-content-center" style={{ width: '48px', height: '48px' }}>
+                <i className="bi bi-people fs-4"></i>
               </div>
               <div>
-                <h6 className="text-muted mb-0 small uppercase fw-bold tracking-wide">Total Registered Students</h6>
-                <h3 className="mb-0 fw-bold text-dark">{students.length}</h3>
+                <span className="text-muted small fw-semibold text-uppercase tracking-wide">Total Students</span>
+                <h3 className="fw-bold text-dark mb-0 mt-0.5">{students.length}</h3>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="col-lg-3 col-sm-6">
+          <div className="card border-0 shadow-sm rounded-3 bg-white p-3 h-100">
+            <div className="d-flex align-items-center gap-3">
+              <div className="rounded-3 p-3 bg-info bg-opacity-10 text-info d-flex align-items-center justify-content-center" style={{ width: '48px', height: '48px' }}>
+                <i className="bi bi-mortarboard fs-4"></i>
+              </div>
+              <div>
+                <span className="text-muted small fw-semibold text-uppercase tracking-wide">Course Enrolled</span>
+                <h3 className="fw-bold text-dark mb-0 mt-0.5">{totalEnrolledStudents}</h3>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="col-lg-3 col-sm-6">
+          <div className="card border-0 shadow-sm rounded-3 bg-white p-3 h-100">
+            <div className="d-flex align-items-center gap-3">
+              <div className="rounded-3 p-3 bg-success bg-opacity-10 text-success d-flex align-items-center justify-content-center" style={{ width: '48px', height: '48px' }}>
+                <i className="bi bi-unlock fs-4"></i>
+              </div>
+              <div>
+                <span className="text-muted small fw-semibold text-uppercase tracking-wide">General Access</span>
+                <h3 className="fw-bold text-dark mb-0 mt-0.5">{totalGeneralStudents}</h3>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="col-lg-3 col-sm-6">
+          <div className="card border-0 shadow-sm rounded-3 bg-white p-3 h-100">
+            <div className="d-flex align-items-center gap-3">
+              <div className="rounded-3 p-3 bg-warning bg-opacity-10 text-warning d-flex align-items-center justify-content-center" style={{ width: '48px', height: '48px' }}>
+                <i className="bi bi-award fs-4"></i>
+              </div>
+              <div>
+                <span className="text-muted small fw-semibold text-uppercase tracking-wide">Total Courses</span>
+                <h3 className="fw-bold text-dark mb-0 mt-0.5">{courses.length}</h3>
               </div>
             </div>
           </div>
         </div>
       </div>
 
-      {/* Main Table and Filter Card */}
-      <div className="card border-0 shadow-sm bg-white">
-        <div className="card-body p-4">
-          
-          {/* Filters Bar */}
-          <div className="row g-3 justify-content-between align-items-center mb-4">
-            <div className="col-md-5">
-              <div className="input-group">
-                <span className="input-group-text bg-light border-end-0 text-muted">
+      {/* Main Students Table Card */}
+      <div className="card border-0 shadow-sm rounded-3 bg-white overflow-hidden">
+        {/* Table Filter Bar */}
+        <div className="card-header bg-transparent border-bottom p-3">
+          <div className="row g-2 align-items-center justify-content-between">
+            <div className="col-md-5 col-sm-12">
+              <div className="input-group input-group-sm">
+                <span className="input-group-text bg-light border-end-0 text-muted ps-3">
                   <i className="bi bi-search"></i>
                 </span>
                 <input 
                   type="text" 
                   className="form-control bg-light border-start-0 py-2" 
-                  placeholder="Search students by name or email..." 
+                  placeholder="Search students by name, email, or ID..." 
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                 />
+                {searchQuery && (
+                  <button className="btn btn-light border" type="button" onClick={() => setSearchQuery('')}>
+                    <i className="bi bi-x"></i>
+                  </button>
+                )}
               </div>
             </div>
-            <div className="col-auto">
-              <button onClick={fetchStudents} className="btn btn-outline-secondary d-flex align-items-center gap-1.5 py-2 px-3">
+
+            <div className="col-md-7 col-sm-12 d-flex flex-wrap gap-2 justify-content-md-end">
+              <select 
+                className="form-select form-select-sm" 
+                style={{ width: 'auto', minWidth: '180px' }}
+                value={courseFilter}
+                onChange={(e) => setCourseFilter(e.target.value)}
+              >
+                <option value="all">All Track Enrollments</option>
+                <option value="none">General Access Only</option>
+                {courses.map(c => (
+                  <option key={c.id} value={String(c.id)}>{c.title}</option>
+                ))}
+              </select>
+
+              <button 
+                onClick={fetchStudents} 
+                className="btn btn-sm btn-outline-secondary d-flex align-items-center gap-1.5 px-3 py-1.5 rounded-2"
+                title="Refresh student records"
+              >
                 <i className="bi bi-arrow-clockwise"></i>
-                Refresh List
+                <span>Refresh</span>
               </button>
             </div>
           </div>
+        </div>
 
-          {/* Error Message */}
-          {error && (
-            <div className="alert alert-danger d-flex align-items-center gap-2 mb-4" role="alert">
-              <i className="bi bi-exclamation-triangle-fill"></i>
-              <div>{error}</div>
-            </div>
-          )}
+        {/* Feedback Messages */}
+        {error && (
+          <div className="alert alert-danger d-flex align-items-center gap-2 m-3 mb-0" role="alert">
+            <i className="bi bi-exclamation-triangle-fill"></i>
+            <div>{error}</div>
+          </div>
+        )}
 
-          {/* Table Container */}
+        {/* Table Body */}
+        <div className="card-body p-0">
           {loading ? (
             <div className="text-center py-5">
               <div className="spinner-border text-primary mb-3" role="status"></div>
-              <p className="text-muted">Retrieving student accounts...</p>
+              <p className="text-muted small">Loading student accounts...</p>
             </div>
           ) : filteredStudents.length === 0 ? (
-            <div className="text-center py-5 border rounded-3 bg-light bg-opacity-50">
-              <div className="text-muted mb-3" style={{ fontSize: '3rem' }}>
-                <i className="bi bi-people"></i>
+            <div className="text-center py-5">
+              <div className="text-muted mb-3" style={{ fontSize: '2.5rem' }}>
+                <i className="bi bi-person-x"></i>
               </div>
-              <h5>No Students Found</h5>
-              <p className="text-muted small">
-                {searchQuery ? 'Try adjusting your search query.' : 'Click "Create Student Access" above to register a student.'}
+              <h6 className="fw-bold text-dark">No Students Found</h6>
+              <p className="text-muted small mb-0">
+                {searchQuery || courseFilter !== 'all' ? 'No students match your filter criteria.' : 'Click "Create Student Access" to add your first student.'}
               </p>
             </div>
           ) : (
             <div className="table-responsive">
-              <table className="table table-hover align-middle mb-0">
-                <thead className="table-light text-secondary uppercase font-monospace" style={{ fontSize: '0.8rem' }}>
+              <table className="table table-hover align-middle mb-0" style={{ minWidth: '950px' }}>
+                <thead className="table-light text-secondary uppercase font-monospace" style={{ fontSize: '0.75rem', letterSpacing: '0.5px' }}>
                   <tr>
-                    <th>ID</th>
-                    <th>Name</th>
-                    <th>Email Address</th>
-                    <th>Assigned Course</th>
-                    <th>Attendance Rate</th>
-                    <th>Global Rank</th>
-                    <th>Created Date</th>
-                    <th className="text-end">Actions</th>
+                    <th className="ps-4 py-3" style={{ width: '70px' }}>ID</th>
+                    <th className="py-3" style={{ width: '260px' }}>Student Info</th>
+                    <th className="py-3" style={{ width: '220px' }}>Assigned Course</th>
+                    <th className="py-3" style={{ width: '200px' }}>Attendance Rate</th>
+                    <th className="py-3 text-center" style={{ width: '120px' }}>Global Rank</th>
+                    <th className="py-3" style={{ width: '130px' }}>Joined Date</th>
+                    <th className="py-3 pe-4 text-end" style={{ width: '120px' }}>Actions</th>
                   </tr>
                 </thead>
-                <tbody className="text-dark">
-                  {filteredStudents.map((student) => (
-                    <tr key={student.id}>
-                      <td className="fw-semibold text-muted">#{student.id}</td>
-                      <td>
-                        <div className="d-flex align-items-center gap-2.5">
-                          <div className="bg-secondary bg-opacity-10 text-secondary rounded-circle d-flex align-items-center justify-content-center fw-bold" style={{ width: '32px', height: '32px', fontSize: '0.9rem' }}>
-                            {student.name.charAt(0).toUpperCase()}
+                <tbody>
+                  {filteredStudents.map((student) => {
+                    const total = student.total_classes ? parseInt(student.total_classes) : 0;
+                    const attended = student.attended_classes ? parseInt(student.attended_classes) : 0;
+                    const rate = total > 0 ? Math.min(100, Math.round((attended / total) * 100)) : 0;
+
+                    return (
+                      <tr key={student.id} style={{ transition: 'background-color 0.15s ease' }}>
+                        {/* ID */}
+                        <td className="ps-4">
+                          <span className="badge bg-light text-secondary font-monospace px-2 py-1 border rounded" style={{ fontSize: '11px' }}>
+                            #{student.id}
+                          </span>
+                        </td>
+
+                        {/* Student Info */}
+                        <td>
+                          <div className="d-flex align-items-center gap-3">
+                            <div 
+                              className="rounded-circle text-white d-flex align-items-center justify-content-center fw-bold shadow-sm flex-shrink-0"
+                              style={{ 
+                                width: '38px', 
+                                height: '38px', 
+                                fontSize: '0.9rem',
+                                background: getAvatarGradient(student.name || '')
+                              }}
+                            >
+                              {(student.name || 'S').charAt(0).toUpperCase()}
+                            </div>
+                            <div className="text-truncate">
+                              <span className="fw-bold text-dark d-block text-truncate" style={{ fontSize: '0.88rem' }}>
+                                {student.name}
+                              </span>
+                              <span className="text-muted d-block text-truncate" style={{ fontSize: '0.78rem' }}>
+                                <i className="bi bi-envelope me-1"></i>{student.email}
+                              </span>
+                            </div>
                           </div>
-                          <span className="fw-semibold text-dark">{student.name}</span>
-                        </div>
-                      </td>
-                      <td className="text-muted">{student.email}</td>
-                      <td>
-                        {student.course_title ? (
-                          <span className="badge bg-primary bg-opacity-10 text-primary px-2.5 py-1.5 fw-semibold text-wrap" style={{ maxWidth: '200px', display: 'inline-block' }}>
-                            {student.course_title}
-                          </span>
-                        ) : (
-                          <span className="badge bg-success bg-opacity-10 text-success px-2.5 py-1.5 fw-semibold">
-                            General Access
-                          </span>
-                        )}
-                      </td>
-                      <td>
-                        {student.course_id ? (
-                          (() => {
-                            const total = student.total_classes ? parseInt(student.total_classes) : 0;
-                            const attended = student.attended_classes ? parseInt(student.attended_classes) : 0;
-                            const rate = total > 0 ? Math.round((attended / total) * 100) : 0;
-                            
-                            return (
+                        </td>
+
+                        {/* Assigned Course */}
+                        <td>
+                          {student.course_title ? (
+                            <span 
+                              className="badge bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25 px-2.5 py-1.5 fw-semibold text-wrap text-start d-inline-flex align-items-center gap-1.5" 
+                              style={{ maxWidth: '220px', fontSize: '11.5px', lineHeight: '1.3' }}
+                              title={student.course_title}
+                            >
+                              <i className="bi bi-journal-bookmark-fill flex-shrink-0"></i>
+                              <span>{student.course_title}</span>
+                            </span>
+                          ) : (
+                            <span className="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25 px-2.5 py-1.5 fw-semibold d-inline-flex align-items-center gap-1" style={{ fontSize: '11.5px' }}>
+                              <i className="bi bi-globe2"></i>
+                              General Access
+                            </span>
+                          )}
+                        </td>
+
+                        {/* Attendance Rate */}
+                        <td>
+                          {student.course_id ? (
+                            <div className="d-flex flex-column gap-1">
                               <div className="d-flex align-items-center gap-2">
-                                <span className={`badge ${rate >= 75 ? 'bg-success' : rate >= 50 ? 'bg-warning text-dark' : 'bg-danger'} px-2 py-1 fw-bold`} style={{ fontSize: '0.78rem' }}>
+                                <span 
+                                  className={`badge px-2 py-0.5 fw-bold ${
+                                    rate >= 75 ? 'bg-success' : rate >= 50 ? 'bg-warning text-dark' : 'bg-danger'
+                                  }`} 
+                                  style={{ fontSize: '11px' }}
+                                >
                                   {rate}%
                                 </span>
-                                <span className="text-muted small">({attended}/{total})</span>
+                                <span className="text-muted small font-monospace">
+                                  ({attended}/{total} classes)
+                                </span>
+                              </div>
+                              <div>
                                 <button
                                   onClick={() => handleOpenAttendanceModal(student)}
-                                  className="btn btn-sm btn-link text-primary p-0 border-0 fs-7 ms-1 text-decoration-none fw-bold"
+                                  className="btn btn-xs btn-outline-info py-0.5 px-2 rounded d-inline-flex align-items-center gap-1 fw-bold text-decoration-none"
+                                  style={{ fontSize: '10.5px' }}
                                 >
-                                  View Logs
+                                  <i className="bi bi-calendar3"></i> View Logs
                                 </button>
                               </div>
-                            );
-                          })()
-                        ) : (
-                          <span className="badge bg-secondary bg-opacity-10 text-secondary px-2 py-1 fw-semibold">
-                            No Classes
+                            </div>
+                          ) : (
+                            <span className="badge bg-light text-muted border px-2.5 py-1 fw-normal" style={{ fontSize: '11px' }}>
+                              No Classes
+                            </span>
+                          )}
+                        </td>
+
+                        {/* Global Rank */}
+                        <td className="text-center">
+                          <span className="badge bg-secondary bg-opacity-10 text-secondary border px-2 py-1 fw-semibold font-monospace" style={{ fontSize: '11px' }}>
+                            <i className="bi bi-trophy text-warning me-1"></i>
+                            {student.rank || 1500}
                           </span>
-                        )}
-                      </td>
-                      <td>
-                        <span className="badge bg-secondary bg-opacity-10 text-secondary px-2.5 py-1.5 fw-semibold">
-                          Rank {student.rank || 1500}
-                        </span>
-                      </td>
-                      <td className="text-muted small">
-                        {new Date(student.created_at).toLocaleDateString(undefined, {
-                          year: 'numeric',
-                          month: 'short',
-                          day: 'numeric'
-                        })}
-                      </td>
-                      <td className="text-end">
-                        <button 
-                          onClick={() => handleDeleteStudent(student.id, student.name)} 
-                          className="btn btn-sm btn-outline-danger border-0 rounded-circle"
-                          title="Revoke Credentials Access"
-                          style={{ width: '32px', height: '32px', padding: 0 }}
-                        >
-                          <i className="bi bi-trash3-fill"></i>
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
+                        </td>
+
+                        {/* Created Date */}
+                        <td>
+                          <span className="text-secondary small font-monospace d-block" style={{ fontSize: '11.5px' }}>
+                            <i className="bi bi-calendar-event me-1 text-muted"></i>
+                            {new Date(student.created_at).toLocaleDateString(undefined, {
+                              year: 'numeric',
+                              month: 'short',
+                              day: 'numeric'
+                            })}
+                          </span>
+                        </td>
+
+                        {/* Actions */}
+                        <td className="pe-4 text-end">
+                          <div className="d-inline-flex align-items-center gap-1.5">
+                            {/* EDIT BUTTON */}
+                            <button 
+                              onClick={() => handleOpenEdit(student)}
+                              className="btn btn-sm btn-outline-primary py-1 px-2 rounded-2 d-inline-flex align-items-center gap-1 fw-semibold"
+                              style={{ fontSize: '11.5px' }}
+                              title="Edit student credentials and course track"
+                            >
+                              <i className="bi bi-pencil-square"></i>
+                              <span>Edit</span>
+                            </button>
+
+                            {/* DELETE BUTTON */}
+                            <button 
+                              onClick={() => handleDeleteStudent(student.id, student.name)} 
+                              className="btn btn-sm btn-outline-danger py-1 px-2 rounded-2 d-inline-flex align-items-center"
+                              style={{ fontSize: '11.5px' }}
+                              title="Revoke student access"
+                            >
+                              <i className="bi bi-trash3-fill"></i>
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
           )}
+        </div>
 
+        {/* Card Footer */}
+        <div className="card-footer bg-light border-top py-2.5 px-4 d-flex justify-content-between align-items-center text-muted small">
+          <span>Showing {filteredStudents.length} of {students.length} students</span>
+          <span>NextGen Student Portal Administration</span>
         </div>
       </div>
 
-      {/* Create Student Access Custom Modal */}
+      {/* CREATE STUDENT MODAL */}
       {showModal && (
-        <div className="modal fade show" style={{ display: 'block', backgroundColor: 'rgba(0, 0, 0, 0.5)', zIndex: 1050 }} tabIndex="-1" role="dialog">
-          <div className="modal-dialog modal-dialog-centered" role="document">
-            <div className="modal-content border-0 shadow-lg rounded-4">
-              
-              {/* Modal Header */}
-              <div className="modal-header border-bottom-0 pb-0">
-                <h5 className="modal-title fw-bold text-dark">Create Student Access</h5>
+        <div className="modal fade show d-block" style={{ backgroundColor: 'rgba(0, 0, 0, 0.55)', zIndex: 1050 }} tabIndex="-1">
+          <div className="modal-dialog modal-dialog-centered">
+            <div className="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
+              <div className="modal-header bg-primary text-white border-0 py-3 px-4">
+                <h5 className="modal-title fw-bold d-flex align-items-center gap-2">
+                  <i className="bi bi-person-plus-fill"></i>
+                  Create Student Access
+                </h5>
                 <button 
                   type="button" 
-                  className="btn-close" 
+                  className="btn-close btn-close-white" 
                   onClick={() => {
                     setShowModal(false);
                     setFormError('');
                     setFormSuccess('');
                   }} 
-                  aria-label="Close"
-                ></button>
+                />
               </div>
 
-              {/* Modal Body */}
               <div className="modal-body p-4">
-                <p className="text-muted small mb-4">Register new student login credentials. The student will be able to log in to the main portal immediately using these details.</p>
+                <p className="text-muted small mb-3">
+                  Register new student login credentials. The student will immediately be able to log in to the student portal.
+                </p>
 
                 {formError && (
-                  <div className="alert alert-danger d-flex align-items-center gap-2 py-2 px-3 rounded-3" role="alert">
-                    <i className="bi bi-exclamation-triangle-fill fs-6"></i>
-                    <div className="small fw-semibold">{formError}</div>
+                  <div className="alert alert-danger py-2 px-3 small rounded-3 mb-3 d-flex align-items-center gap-2">
+                    <i className="bi bi-exclamation-triangle-fill"></i>
+                    <div>{formError}</div>
                   </div>
                 )}
 
                 {formSuccess && (
-                  <div className="alert alert-success d-flex align-items-center gap-2 py-2 px-3 rounded-3" role="alert">
-                    <i className="bi bi-check-circle-fill fs-6"></i>
-                    <div className="small fw-semibold">{formSuccess}</div>
+                  <div className="alert alert-success py-2 px-3 small rounded-3 mb-3 d-flex align-items-center gap-2">
+                    <i className="bi bi-check-circle-fill"></i>
+                    <div>{formSuccess}</div>
                   </div>
                 )}
 
                 <form onSubmit={handleAddStudent}>
-                  
-                  {/* Name field */}
                   <div className="mb-3">
-                    <label className="form-label text-dark small fw-bold mb-1" htmlFor="student-name">Full Name</label>
-                    <div className="input-group">
+                    <label className="form-label text-dark small fw-bold mb-1">Full Name *</label>
+                    <div className="input-group input-group-sm">
                       <span className="input-group-text bg-light text-muted">
                         <i className="bi bi-person"></i>
                       </span>
                       <input 
-                        id="student-name"
                         type="text" 
                         className="form-control" 
                         placeholder="e.g. Rahul Sharma" 
@@ -511,18 +781,16 @@ const Students = () => {
                     </div>
                   </div>
 
-                  {/* Email field */}
                   <div className="mb-3">
-                    <label className="form-label text-dark small fw-bold mb-1" htmlFor="student-email">Email Address</label>
-                    <div className="input-group">
+                    <label className="form-label text-dark small fw-bold mb-1">Email Address *</label>
+                    <div className="input-group input-group-sm">
                       <span className="input-group-text bg-light text-muted">
                         <i className="bi bi-envelope"></i>
                       </span>
                       <input 
-                        id="student-email"
                         type="email" 
                         className="form-control" 
-                        placeholder="email@example.com" 
+                        placeholder="student@example.com" 
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
                         required
@@ -531,15 +799,13 @@ const Students = () => {
                     </div>
                   </div>
 
-                  {/* Password field */}
-                  <div className="mb-4">
-                    <label className="form-label text-dark small fw-bold mb-1" htmlFor="student-password">Password</label>
-                    <div className="input-group">
+                  <div className="mb-3">
+                    <label className="form-label text-dark small fw-bold mb-1">Password *</label>
+                    <div className="input-group input-group-sm">
                       <span className="input-group-text bg-light text-muted">
                         <i className="bi bi-key"></i>
                       </span>
                       <input 
-                        id="student-password"
                         type="password" 
                         className="form-control" 
                         placeholder="Min 6 characters" 
@@ -551,15 +817,13 @@ const Students = () => {
                     </div>
                   </div>
 
-                  {/* Course selection field */}
                   <div className="mb-4">
-                    <label className="form-label text-dark small fw-bold mb-1" htmlFor="student-course">Course Track Enrollment</label>
-                    <div className="input-group">
+                    <label className="form-label text-dark small fw-bold mb-1">Assigned Course Track</label>
+                    <div className="input-group input-group-sm">
                       <span className="input-group-text bg-light text-muted">
                         <i className="bi bi-book"></i>
                       </span>
                       <select
-                        id="student-course"
                         className="form-select"
                         value={selectedCourseId}
                         onChange={(e) => setSelectedCourseId(e.target.value)}
@@ -573,7 +837,6 @@ const Students = () => {
                     </div>
                   </div>
 
-                  {/* Submit Button */}
                   <button 
                     type="submit" 
                     className="btn btn-primary w-100 py-2 fw-semibold d-flex align-items-center justify-content-center gap-2 rounded-3 shadow-sm"
@@ -581,7 +844,7 @@ const Students = () => {
                   >
                     {submitting ? (
                       <>
-                        <span className="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
+                        <span className="spinner-border spinner-border-sm" role="status"></span>
                         <span>Saving Credentials...</span>
                       </>
                     ) : (
@@ -593,44 +856,195 @@ const Students = () => {
                   </button>
                 </form>
               </div>
-
             </div>
           </div>
         </div>
       )}
 
-      {/* Student Attendance Detail Modal */}
-      {showAttendanceModal && attendanceStudent && (
-        <div className="modal fade show" style={{ display: 'block', backgroundColor: 'rgba(0, 0, 0, 0.5)', zIndex: 1050 }} tabIndex="-1" role="dialog">
-          <div className="modal-dialog modal-xl modal-dialog-centered" role="document">
+      {/* EDIT STUDENT MODAL */}
+      {showEditModal && (
+        <div className="modal fade show d-block" style={{ backgroundColor: 'rgba(0, 0, 0, 0.55)', zIndex: 1050 }} tabIndex="-1">
+          <div className="modal-dialog modal-dialog-centered">
             <div className="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
-              
-              {/* Modal Header */}
-              <div className="modal-header bg-light border-bottom-0 py-3">
-                <div>
-                  <h5 className="modal-title fw-bold text-dark d-flex align-items-center gap-2">
-                    <i className="bi bi-calendar-check text-primary"></i> Attendance Report: {attendanceStudent.name}
-                  </h5>
-                  <p className="text-muted mb-0 small">{attendanceStudent.email} &bull; {attendanceStudent.course_title || 'General Access'}</p>
-                </div>
+              <div className="modal-header bg-warning-subtle text-dark border-0 py-3 px-4">
+                <h5 className="modal-title fw-bold d-flex align-items-center gap-2">
+                  <i className="bi bi-pencil-square text-primary"></i>
+                  Edit Student Details
+                </h5>
                 <button 
                   type="button" 
                   className="btn-close" 
+                  onClick={() => {
+                    setShowEditModal(false);
+                    setEditError('');
+                    setEditSuccess('');
+                  }} 
+                />
+              </div>
+
+              <div className="modal-body p-4">
+                <p className="text-muted small mb-3">
+                  Update student name, email, password, or switch their assigned course track.
+                </p>
+
+                {editError && (
+                  <div className="alert alert-danger py-2 px-3 small rounded-3 mb-3 d-flex align-items-center gap-2">
+                    <i className="bi bi-exclamation-triangle-fill"></i>
+                    <div>{editError}</div>
+                  </div>
+                )}
+
+                {editSuccess && (
+                  <div className="alert alert-success py-2 px-3 small rounded-3 mb-3 d-flex align-items-center gap-2">
+                    <i className="bi bi-check-circle-fill"></i>
+                    <div>{editSuccess}</div>
+                  </div>
+                )}
+
+                <form onSubmit={handleUpdateStudent}>
+                  <div className="mb-3">
+                    <label className="form-label text-dark small fw-bold mb-1">Full Name *</label>
+                    <div className="input-group input-group-sm">
+                      <span className="input-group-text bg-light text-muted">
+                        <i className="bi bi-person"></i>
+                      </span>
+                      <input 
+                        type="text" 
+                        className="form-control" 
+                        placeholder="Full Name" 
+                        value={editName}
+                        onChange={(e) => setEditName(e.target.value)}
+                        required
+                        disabled={editSubmitting}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="mb-3">
+                    <label className="form-label text-dark small fw-bold mb-1">Email Address *</label>
+                    <div className="input-group input-group-sm">
+                      <span className="input-group-text bg-light text-muted">
+                        <i className="bi bi-envelope"></i>
+                      </span>
+                      <input 
+                        type="email" 
+                        className="form-control" 
+                        placeholder="Email Address" 
+                        value={editEmail}
+                        onChange={(e) => setEditEmail(e.target.value)}
+                        required
+                        disabled={editSubmitting}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="mb-3">
+                    <label className="form-label text-dark small fw-bold mb-1">
+                      New Password <span className="text-muted fw-normal">(Optional - leave blank to keep unchanged)</span>
+                    </label>
+                    <div className="input-group input-group-sm">
+                      <span className="input-group-text bg-light text-muted">
+                        <i className="bi bi-key"></i>
+                      </span>
+                      <input 
+                        type="password" 
+                        className="form-control" 
+                        placeholder="Enter new password (optional)" 
+                        value={editPassword}
+                        onChange={(e) => setEditPassword(e.target.value)}
+                        disabled={editSubmitting}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="mb-4">
+                    <label className="form-label text-dark small fw-bold mb-1">Assigned Course Track</label>
+                    <div className="input-group input-group-sm">
+                      <span className="input-group-text bg-light text-muted">
+                        <i className="bi bi-book"></i>
+                      </span>
+                      <select
+                        className="form-select"
+                        value={editCourseId}
+                        onChange={(e) => setEditCourseId(e.target.value)}
+                        disabled={editSubmitting}
+                      >
+                        <option value="">General Access (All Courses)</option>
+                        {courses.map(c => (
+                          <option key={c.id} value={String(c.id)}>{c.title}</option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+
+                  <div className="d-flex gap-2">
+                    <button 
+                      type="button" 
+                      className="btn btn-outline-secondary w-50 py-2 fw-semibold rounded-3"
+                      onClick={() => setShowEditModal(false)}
+                      disabled={editSubmitting}
+                    >
+                      Cancel
+                    </button>
+                    <button 
+                      type="submit" 
+                      className="btn btn-primary w-50 py-2 fw-semibold d-flex align-items-center justify-content-center gap-2 rounded-3 shadow-sm"
+                      disabled={editSubmitting}
+                    >
+                      {editSubmitting ? (
+                        <>
+                          <span className="spinner-border spinner-border-sm" role="status"></span>
+                          <span>Updating...</span>
+                        </>
+                      ) : (
+                        <>
+                          <i className="bi bi-check2-circle"></i>
+                          <span>Save Changes</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+                </form>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* STUDENT ATTENDANCE DETAIL & LOGS MODAL */}
+      {showAttendanceModal && attendanceStudent && (
+        <div className="modal fade show d-block" style={{ backgroundColor: 'rgba(0, 0, 0, 0.55)', zIndex: 1050 }} tabIndex="-1">
+          <div className="modal-dialog modal-xl modal-dialog-centered">
+            <div className="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
+              
+              {/* Modal Header */}
+              <div className="modal-header bg-dark text-white border-0 py-3 px-4">
+                <div>
+                  <h5 className="modal-title fw-bold d-flex align-items-center gap-2">
+                    <i className="bi bi-calendar-check text-warning"></i>
+                    Attendance Management: {attendanceStudent.name}
+                  </h5>
+                  <p className="text-secondary mb-0 small" style={{ color: '#cbd5e1' }}>
+                    {attendanceStudent.email} &bull; {attendanceStudent.course_title || 'General Access'}
+                  </p>
+                </div>
+                <button 
+                  type="button" 
+                  className="btn-close btn-close-white" 
                   onClick={() => {
                     setShowAttendanceModal(false);
                     setAttendanceRecords([]);
                     setSelectedDayRecord(null);
                   }} 
-                  aria-label="Close"
-                ></button>
+                />
               </div>
 
               {/* Modal Body */}
-              <div className="modal-body p-4" style={{ maxHeight: '75vh', overflowY: 'auto' }}>
+              <div className="modal-body p-4" style={{ maxHeight: '80vh', overflowY: 'auto' }}>
                 {loadingAttendance ? (
                   <div className="text-center py-5">
                     <div className="spinner-border text-primary mb-3" role="status"></div>
-                    <p className="text-muted">Loading attendance data...</p>
+                    <p className="text-muted small">Loading attendance logs...</p>
                   </div>
                 ) : attendanceError ? (
                   <div className="alert alert-danger" role="alert">
@@ -638,7 +1052,7 @@ const Students = () => {
                   </div>
                 ) : (
                   <>
-                    {/* Stats Dashboard */}
+                    {/* Stats Metric Row */}
                     <div className="row g-3 mb-4">
                       {/* Attendance Rate */}
                       <div className="col-md-3 col-sm-6">
@@ -680,7 +1094,7 @@ const Students = () => {
                             <h4 className="fw-bold mb-0 mt-1 text-success">{modalPresentCount}</h4>
                             <span className="text-muted small">Checked in present</span>
                           </div>
-                          <div className="bg-success bg-opacity-10 text-success rounded-circle p-2 d-flex align-items-center justify-content-center" style={{ width: '36px', height: '36px' }}>
+                          <div className="bg-success bg-opacity-10 text-success rounded-circle p-2 d-flex align-items-center justify-content-center" style={{ width: '38px', height: '38px' }}>
                             <i className="bi bi-patch-check-fill fs-5"></i>
                           </div>
                         </div>
@@ -694,7 +1108,7 @@ const Students = () => {
                             <h4 className="fw-bold mb-0 mt-1 text-danger">{modalAbsentCount}</h4>
                             <span className="text-muted small">Marked absent</span>
                           </div>
-                          <div className="bg-danger bg-opacity-10 text-danger rounded-circle p-2 d-flex align-items-center justify-content-center" style={{ width: '36px', height: '36px' }}>
+                          <div className="bg-danger bg-opacity-10 text-danger rounded-circle p-2 d-flex align-items-center justify-content-center" style={{ width: '38px', height: '38px' }}>
                             <i className="bi bi-x-circle-fill fs-5"></i>
                           </div>
                         </div>
@@ -706,9 +1120,9 @@ const Students = () => {
                           <div>
                             <span className="text-muted fw-bold small text-uppercase">Total Classes</span>
                             <h4 className="fw-bold mb-0 mt-1 text-primary">{modalCompletedClasses.length}</h4>
-                            <span className="text-muted small">Past classes so far</span>
+                            <span className="text-muted small">Completed / past so far</span>
                           </div>
-                          <div className="bg-primary bg-opacity-10 text-primary rounded-circle p-2 d-flex align-items-center justify-content-center" style={{ width: '36px', height: '36px' }}>
+                          <div className="bg-primary bg-opacity-10 text-primary rounded-circle p-2 d-flex align-items-center justify-content-center" style={{ width: '38px', height: '38px' }}>
                             <i className="bi bi-collection-play-fill fs-5"></i>
                           </div>
                         </div>
@@ -716,8 +1130,8 @@ const Students = () => {
                     </div>
 
                     {/* Main Layout Grid */}
-                    <div className="row g-3">
-                      {/* Left Side: Calendar Grid */}
+                    <div className="row g-3 mb-4">
+                      {/* Left: Interactive Calendar */}
                       <div className="col-lg-8">
                         <div className="card border rounded-3 bg-white shadow-none p-3">
                           <div className="d-flex justify-content-between align-items-center mb-3">
@@ -734,7 +1148,6 @@ const Students = () => {
                             </div>
                           </div>
 
-                          {/* CSS grid for Calendar */}
                           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: '4px' }}>
                             {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(day => (
                               <div key={day} className="text-center text-muted font-monospace uppercase small fw-bold mb-1" style={{ fontSize: '0.7rem' }}>
@@ -752,19 +1165,19 @@ const Students = () => {
                               let dotColor = '';
 
                               if (status === 'present') {
-                                cellBg = 'rgba(16, 185, 129, 0.08)';
+                                cellBg = 'rgba(16, 185, 129, 0.12)';
                                 textColor = 'text-success';
                                 dotColor = '#10b981';
                               } else if (status === 'absent') {
-                                cellBg = 'rgba(239, 68, 68, 0.06)';
+                                cellBg = 'rgba(239, 68, 68, 0.1)';
                                 textColor = 'text-danger';
                                 dotColor = '#ef4444';
                               } else if (status === 'joined') {
-                                cellBg = 'rgba(245, 158, 11, 0.08)';
+                                cellBg = 'rgba(245, 158, 11, 0.12)';
                                 textColor = 'text-warning';
                                 dotColor = '#f59e0b';
                               } else if (status === 'upcoming') {
-                                cellBg = 'rgba(59, 130, 246, 0.06)';
+                                cellBg = 'rgba(59, 130, 246, 0.1)';
                                 textColor = 'text-primary';
                                 dotColor = '#3b82f6';
                               }
@@ -777,20 +1190,20 @@ const Students = () => {
                                   style={{ 
                                     cursor: 'pointer', 
                                     background: cellBg || 'rgba(0,0,0,0.02)',
-                                    border: isSelected ? '1.5px solid #3b82f6' : '1px solid transparent',
+                                    border: isSelected ? '2px solid #3b82f6' : '1px solid transparent',
                                     aspectRatio: '1'
                                   }}
                                 >
                                   <div className={`fw-bold ${textColor}`} style={{ fontSize: '0.8rem' }}>{cell.date.getDate()}</div>
                                   {dotColor && (
-                                    <div className="mx-auto rounded-circle" style={{ width: '4px', height: '4px', background: dotColor, marginTop: '2px' }} />
+                                    <div className="mx-auto rounded-circle" style={{ width: '5px', height: '5px', background: dotColor, marginTop: '2px' }} />
                                   )}
                                 </div>
                               );
                             })}
                           </div>
 
-                          {/* Calendar Legend */}
+                          {/* Legend */}
                           <div className="d-flex flex-wrap gap-3 mt-3 fw-semibold text-secondary bg-light p-2.5 rounded-3" style={{ fontSize: '0.72rem' }}>
                             <span className="d-flex align-items-center">
                               <span className="badge bg-success rounded-circle me-1.5" style={{ width: '8px', height: '8px', padding: 0 }} /> Present
@@ -808,10 +1221,9 @@ const Students = () => {
                         </div>
                       </div>
 
-                      {/* Right Side: Selected Day Drawer and Monthly Summary */}
+                      {/* Right: Selected Day Drawer & Action */}
                       <div className="col-lg-4 d-flex flex-column gap-3">
-                        {/* Day Info Card */}
-                        <div className="card border rounded-3 bg-white shadow-none p-3 d-flex flex-column justify-content-between" style={{ minHeight: '170px', fontSize: '0.8rem' }}>
+                        <div className="card border rounded-3 bg-white shadow-none p-3 d-flex flex-column justify-content-between h-100" style={{ minHeight: '200px', fontSize: '0.8rem' }}>
                           {selectedDayRecord ? (
                             selectedDayRecord.noClass ? (
                               <div className="text-center my-auto py-2">
@@ -824,22 +1236,22 @@ const Students = () => {
                             ) : (
                               <div>
                                 <div className="d-flex align-items-center justify-content-between mb-2">
-                                  <span className="badge bg-secondary-subtle text-secondary fw-bold" style={{ fontSize: '9px' }}>Class Info</span>
+                                  <span className="badge bg-secondary-subtle text-secondary fw-bold" style={{ fontSize: '9px' }}>Selected Class</span>
                                   {(() => {
                                     const status = mGetStatusColor(selectedDayRecord);
                                     if (status === 'present') {
-                                      return <span className="badge bg-success rounded-pill px-2 py-0.5 text-white fw-bold" style={{ fontSize: '9px' }}>Present</span>;
+                                      return <span className="badge bg-success rounded-pill px-2 py-0.5 text-white fw-bold" style={{ fontSize: '10px' }}>Present</span>;
                                     } else if (status === 'joined') {
-                                      return <span className="badge bg-warning rounded-pill px-2 py-0.5 text-dark fw-bold" style={{ fontSize: '9px' }}>Joined</span>;
+                                      return <span className="badge bg-warning rounded-pill px-2 py-0.5 text-dark fw-bold" style={{ fontSize: '10px' }}>Joined</span>;
                                     } else if (status === 'upcoming') {
-                                      return <span className="badge bg-primary rounded-pill px-2 py-0.5 text-white fw-bold" style={{ fontSize: '9px' }}>Upcoming</span>;
+                                      return <span className="badge bg-primary rounded-pill px-2 py-0.5 text-white fw-bold" style={{ fontSize: '10px' }}>Upcoming</span>;
                                     } else {
-                                      return <span className="badge bg-danger rounded-pill px-2 py-0.5 text-white fw-bold" style={{ fontSize: '9px' }}>Absent</span>;
+                                      return <span className="badge bg-danger rounded-pill px-2 py-0.5 text-white fw-bold" style={{ fontSize: '10px' }}>Absent</span>;
                                     }
                                   })()}
                                 </div>
                                 <h6 className="fw-bold text-dark mb-1.5 fs-7">{selectedDayRecord.class_title}</h6>
-                                <div className="text-secondary small">
+                                <div className="text-secondary small mb-3">
                                   <p className="mb-1">
                                     <i className="bi bi-calendar-event me-1.5 text-primary"></i>
                                     {new Date(selectedDayRecord.class_date).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })}
@@ -848,34 +1260,29 @@ const Students = () => {
                                     <i className="bi bi-clock me-1.5 text-primary"></i>
                                     {new Date(selectedDayRecord.class_date).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}
                                   </p>
-                                  
-                                  {selectedDayRecord.joined_at ? (
-                                    <p className="mb-1">
-                                      <i className="bi bi-box-arrow-in-right me-1.5 text-success"></i>
-                                      Joined: {new Date(selectedDayRecord.joined_at).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}
-                                    </p>
-                                  ) : (
-                                    new Date(selectedDayRecord.class_date) < new Date() && (
-                                      <p className="mb-1 text-danger">
-                                        <i className="bi bi-x-circle me-1.5"></i>
-                                        Did not join stream
-                                      </p>
-                                    )
-                                  )}
+                                </div>
 
-                                  {selectedDayRecord.marked_at ? (
-                                    <p className="mb-1">
-                                      <i className="bi bi-check-circle me-1.5 text-success"></i>
-                                      Checked Present: {new Date(selectedDayRecord.marked_at).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}
-                                    </p>
-                                  ) : (
-                                    selectedDayRecord.joined_at && new Date(selectedDayRecord.class_date) < new Date() && (
-                                      <p className="mb-1 text-danger">
-                                        <i className="bi bi-exclamation-circle me-1.5"></i>
-                                        Missed check-in window
-                                      </p>
-                                    )
-                                  )}
+                                {/* Quick Mark Actions */}
+                                <div className="border-top pt-2">
+                                  <label className="form-label text-muted small fw-bold mb-1.5" style={{ fontSize: '10px' }}>UPDATE ATTENDANCE STATUS:</label>
+                                  <div className="d-flex gap-2">
+                                    <button 
+                                      className="btn btn-sm btn-success flex-fill py-1 fw-bold"
+                                      style={{ fontSize: '11px' }}
+                                      onClick={() => handleToggleAttendance(selectedDayRecord.class_id, 'present')}
+                                      disabled={updatingAttendanceId === selectedDayRecord.class_id}
+                                    >
+                                      <i className="bi bi-check-circle me-1"></i> Mark Present
+                                    </button>
+                                    <button 
+                                      className="btn btn-sm btn-danger flex-fill py-1 fw-bold"
+                                      style={{ fontSize: '11px' }}
+                                      onClick={() => handleToggleAttendance(selectedDayRecord.class_id, 'absent')}
+                                      disabled={updatingAttendanceId === selectedDayRecord.class_id}
+                                    >
+                                      <i className="bi bi-x-circle me-1"></i> Mark Absent
+                                    </button>
+                                  </div>
                                 </div>
                               </div>
                             )
@@ -883,89 +1290,91 @@ const Students = () => {
                             <div className="text-center my-auto py-3">
                               <i className="bi bi-info-circle text-muted fs-4 mb-1 d-block"></i>
                               <h6 className="fw-bold text-dark mb-0.5 small">Select a Date</h6>
-                              <p className="text-muted mb-0 small">Click on a date containing a class dot indicator.</p>
-                            </div>
-                          )}
-                        </div>
-
-                        {/* Monthly Summary progress bars */}
-                        <div className="card border rounded-3 bg-white shadow-none p-3">
-                          <h6 className="fw-bold text-dark mb-3 d-flex align-items-center gap-1.5 small">
-                            <i className="bi bi-bar-chart-line-fill text-primary"></i> Monthly Summary
-                          </h6>
-                          {modalMonthlyStatsList.length === 0 ? (
-                            <p className="text-muted small mb-0">No past monthly data available.</p>
-                          ) : (
-                            <div className="d-flex flex-column gap-2.5">
-                              {modalMonthlyStatsList.map(stat => {
-                                const rate = stat.total > 0 ? Math.round((stat.attended / stat.total) * 100) : 100;
-                                const monthName = new Date(stat.year, stat.month, 1).toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
-                                return (
-                                  <div key={`${stat.year}-${stat.month}`}>
-                                    <div className="d-flex justify-content-between text-secondary mb-1" style={{ fontSize: '0.72rem' }}>
-                                      <span className="fw-semibold text-dark">{monthName}</span>
-                                      <span>{rate}% ({stat.attended}/{stat.total})</span>
-                                    </div>
-                                    <div className="progress" style={{ height: '5px' }}>
-                                      <div
-                                        className={`progress-bar rounded-pill ${rate >= 75 ? 'bg-success' : 'bg-danger'}`}
-                                        role="progressbar"
-                                        style={{ width: `${rate}%` }}
-                                        aria-valuenow={rate}
-                                        aria-valuemin="0"
-                                        aria-valuemax="100"
-                                      />
-                                    </div>
-                                  </div>
-                                );
-                              })}
+                              <p className="text-muted mb-0 small">Click on any date in the calendar to view and update class attendance.</p>
                             </div>
                           )}
                         </div>
                       </div>
                     </div>
 
-                    {/* Timeline History List */}
-                    <div className="card border rounded-3 bg-white shadow-none p-3 mt-4">
-                      <h6 className="fw-bold text-dark mb-3 small"><i className="bi bi-list-task text-primary me-1.5"></i>Class Attendance Logs</h6>
+                    {/* Timeline Table of All Classes */}
+                    <div className="card border rounded-3 bg-white shadow-none p-3">
+                      <div className="d-flex justify-content-between align-items-center mb-3">
+                        <h6 className="fw-bold text-dark mb-0 small">
+                          <i className="bi bi-list-task text-primary me-1.5"></i>
+                          All Course Live Classes & Attendance Records ({attendanceRecords.length})
+                        </h6>
+                        <span className="text-muted small" style={{ fontSize: '11px' }}>
+                          Tip: Use buttons on the right to manually update student status.
+                        </span>
+                      </div>
+                      
                       <div className="table-responsive">
-                        <table className="table table-hover align-middle border-0 mb-0 small">
+                        <table className="table table-hover align-middle border mb-0 small">
                           <thead className="table-light">
-                            <tr>
-                              <th>Class Title</th>
+                            <tr style={{ fontSize: '11px' }}>
+                              <th>Class Topic / Title</th>
                               <th>Scheduled Date & Time</th>
-                              <th>Status</th>
-                              <th>Recording</th>
+                              <th className="text-center">Current Status</th>
+                              <th>Joined At</th>
+                              <th>Verified At</th>
+                              <th className="text-end">Update Attendance</th>
                             </tr>
                           </thead>
                           <tbody>
                             {attendanceRecords.length === 0 ? (
                               <tr>
-                                <td colSpan="4" className="text-center py-3 text-muted">No scheduled classes found.</td>
+                                <td colSpan="6" className="text-center py-4 text-muted">No scheduled classes found for this course track.</td>
                               </tr>
                             ) : (
                               attendanceRecords.map((record) => {
                                 const status = mGetStatusColor(record);
+                                const isPresent = status === 'present';
+                                const isAbsent = status === 'absent';
+                                const isJoined = status === 'joined';
+
                                 return (
                                   <tr key={record.class_id}>
-                                    <td className="fw-semibold text-dark">{record.class_title}</td>
-                                    <td className="text-secondary" style={{ fontSize: '0.75rem' }}>
+                                    <td className="fw-bold text-dark">{record.class_title}</td>
+                                    <td className="text-secondary font-monospace" style={{ fontSize: '11px' }}>
                                       {new Date(record.class_date).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })} at {new Date(record.class_date).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                                     </td>
-                                    <td>
-                                      <span className={`badge rounded-pill px-2 py-0.5 fw-bold ${
-                                        status === 'present' ? 'bg-success' :
-                                        status === 'joined' ? 'bg-warning text-dark' : 'bg-danger'
-                                      }`} style={{ fontSize: '10px' }}>
+                                    <td className="text-center">
+                                      <span className={`badge rounded-pill px-2.5 py-1 fw-bold ${
+                                        isPresent ? 'bg-success' :
+                                        isJoined ? 'bg-warning text-dark' :
+                                        status === 'upcoming' ? 'bg-primary' : 'bg-danger'
+                                      }`} style={{ fontSize: '10.5px' }}>
                                         {status.toUpperCase()}
                                       </span>
                                     </td>
-                                    <td>
-                                      {record.recording_link ? (
-                                        <a href={record.recording_link} target="_blank" rel="noreferrer" className="btn btn-xs btn-outline-primary py-0.5 px-2 rounded-pill small" style={{ fontSize: '10px' }}>
-                                          Watch
-                                        </a>
-                                      ) : '-'}
+                                    <td className="text-secondary font-monospace" style={{ fontSize: '11px' }}>
+                                      {record.joined_at ? new Date(record.joined_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '—'}
+                                    </td>
+                                    <td className="text-secondary font-monospace" style={{ fontSize: '11px' }}>
+                                      {record.marked_at ? new Date(record.marked_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '—'}
+                                    </td>
+                                    <td className="text-end">
+                                      <div className="d-inline-flex gap-1.5">
+                                        <button 
+                                          className={`btn btn-xs py-1 px-2 fw-semibold rounded ${isPresent ? 'btn-success' : 'btn-outline-success'}`}
+                                          style={{ fontSize: '10.5px' }}
+                                          onClick={() => handleToggleAttendance(record.class_id, 'present')}
+                                          disabled={updatingAttendanceId === record.class_id}
+                                          title="Mark Present"
+                                        >
+                                          <i className="bi bi-check"></i> Present
+                                        </button>
+                                        <button 
+                                          className={`btn btn-xs py-1 px-2 fw-semibold rounded ${isAbsent ? 'btn-danger' : 'btn-outline-danger'}`}
+                                          style={{ fontSize: '10.5px' }}
+                                          onClick={() => handleToggleAttendance(record.class_id, 'absent')}
+                                          disabled={updatingAttendanceId === record.class_id}
+                                          title="Mark Absent"
+                                        >
+                                          <i className="bi bi-x"></i> Absent
+                                        </button>
+                                      </div>
                                     </td>
                                   </tr>
                                 );
@@ -979,10 +1388,21 @@ const Students = () => {
                 )}
               </div>
 
+              <div className="modal-footer border-top bg-light py-2 px-3 justify-content-end">
+                <button 
+                  type="button" 
+                  className="btn btn-sm btn-secondary px-3" 
+                  onClick={() => setShowAttendanceModal(false)}
+                >
+                  Close
+                </button>
+              </div>
+
             </div>
           </div>
         </div>
       )}
+
     </div>
   );
 };

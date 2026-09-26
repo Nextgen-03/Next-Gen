@@ -23,8 +23,18 @@ const CourseWorkspace = () => {
   const toggleModuleOpen = (modId) => {
     setOpenModules(prev => ({
       ...prev,
-      [modId]: prev[modId] === undefined ? false : !prev[modId]
+      [modId]: !prev[modId]
     }));
+  };
+
+  const handleExpandAll = () => {
+    const allOpen = {};
+    modules.forEach(m => { allOpen[m.id] = true; });
+    setOpenModules(allOpen);
+  };
+
+  const handleCollapseAll = () => {
+    setOpenModules({});
   };
 
   const handleMoveModule = async (index, direction) => {
@@ -475,7 +485,33 @@ const CourseWorkspace = () => {
 
           {/* Module List Grid */}
           <div className="mb-4">
-            <h5 className="fw-bold text-dark mb-3"><i className="bi bi-list-nested text-secondary me-2"></i>Course Curriculum Structure ({modules.length} Modules)</h5>
+            <div className="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+              <h5 className="fw-bold text-dark mb-0">
+                <i className="bi bi-list-nested text-secondary me-2"></i>
+                Course Curriculum Structure ({modules.length} Modules)
+              </h5>
+              {modules.length > 0 && (
+                <div className="d-flex gap-2">
+                  <button 
+                    type="button" 
+                    className="btn btn-xs btn-outline-secondary py-1 px-2.5 rounded font-monospace fw-semibold" 
+                    style={{ fontSize: '11px' }}
+                    onClick={handleExpandAll}
+                  >
+                    <i className="bi bi-arrows-expand me-1"></i> Expand All
+                  </button>
+                  <button 
+                    type="button" 
+                    className="btn btn-xs btn-outline-secondary py-1 px-2.5 rounded font-monospace fw-semibold" 
+                    style={{ fontSize: '11px' }}
+                    onClick={handleCollapseAll}
+                  >
+                    <i className="bi bi-arrows-collapse me-1"></i> Collapse All
+                  </button>
+                </div>
+              )}
+            </div>
+
             {modules.length === 0 ? (
               <div className="alert alert-light border border-dashed rounded-3 p-5 text-center text-muted shadow-sm">
                 <i className="bi bi-folder-x display-4 d-block mb-3"></i>
@@ -485,7 +521,7 @@ const CourseWorkspace = () => {
             ) : (
               <div className="d-flex flex-column gap-3.5">
                 {modules.map((mod, idx) => {
-                  const isOpen = openModules[mod.id] !== false; // Default open (true)
+                  const isOpen = !!openModules[mod.id]; // Default closed (false)
 
                   return (
                     <div key={mod.id} className="card shadow-sm rounded-4 bg-white border-0 overflow-hidden mb-4" style={{ boxShadow: '0 8px 30px rgba(0, 0, 0, 0.035)' }}>

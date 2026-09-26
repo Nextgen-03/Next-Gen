@@ -320,6 +320,7 @@ const CourseDetail = () => {
 
   const getHeaders = () => {
     const token = localStorage.getItem('token');
+    if (!token || token === 'null' || token === 'undefined') return {};
     return { headers: { Authorization: `Bearer ${token}` } };
   };
 
@@ -599,8 +600,13 @@ const CourseDetail = () => {
         setCourseDetails(detailsRes.data);
         setModules(detailsRes.data.modules || []);
 
-        const progressRes = await axios.get(`${apiUrl}/api/progress`, getHeaders());
-        setCompletedItemIds(progressRes.data || []);
+        try {
+          const progressRes = await axios.get(`${apiUrl}/api/progress`, getHeaders());
+          setCompletedItemIds(progressRes.data || []);
+        } catch (progErr) {
+          console.warn('Could not fetch progress:', progErr?.message);
+          setCompletedItemIds([]);
+        }
 
         try {
           const subtopicProgressRes = await axios.get(`${apiUrl}/api/subtopic-progress`, getHeaders());

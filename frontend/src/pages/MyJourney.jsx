@@ -93,6 +93,7 @@ const MyJourney = () => {
 
   const getHeaders = () => {
     const token = localStorage.getItem('token');
+    if (!token || token === 'null' || token === 'undefined') return {};
     return { headers: { Authorization: `Bearer ${token}` } };
   };
 
@@ -100,9 +101,21 @@ const MyJourney = () => {
   const fetchCourses = async () => {
     try {
       const res = await axios.get(`${apiUrl}/api/courses`);
-      setCourses(res.data);
-      if (res.data.length > 0) {
-        setSelectedCourseId(res.data[0].id.toString());
+      const courseList = res.data || [];
+      setCourses(courseList);
+      if (courseList.length > 0) {
+        let chosenId = courseList[0].id.toString();
+        try {
+          const userStr = localStorage.getItem('user');
+          if (userStr) {
+            const user = JSON.parse(userStr);
+            if (user?.course_id) {
+              const matched = courseList.find(c => c.id === user.course_id);
+              if (matched) chosenId = matched.id.toString();
+            }
+          }
+        } catch {}
+        setSelectedCourseId(chosenId);
       }
     } catch (err) {
       setError('Could not load course list.');
@@ -123,12 +136,22 @@ const MyJourney = () => {
       // Do not auto-expand topics by default
       setExpandedSubModules({});
 
-      // Student progress for standard items
-      const progressRes = await axios.get(`${apiUrl}/api/progress`, getHeaders());
-      setCompletedItemIds(progressRes.data || []);
+      // Student progress for standard items (safe with token validation)
+      const token = localStorage.getItem('token');
+      if (token && token !== 'null' && token !== 'undefined') {
+        try {
+          const progressRes = await axios.get(`${apiUrl}/api/progress`, getHeaders());
+          setCompletedItemIds(progressRes.data || []);
+        } catch (progErr) {
+          console.warn('Could not fetch student progress:', progErr?.message);
+          setCompletedItemIds([]);
+        }
+      } else {
+        setCompletedItemIds([]);
+      }
     } catch (err) {
       console.error(err);
-      setError('Error loading course materials. Please make sure you are signed in.');
+      setError('Error loading course materials.');
     } finally {
       setLoading(false);
     }
@@ -322,7 +345,7 @@ const MyJourney = () => {
 
       {loading ? (
         <div className="d-flex justify-content-center align-items-center py-5 min-vh-50">
-          <div className="spinner-border text-primary" role="status">
+          <div className="spinner-border text-warning" role="status">
             <span className="visually-hidden">Loading...</span>
           </div>
         </div>
@@ -337,7 +360,7 @@ const MyJourney = () => {
               </span>
               <select 
                 className="form-select form-select-sm fw-bold border-2 mt-1 rounded-2" 
-                style={{ borderColor: '#0284c7', minWidth: '280px', height: '38px', fontSize: '0.88rem', backgroundColor: 'var(--bg-card)', color: 'var(--text-primary)' }}
+                style={{ borderColor: '#eab308', minWidth: '280px', height: '38px', fontSize: '0.88rem', backgroundColor: 'var(--bg-card)', color: 'var(--text-primary)' }}
                 value={selectedCourseId}
                 onChange={(e) => setSelectedCourseId(e.target.value)}
               >
@@ -348,21 +371,21 @@ const MyJourney = () => {
             </div>
             <div className="text-md-end">
               <div className="small text-muted fw-semibold" style={{ fontSize: '11px' }}>Dynamic Leaderboard Rank</div>
-              <div className="fs-5 fw-bold text-dark"><i className="bi bi-trophy-fill me-1.5 text-warning"></i>#{userRank}</div>
+              <div className="fs-5 fw-bold" style={{ color: 'var(--text-primary)' }}><i className="bi bi-trophy-fill me-1.5 text-warning"></i>#{userRank}</div>
             </div>
           </div>
 
           {/* Course Progress Banner (Image 1 Template) */}
-          <div className="card mb-4 rounded-3 border shadow-xs overflow-hidden" style={{ borderLeft: '6px solid #0284c7', backgroundColor: 'var(--bg-card)', borderColor: 'var(--card-border)' }}>
+          <div className="card mb-4 rounded-3 border shadow-xs overflow-hidden" style={{ borderLeft: '6px solid #eab308', backgroundColor: 'var(--bg-card)', borderColor: 'var(--card-border)' }}>
             <div className="card-body p-4">
               <div className="d-flex justify-content-between align-items-center mb-2">
                 <div className="d-flex align-items-center gap-2">
-                  <span className="badge bg-primary text-white px-2.5 py-1 rounded-2 fw-semibold" style={{ fontSize: '0.75rem' }}>Goal 1</span>
-                  <h5 className="fw-bold text-dark mb-0 fs-5">
+                  <span className="badge text-dark px-2.5 py-1 rounded-2 fw-bold" style={{ backgroundColor: '#eab308', fontSize: '0.75rem' }}>Goal 1</span>
+                  <h5 className="fw-bold mb-0 fs-5" style={{ color: 'var(--text-primary)' }}>
                     {courseDetails.title}
                   </h5>
                 </div>
-                <span className="fw-bold fs-5" style={{ color: '#0284c7' }}>{activeCourseProgress}%</span>
+                <span className="fw-bold fs-5 text-warning">{activeCourseProgress}%</span>
               </div>
               <div className="text-muted small mb-3" style={{ fontSize: '0.78rem' }}>
                 Track Schedule • Personal Learning Pace ({courseDetails.difficulty || 'Beginner'} level)
@@ -520,7 +543,44 @@ const MyJourney = () => {
 
         </div>
       ) : (
-        <div className="alert alert-info py-3 px-3 rounded-3">Please select a course to view track materials.</div>
+        <div 
+          className="card border rounded-4 p-5 text-center shadow-sm my-4" 
+          style={{ 
+            backgroundColor: 'var(--bg-card)', 
+            borderColor: 'rgba(234, 179, 8, 0.3)' 
+          }}
+        >
+          <div 
+            className="d-inline-flex align-items-center justify-content-center rounded-circle mx-auto mb-3" 
+            style={{ width: '64px', height: '64px', backgroundColor: 'rgba(234, 179, 8, 0.12)', color: '#fbbf24' }}
+          >
+            <i className="bi bi-mortarboard-fill fs-2"></i>
+          </div>
+          <h5 className="fw-bold mb-2" style={{ color: 'var(--text-primary)' }}>Select a Course to View Learning Journey</h5>
+          <p className="small mb-4 mx-auto" style={{ color: 'var(--text-secondary, #94a3b8)', maxWidth: '440px' }}>
+            Choose your enrolled course track to explore learning cycles, structured roadmap topics, practice problems, and cheat sheets.
+          </p>
+          {courses.length > 0 && (
+            <div className="d-flex justify-content-center">
+              <select 
+                className="form-select w-auto fw-semibold px-4 py-2 rounded-pill shadow-xs"
+                value={selectedCourseId || ''}
+                onChange={(e) => setSelectedCourseId(Number(e.target.value))}
+                style={{ 
+                  backgroundColor: 'var(--bg-card)', 
+                  color: 'var(--text-primary)', 
+                  borderColor: '#eab308',
+                  borderWidth: '1.5px'
+                }}
+              >
+                <option value="" disabled>Select your course track...</option>
+                {courses.map(c => (
+                  <option key={c.id} value={c.id}>{c.title}</option>
+                ))}
+              </select>
+            </div>
+          )}
+        </div>
       )}
 
       {/* High-End Centered Pop-up Modal Dialog */}
@@ -532,7 +592,7 @@ const MyJourney = () => {
             <div className="p-4 text-white d-flex justify-content-between align-items-start" style={{ background: 'linear-gradient(135deg, #0f172a 0%, #1e293b 100%)' }}>
               <div>
                 <div className="d-flex align-items-center gap-2 mb-1.5">
-                  <span className="badge rounded-pill fw-bold text-white px-2.5 py-1" style={{ background: 'linear-gradient(135deg, #0ea5e9, #2563eb)', fontSize: '0.68rem', letterSpacing: '0.5px' }}>
+                  <span className="badge rounded-pill fw-bold text-dark px-2.5 py-1" style={{ background: 'linear-gradient(135deg, #facc15, #eab308)', fontSize: '0.68rem', letterSpacing: '0.5px' }}>
                     {(activeDrawerModule.learning_cycle || 'Growth Cycle 1').replace(/growth\s*cycle/gi, 'GOAL').toUpperCase()} • MODULE OVERVIEW
                   </span>
                   <span className="badge bg-success-subtle text-success fw-bold rounded-pill" style={{ fontSize: '0.68rem' }}>
@@ -543,8 +603,8 @@ const MyJourney = () => {
                 <div className="d-flex align-items-center gap-3">
                   <div className="progress flex-grow-1" style={{ height: '6px', maxWidth: '240px', backgroundColor: '#334155' }}>
                     <div 
-                      className="progress-bar bg-info" 
-                      style={{ width: `${getSubModuleProgress(activeDrawerModule.sub_modules?.[0])}%` }}
+                      className="progress-bar" 
+                      style={{ width: `${getSubModuleProgress(activeDrawerModule.sub_modules?.[0])}%`, backgroundColor: '#eab308' }}
                     ></div>
                   </div>
                   <span className="text-secondary small font-monospace" style={{ fontSize: '0.75rem' }}>
@@ -567,16 +627,24 @@ const MyJourney = () => {
               return (
                 <div className="border-bottom px-4 py-2.5 d-flex gap-2" style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--card-border)' }}>
                   <button 
-                    className={`btn btn-sm fw-bold px-3.5 py-1.5 rounded-pill transition-all ${drawerTab === 'plan' ? 'btn-primary text-white shadow-xs' : 'btn-outline-secondary border-0 text-secondary'}`}
+                    className="btn btn-sm fw-bold px-3.5 py-1.5 rounded-pill transition-all border-0"
                     onClick={() => setDrawerTab('plan')}
-                    style={{ fontSize: '0.85rem' }}
+                    style={{ 
+                      fontSize: '0.85rem',
+                      backgroundColor: drawerTab === 'plan' ? '#eab308' : 'transparent',
+                      color: drawerTab === 'plan' ? '#0f172a' : 'var(--text-secondary, #94a3b8)'
+                    }}
                   >
                     <i className="bi bi-layers-fill me-1.5"></i> Course Plan ({activeDrawerModule.sub_modules?.length || 0})
                   </button>
                   <button 
-                    className={`btn btn-sm fw-bold px-3.5 py-1.5 rounded-pill transition-all ${drawerTab === 'cheatsheets' ? 'btn-primary text-white shadow-xs' : 'btn-outline-secondary border-0 text-secondary'}`}
+                    className="btn btn-sm fw-bold px-3.5 py-1.5 rounded-pill transition-all border-0"
                     onClick={() => setDrawerTab('cheatsheets')}
-                    style={{ fontSize: '0.85rem' }}
+                    style={{ 
+                      fontSize: '0.85rem',
+                      backgroundColor: drawerTab === 'cheatsheets' ? '#eab308' : 'transparent',
+                      color: drawerTab === 'cheatsheets' ? '#0f172a' : 'var(--text-secondary, #94a3b8)'
+                    }}
                   >
                     <i className="bi bi-file-earmark-code-fill me-1.5"></i> Cheat Sheets ({totalCheatSheets})
                   </button>
@@ -590,7 +658,9 @@ const MyJourney = () => {
               {drawerTab === 'plan' && (
                 <div className="d-flex flex-column gap-3">
                   {(!activeDrawerModule.sub_modules || activeDrawerModule.sub_modules.length === 0) ? (
-                    <div className="alert alert-light text-center py-4 border rounded-3">No topics published in this module yet.</div>
+                    <div className="alert alert-light text-center py-4 border rounded-3" style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--card-border)', color: 'var(--text-muted)' }}>
+                      No topics published in this module yet.
+                    </div>
                   ) : (
                     activeDrawerModule.sub_modules.map((subMod, sIdx) => {
                       const isSubOpen = Boolean(expandedSubModules[subMod.id]); // closed by default
@@ -605,18 +675,29 @@ const MyJourney = () => {
                             onClick={() => toggleSubModule(subMod.id)}
                             style={{ cursor: 'pointer', backgroundColor: 'var(--bg-card)' }}
                           >
-                            <div className="d-flex align-items-center gap-2">
-                              <span className="badge bg-secondary-subtle text-secondary font-monospace" style={{ fontSize: '9px' }}>TOPIC {sIdx + 1}</span>
+                            <div className="d-flex align-items-center gap-2.5">
+                              <span 
+                                className="badge font-monospace fw-bold px-2 py-1 rounded" 
+                                style={{ 
+                                  fontSize: '10px', 
+                                  letterSpacing: '0.5px',
+                                  backgroundColor: 'rgba(234, 179, 8, 0.15)', 
+                                  color: '#fbbf24', 
+                                  border: '1px solid rgba(234, 179, 8, 0.35)' 
+                                }}
+                              >
+                                TOPIC {sIdx + 1}
+                              </span>
                               <h6 className="fw-bold mb-0" style={{ fontSize: '0.92rem', color: 'var(--text-primary)' }}>{subMod.title}</h6>
                             </div>
-                            <i className={`bi ${isSubOpen ? 'bi-chevron-up' : 'bi-chevron-down'} text-secondary`}></i>
+                            <i className={`bi ${isSubOpen ? 'bi-chevron-up' : 'bi-chevron-down'}`} style={{ color: 'var(--text-secondary, #94a3b8)' }}></i>
                           </div>
 
                           {/* Sub-Module Timeline Topics */}
                           {isSubOpen && (
                             <div className="submodule-topics p-3 border-top d-flex flex-column gap-2.5" style={{ borderColor: 'var(--card-border)' }}>
                               {topics.length === 0 ? (
-                                <p className="text-muted small mb-0 italic py-1">No sessions added to this topic yet.</p>
+                                <p className="small mb-0 italic py-1" style={{ color: 'var(--text-muted, #94a3b8)' }}>No sessions added to this topic yet.</p>
                               ) : (
                                 topics.map((topic, tIdx) => {
                                   const completed = isTopicCompleted(topic.id);
@@ -640,7 +721,7 @@ const MyJourney = () => {
                                           {completed ? (
                                             <i className="bi bi-check-circle-fill text-success fs-5"></i>
                                           ) : (
-                                            <div className="rounded-circle border-2 border-secondary" style={{ width: '18px', height: '18px' }}></div>
+                                            <div className="rounded-circle border-2" style={{ width: '18px', height: '18px', borderColor: 'var(--card-border, #475569)', borderWidth: '2px', borderStyle: 'solid' }}></div>
                                           )}
                                         </div>
 
@@ -662,13 +743,13 @@ const MyJourney = () => {
                                           <h6 className="fw-semibold mb-0.5 text-truncate" style={{ fontSize: '0.88rem', color: 'var(--text-primary)' }}>
                                             {topic.title}
                                           </h6>
-                                          <span className="text-muted" style={{ fontSize: '0.7rem' }}>
+                                          <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary, #94a3b8)' }}>
                                             {topic.duration} • <span className="text-capitalize">{topic.topicType === 'live' ? 'Video' : topic.topicType === 'material' ? 'Cheat Sheet' : topic.topicType === 'assessment' ? 'Assessment' : 'Practice'}</span>
                                           </span>
                                         </div>
                                       </div>
 
-                                      <i className="bi bi-chevron-right text-muted flex-shrink-0" style={{ fontSize: '0.8rem' }}></i>
+                                      <i className="bi bi-chevron-right flex-shrink-0" style={{ fontSize: '0.8rem', color: 'var(--text-secondary, #94a3b8)' }}></i>
                                     </div>
                                   );
                                 })
@@ -690,13 +771,18 @@ const MyJourney = () => {
                   <div className="position-relative">
                     <input 
                       type="text" 
-                      className="form-control border-1 ps-3.5 pe-5 py-2 rounded-3 shadow-2xs text-dark"
-                      placeholder="Search Cheat Sheet"
+                      className="form-control border ps-3.5 pe-5 py-2 rounded-3 shadow-2xs"
+                      placeholder="Search Cheat Sheet..."
                       value={cheatSheetSearch}
                       onChange={(e) => setCheatSheetSearch(e.target.value)}
-                      style={{ fontSize: '0.88rem', backgroundColor: '#ffffff', borderColor: '#cbd5e1' }}
+                      style={{ 
+                        fontSize: '0.88rem', 
+                        backgroundColor: 'var(--bg-card)', 
+                        color: 'var(--text-primary)', 
+                        borderColor: 'var(--card-border)' 
+                      }}
                     />
-                    <i className="bi bi-search position-absolute text-muted" style={{ right: '15px', top: '50%', transform: 'translateY(-50%)', fontSize: '0.9rem' }}></i>
+                    <i className="bi bi-search position-absolute" style={{ right: '15px', top: '50%', transform: 'translateY(-50%)', fontSize: '0.9rem', color: 'var(--text-secondary, #94a3b8)' }}></i>
                   </div>
 
                   {(() => {
@@ -727,12 +813,12 @@ const MyJourney = () => {
                     }
 
                     if (sections.length === 0) {
-                      return <div className="alert alert-light text-center py-4 border rounded-3">No cheat sheets found.</div>;
+                      return <div className="alert alert-light text-center py-4 border rounded-3" style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--card-border)', color: 'var(--text-muted)' }}>No cheat sheets found.</div>;
                     }
 
                     return sections.map((sec, sIdx) => (
                       <div key={sIdx} className="cheat-sheet-group">
-                        <h6 className="fw-bold text-dark mb-3" style={{ fontSize: '0.92rem', color: '#334155' }}>
+                        <h6 className="fw-bold mb-3" style={{ fontSize: '0.92rem', color: 'var(--text-primary)' }}>
                           {sec.topicTitle}
                         </h6>
                         {/* 2-Column Grid */}
@@ -740,7 +826,7 @@ const MyJourney = () => {
                           {sec.materials.map((mat) => (
                             <div key={mat.id} className="col">
                               <div 
-                                className="card h-100 bg-white border rounded-3 p-3 shadow-2xs hover-shadow transition-all d-flex flex-row align-items-center gap-3"
+                                className="card h-100 border rounded-3 p-3 shadow-2xs hover-shadow transition-all d-flex flex-row align-items-center gap-3"
                                 onClick={(e) => {
                                   e.stopPropagation();
                                   setActiveDrawerModule(null);
@@ -748,16 +834,20 @@ const MyJourney = () => {
                                   const targetModuleId = mat.module_id || activeDrawerModule.id;
                                   navigate(`/course-detail/${targetCourseId}/${targetModuleId}/mat-${mat.id}`);
                                 }}
-                                style={{ cursor: 'pointer', borderColor: '#e2e8f0' }}
+                                style={{ 
+                                  cursor: 'pointer', 
+                                  backgroundColor: 'var(--bg-card)', 
+                                  borderColor: 'var(--card-border)' 
+                                }}
                               >
                                 <div 
                                   className="flex-shrink-0 d-flex align-items-center justify-content-center rounded-3" 
-                                  style={{ width: '42px', height: '42px', backgroundColor: '#f3e8ff' }}
+                                  style={{ width: '42px', height: '42px', backgroundColor: 'rgba(147, 51, 234, 0.15)' }}
                                 >
-                                  <i className="bi bi-book-fill fs-5" style={{ color: '#9333ea' }}></i>
+                                  <i className="bi bi-book-fill fs-5" style={{ color: '#c084fc' }}></i>
                                 </div>
                                 <div className="text-truncate">
-                                  <h6 className="fw-semibold text-dark mb-0 text-truncate" style={{ fontSize: '0.84rem', lineHeight: '1.35', color: '#1e293b' }} title={mat.title}>
+                                  <h6 className="fw-semibold mb-0 text-truncate" style={{ fontSize: '0.84rem', lineHeight: '1.35', color: 'var(--text-primary)' }} title={mat.title}>
                                     {mat.title}
                                   </h6>
                                 </div>

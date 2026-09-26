@@ -1554,7 +1554,7 @@ const verifyToken = (req, res, next) => {
   const authHeader = req.headers['authorization'];
   const token = authHeader && authHeader.split(' ')[1];
 
-  if (!token) {
+  if (!token || token === 'null' || token === 'undefined' || token === 'Bearer') {
     return res.status(401).json({ message: "Access denied. No token provided." });
   }
 
@@ -5373,11 +5373,11 @@ app.get('/api/admin/students', verifyToken, verifyAdmin, async (req, res) => {
         u.course_id, 
         c.title AS course_title,
         (SELECT COUNT(*) FROM live_classes WHERE course_id = u.course_id AND (status = 'completed' OR class_date < NOW())) AS total_classes,
-        (SELECT COUNT(*) FROM class_attendance WHERE user_id = u.id AND status = 'present') AS attended_classes
+        (SELECT COUNT(*) FROM class_attendance ca JOIN live_classes lc ON ca.class_id = lc.id WHERE ca.user_id = u.id AND ca.status = 'present' AND lc.course_id = u.course_id) AS attended_classes
        FROM users u 
        LEFT JOIN courses c ON u.course_id = c.id 
        WHERE u.role = 'student' 
-       ORDER BY u.created_at DESC`
+       ORDER BY u.id DESC`
     );
     res.json(result.rows);
   } catch (error) {
@@ -5424,6 +5424,41 @@ app.get('/api/admin/students/:id/attendance', verifyToken, verifyAdmin, async (r
   }
 });
 
+// Update student attendance status (Admin only)
+app.post('/api/admin/attendance/update', verifyToken, verifyAdmin, async (req, res) => {
+  try {
+    const { userId, classId, status } = req.body;
+    if (!userId || !classId || !status) {
+      return res.status(400).json({ message: "userId, classId, and status are required" });
+    }
+
+    const check = await pool.query(
+      "SELECT id FROM class_attendance WHERE user_id = $1 AND class_id = $2",
+      [userId, classId]
+    );
+
+    let record;
+    if (check.rows.length > 0) {
+      const updateRes = await pool.query(
+        "UPDATE class_attendance SET status = $1, marked_at = CASE WHEN $1 = 'present' THEN NOW() ELSE marked_at END WHERE user_id = $2 AND class_id = $3 RETURNING *",
+        [status, userId, classId]
+      );
+      record = updateRes.rows[0];
+    } else {
+      const insertRes = await pool.query(
+        "INSERT INTO class_attendance (user_id, class_id, status, joined_at, marked_at) VALUES ($1, $2, $3, NOW(), CASE WHEN $3 = 'present' THEN NOW() ELSE NULL END) RETURNING *",
+        [userId, classId, status]
+      );
+      record = insertRes.rows[0];
+    }
+
+    res.json({ message: "Attendance status updated successfully", record });
+  } catch (error) {
+    console.error("Admin update attendance error:", error);
+    res.status(500).json({ message: "Internal server error" });
+  }
+});
+
 // Create a new student (Admin only)
 app.post('/api/admin/students', verifyToken, verifyAdmin, async (req, res) => {
   try {
@@ -5460,6 +5495,62 @@ app.post('/api/admin/students', verifyToken, verifyAdmin, async (req, res) => {
 
   } catch (error) {
     console.error("Create student error:", error);
+    res.status(500).json({ message: "Internal server error" });
+  }
+});
+
+// Update student (Admin only)
+app.put('/api/admin/students/:id', verifyToken, verifyAdmin, async (req, res) => {
+  try {
+    const studentId = req.params.id;
+    const { name, email, password, course_id } = req.body;
+
+    const checkUser = await pool.query("SELECT * FROM users WHERE id = $1 AND role = 'student'", [studentId]);
+    if (checkUser.rows.length === 0) {
+      return res.status(404).json({ message: "Student not found" });
+    }
+
+    if (email) {
+      if (!validator.isEmail(email)) {
+        return res.status(400).json({ message: "Invalid email format" });
+      }
+      const existing = await pool.query("SELECT id FROM users WHERE email = $1 AND id != $2", [email.toLowerCase().trim(), studentId]);
+      if (existing.rows.length > 0) {
+        return res.status(400).json({ message: "Email is already registered to another account" });
+      }
+    }
+
+    let hashedPassword = null;
+    if (password && password.trim() !== '') {
+      if (password.length < 6) {
+        return res.status(400).json({ message: "Password must be at least 6 characters" });
+      }
+      hashedPassword = await bcrypt.hash(password, 10);
+    }
+
+    const updated = await pool.query(
+      `UPDATE users 
+       SET name = COALESCE($1, name),
+           email = COALESCE($2, email),
+           password = COALESCE($3, password),
+           course_id = $4
+       WHERE id = $5 AND role = 'student'
+       RETURNING id, name, email, role, rank, course_id, created_at`,
+      [
+        name || null,
+        email ? email.toLowerCase().trim() : null,
+        hashedPassword,
+        course_id !== undefined ? (course_id ? parseInt(course_id) : null) : checkUser.rows[0].course_id,
+        studentId
+      ]
+    );
+
+    res.json({
+      message: "Student details updated successfully",
+      student: updated.rows[0]
+    });
+  } catch (error) {
+    console.error("Update student error:", error);
     res.status(500).json({ message: "Internal server error" });
   }
 });

@@ -29,6 +29,7 @@ const Assessments = () => {
 
   const getHeaders = () => {
     const token = localStorage.getItem('token');
+    if (!token || token === 'null' || token === 'undefined') return {};
     return { headers: { Authorization: `Bearer ${token}` } };
   };
 
