@@ -1778,16 +1778,16 @@ def __run_custom(code_str, stdin_val):
                         style={{ userSelect: 'none' }}
                       >
                         <div className="text-truncate pe-2">
-                          <div className="fw-bold text-truncate" style={{ fontSize: '0.92rem', color: isExpanded ? '#ffffff' : '#f1f5f9' }}>
+                          <div className="fw-bold text-truncate" style={{ fontSize: '0.92rem', color: isExpanded ? '#0f172a' : '#f1f5f9' }}>
                             {subMod.title}
                           </div>
-                          <div className="d-flex align-items-center gap-1.5 mt-0.5" style={{ fontSize: '0.74rem', color: isExpanded ? 'rgba(255, 255, 255, 0.8)' : '#94a3b8' }}>
+                          <div className="d-flex align-items-center gap-1.5 mt-0.5" style={{ fontSize: '0.74rem', color: isExpanded ? 'rgba(15, 23, 42, 0.8)' : '#94a3b8' }}>
                             <i className="bi bi-clock" style={{ fontSize: '0.72rem' }}></i>
                             <span>{durationText}</span>
                           </div>
                         </div>
 
-                        <i className={`bi ${isExpanded ? 'bi-chevron-down text-white' : 'bi-chevron-right text-secondary'} fs-6 flex-shrink-0 transition-all`}></i>
+                        <i className={`bi ${isExpanded ? 'bi-chevron-down text-dark' : 'bi-chevron-right text-secondary'} fs-6 flex-shrink-0 transition-all`}></i>
                       </div>
 
                       {/* Timeline Sessions when Expanded */}
@@ -1822,8 +1822,8 @@ def __run_custom(code_str, stdin_val):
                                       {completed ? (
                                         <i className="bi bi-check-circle-fill text-success" style={{ fontSize: '16px', lineHeight: '1' }}></i>
                                       ) : isActive ? (
-                                        <div className="rounded-circle d-flex align-items-center justify-content-center" style={{ width: '14px', height: '14px', backgroundColor: '#0ea5e9', boxShadow: '0 0 0 2px rgba(14, 165, 233, 0.4)' }}>
-                                          <div className="rounded-circle bg-white" style={{ width: '4px', height: '4px' }}></div>
+                                        <div className="rounded-circle d-flex align-items-center justify-content-center" style={{ width: '14px', height: '14px', backgroundColor: '#facc15', boxShadow: '0 0 0 2px rgba(250, 204, 21, 0.4)' }}>
+                                          <div className="rounded-circle" style={{ width: '5px', height: '5px', backgroundColor: '#0f172a' }}></div>
                                         </div>
                                       ) : (
                                         <div className="rounded-circle" style={{ width: '10px', height: '10px', border: '2px solid #334155', backgroundColor: '#0f1a30' }}></div>
@@ -3610,7 +3610,8 @@ const styleRules = (
       background-color: rgba(255, 255, 255, 0.04);
     }
     .submodule-heading-bar.active-heading {
-      background: linear-gradient(135deg, #2b5cb8 0%, #1d4ed8 100%) !important;
+      background: linear-gradient(135deg, #facc15 0%, #eab308 100%) !important;
+      box-shadow: 0 4px 14px rgba(250, 204, 21, 0.25) !important;
     }
     .sidebar-timeline-line {
       position: absolute;
@@ -3618,7 +3619,7 @@ const styleRules = (
       bottom: 18px;
       left: 23px;
       width: 2px;
-      background-color: #1e3a8a;
+      background-color: rgba(250, 204, 21, 0.25);
       z-index: 1;
     }
     .player-sidebar ::-webkit-scrollbar {
@@ -3644,16 +3645,16 @@ const styleRules = (
       background-color: rgba(255, 255, 255, 0.04) !important;
     }
     .player-sidebar-item.active {
-      background: #162648 !important;
-      border: 1px solid rgba(59, 130, 246, 0.25) !important;
-      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15) !important;
+      background: rgba(250, 204, 21, 0.12) !important;
+      border: 1px solid rgba(250, 204, 21, 0.4) !important;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2) !important;
     }
     .player-sidebar-item.active .topic-item-title {
-      color: #ffffff !important;
+      color: #facc15 !important;
       font-weight: 700 !important;
     }
     .player-sidebar-item.active .topic-type-icon {
-      color: #ffffff !important;
+      color: #facc15 !important;
     }
     
     /* Content reader styles */

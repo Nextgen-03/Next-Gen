@@ -14,6 +14,22 @@ import Students from './pages/Students';
 import Settings from './pages/Settings';
 import Placements from './pages/Placements';
 
+// Helper to check if JWT token is expired
+const isTokenExpired = (token) => {
+  if (!token) return true;
+  try {
+    const payloadBase64 = token.split('.')[1];
+    if (!payloadBase64) return true;
+    const decoded = JSON.parse(atob(payloadBase64));
+    if (decoded.exp && decoded.exp * 1000 < Date.now()) {
+      return true;
+    }
+    return false;
+  } catch (e) {
+    return false;
+  }
+};
+
 // Layout wrapper that guards access and limits layout rendering to authenticated admins
 const ProtectedLayout = () => {
   const token = localStorage.getItem('admin_token');
@@ -31,11 +47,11 @@ const ProtectedLayout = () => {
     }
   }
 
-  if (!isAdmin) {
+  if (!isAdmin || isTokenExpired(token)) {
     // Clear potentially invalid token/user state
     localStorage.removeItem('admin_token');
     localStorage.removeItem('admin_user');
-    return <Navigate to="/login" replace />;
+    return <Navigate to="/login?expired=1" replace />;
   }
 
   return (

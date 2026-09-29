@@ -1612,7 +1612,7 @@ app.post('/api/auth/register', async (req, res) => {
     const token = jwt.sign(
       { id: newUser.rows[0].id, role: newUser.rows[0].role },
       JWT_SECRET,
-      { expiresIn: '7d' }
+      { expiresIn: '30d' }
     );
 
     res.status(201).json({
@@ -1656,7 +1656,7 @@ app.post('/api/auth/login', async (req, res) => {
     const token = jwt.sign(
       { id: user.id, role: user.role },
       JWT_SECRET,
-      { expiresIn: '7d' }
+      { expiresIn: '30d' }
     );
 
     res.json({

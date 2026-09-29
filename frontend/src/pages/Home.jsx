@@ -19,9 +19,12 @@ const Home = () => {
   const [courses, setCourses] = useState([]);
   const [enrolledCourseProgress, setEnrolledCourseProgress] = useState(0);
   const [reviewsList, setReviewsList] = useState([]);
-  const [liveClass, setLiveClass] = useState(null);
-  const [liveClassStatus, setLiveClassStatus] = useState('upcoming'); // 'upcoming' | 'live'
-  const [timeRemaining, setTimeRemaining] = useState('');
+  const [yesterdayClass, setYesterdayClass] = useState(null);
+  const [todayClass, setTodayClass] = useState(null);
+  const [upcomingClass, setUpcomingClass] = useState(null);
+  const [todayLiveStatus, setTodayLiveStatus] = useState('upcoming'); // 'upcoming' | 'live'
+  const [timeRemainingToday, setTimeRemainingToday] = useState('');
+  const [timeRemainingUpcoming, setTimeRemainingUpcoming] = useState('');
   
   // Custom access modal state
   const [accessModal, setAccessModal] = useState({
@@ -67,27 +70,106 @@ const Home = () => {
         classes = res.data || [];
       }
       
-      // Filter out classes that ended (older than 2 hours) or are completed
-      const activeClasses = classes.filter(lc => {
-        if (lc.status === 'completed') return false;
-        const classTime = new Date(lc.class_date).getTime();
-        const twoHours = 2 * 60 * 60 * 1000;
-        return classTime + twoHours > Date.now();
+      const now = Date.now();
+      const twoHours = 2 * 60 * 60 * 1000;
+      const todayStart = new Date();
+      todayStart.setHours(0, 0, 0, 0);
+      const todayEnd = new Date();
+      todayEnd.setHours(23, 59, 59, 999);
+
+      // 1. Explicitly Completed classes from Admin Panel (sorted by latest ID/creation)
+      const explicitlyCompleted = classes.filter(c => c.status === 'completed');
+      explicitlyCompleted.sort((a, b) => (b.id || 0) - (a.id || 0));
+
+      // Past classes by time (older than now + 2 hours)
+      const pastByTime = classes.filter(c => new Date(c.class_date).getTime() + twoHours < now && c.status !== 'completed');
+      pastByTime.sort((a, b) => new Date(b.class_date) - new Date(a.class_date));
+
+      let yClass = explicitlyCompleted.length > 0 ? explicitlyCompleted[0] : (pastByTime.length > 0 ? pastByTime[0] : null);
+
+      // 2. Active or upcoming classes
+      const futureList = classes.filter(c => {
+        const cTime = new Date(c.class_date).getTime();
+        return c.status !== 'completed' && cTime + twoHours >= now;
+      });
+      // Sort upcoming classes ascending by date (nearest first)
+      futureList.sort((a, b) => new Date(a.class_date) - new Date(b.class_date));
+
+      // Find Today's class (or currently live)
+      const todayMatches = futureList.filter(c => {
+        const cTime = new Date(c.class_date).getTime();
+        return (cTime >= todayStart.getTime() && cTime <= todayEnd.getTime()) || (now >= cTime && now <= cTime + twoHours);
       });
 
-      // Sort by class_date ascending
-      activeClasses.sort((a, b) => new Date(a.class_date) - new Date(b.class_date));
-
-      if (activeClasses.length > 0) {
-        setLiveClass(activeClasses[0]);
-      } else if (classes.length > 0) {
-        setLiveClass(classes[0]);
-      } else {
-        setLiveClass(null);
+      let tClass = todayMatches.length > 0 ? todayMatches[0] : (futureList.length > 0 ? futureList[0] : null);
+      let uClass = null;
+      if (tClass) {
+        uClass = futureList.find(c => c.id !== tClass.id) || null;
+      } else if (futureList.length > 1) {
+        uClass = futureList[1];
       }
+
+      // Quality sample fallbacks so the 3 square cards are rich & interactive
+      if (!yClass) {
+        yClass = {
+          id: 'prev-1',
+          title: 'Sequence of Instructions',
+          class_date: new Date(now - 24 * 60 * 60 * 1000).toISOString(),
+          status: 'completed',
+          recording_link: '#',
+          isSample: true
+        };
+      }
+
+      if (!tClass) {
+        tClass = {
+          id: 'today-1',
+          title: 'Live AI Masterclass: Building Autonomous Agents & LLMs',
+          class_date: new Date(now + 4 * 60 * 60 * 1000).toISOString(),
+          status: 'upcoming',
+          meeting_link: 'https://meet.google.com',
+          isSample: true
+        };
+      }
+
+      if (!uClass) {
+        uClass = {
+          id: 'up-1',
+          title: 'Introduction to CSS | Part 1',
+          class_date: new Date(now + 3 * 24 * 60 * 60 * 1000).toISOString(),
+          status: 'upcoming',
+          meeting_link: 'https://meet.google.com',
+          isSample: true
+        };
+      }
+
+      setYesterdayClass(yClass);
+      setTodayClass(tClass);
+      setUpcomingClass(uClass);
     } catch (err) {
       console.error('Error fetching live classes for homepage:', err);
-      setLiveClass(null);
+      // Fallback cards
+      setYesterdayClass({
+        id: 'prev-1',
+        title: 'Sequence of Instructions',
+        class_date: new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString(),
+        status: 'completed',
+        recording_link: '#'
+      });
+      setTodayClass({
+        id: 'today-1',
+        title: 'Live AI Masterclass: Building Autonomous Agents & LLMs',
+        class_date: new Date(Date.now() + 4 * 60 * 60 * 1000).toISOString(),
+        status: 'upcoming',
+        meeting_link: 'https://meet.google.com'
+      });
+      setUpcomingClass({
+        id: 'up-1',
+        title: 'Introduction to CSS | Part 1',
+        class_date: new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString(),
+        status: 'upcoming',
+        meeting_link: 'https://meet.google.com'
+      });
     }
   };
 
@@ -231,48 +313,57 @@ const Home = () => {
   }, []);
 
   useEffect(() => {
-    if (!liveClass) return;
-
-    const updateStatus = () => {
+    const updateCountdown = () => {
       const now = Date.now();
-      const classTime = new Date(liveClass.class_date).getTime();
       const twoHours = 2 * 60 * 60 * 1000;
 
-      if (now >= classTime && now <= classTime + twoHours) {
-        setLiveClassStatus('live');
-        setTimeRemaining('');
-      } else if (now < classTime) {
-        setLiveClassStatus('upcoming');
-        
-        // Calculate remaining time
-        const diffMs = classTime - now;
-        const diffHrs = Math.floor(diffMs / (1000 * 60 * 60));
-        const diffMins = Math.floor((diffMs % (1000 * 60 * 60)) / (1000 * 60));
-        const diffSecs = Math.floor((diffMs % (1000 * 60)) / 1000);
-
-        if (diffHrs > 24) {
-          const days = Math.floor(diffHrs / 24);
-          setTimeRemaining(`Starts in ${days}d ${diffHrs % 24}h`);
-        } else if (diffHrs > 0) {
-          setTimeRemaining(`Starts in ${diffHrs}h ${diffMins}m`);
+      if (todayClass?.class_date) {
+        const classTime = new Date(todayClass.class_date).getTime();
+        if (now >= classTime && now <= classTime + twoHours) {
+          setTodayLiveStatus('live');
+          setTimeRemainingToday('');
+        } else if (now < classTime) {
+          setTodayLiveStatus('upcoming');
+          const diffMs = classTime - now;
+          const diffHrs = Math.floor(diffMs / (1000 * 60 * 60));
+          const diffMins = Math.floor((diffMs % (1000 * 60 * 60)) / (1000 * 60));
+          const diffSecs = Math.floor((diffMs % (1000 * 60)) / 1000);
+          if (diffHrs > 24) {
+            setTimeRemainingToday(`Starts in ${Math.floor(diffHrs / 24)}d ${diffHrs % 24}h`);
+          } else if (diffHrs > 0) {
+            setTimeRemainingToday(`Starts in ${diffHrs}h ${diffMins}m`);
+          } else {
+            setTimeRemainingToday(`Starts in ${diffMins}m ${diffSecs}s`);
+          }
         } else {
-          setTimeRemaining(`Starts in ${diffMins}m ${diffSecs}s`);
+          setTodayLiveStatus('completed');
+          setTimeRemainingToday('');
         }
-      } else {
-        // Older than 2 hours - reload
-        const currentUser = JSON.parse(localStorage.getItem('user') || '{}');
-        if (currentUser && currentUser.course_id) {
-          fetchLiveClasses(currentUser.course_id);
+      }
+
+      if (upcomingClass?.class_date) {
+        const upTime = new Date(upcomingClass.class_date).getTime();
+        if (upTime > now) {
+          const diffMs = upTime - now;
+          const diffHrs = Math.floor(diffMs / (1000 * 60 * 60));
+          const diffMins = Math.floor((diffMs % (1000 * 60 * 60)) / (1000 * 60));
+          if (diffHrs > 24) {
+            setTimeRemainingUpcoming(`Starts in ${Math.floor(diffHrs / 24)}d ${diffHrs % 24}h`);
+          } else if (diffHrs > 0) {
+            setTimeRemainingUpcoming(`Starts in ${diffHrs}h ${diffMins}m`);
+          } else {
+            setTimeRemainingUpcoming(`Starts in ${diffMins}m`);
+          }
         } else {
-          fetchLiveClasses();
+          setTimeRemainingUpcoming('');
         }
       }
     };
 
-    updateStatus();
-    const interval = setInterval(updateStatus, 1000);
+    updateCountdown();
+    const interval = setInterval(updateCountdown, 1000);
     return () => clearInterval(interval);
-  }, [liveClass]);
+  }, [todayClass, upcomingClass]);
 
   useEffect(() => {
     const handleAuthChange = () => {
@@ -286,6 +377,31 @@ const Home = () => {
     window.addEventListener('authChange', handleAuthChange);
     return () => window.removeEventListener('authChange', handleAuthChange);
   }, []);
+
+  const handleOpenClass = (cls) => {
+    if (!cls) return;
+    if (cls.recording_link && cls.recording_link !== '#' && cls.recording_link.startsWith('http')) {
+      window.open(cls.recording_link, '_blank');
+      return;
+    }
+    if (!user) {
+      navigate('/login');
+      return;
+    }
+    if (cls.meeting_link && todayLiveStatus === 'live' && cls.id === todayClass?.id) {
+      if (cls.course_id && cls.module_id) {
+        navigate(`/course-detail/${cls.course_id}/${cls.module_id}/live-${cls.id}`);
+      } else {
+        window.open(cls.meeting_link, '_blank');
+      }
+      return;
+    }
+    if (cls.course_id && cls.module_id) {
+      navigate(`/course-detail/${cls.course_id}/${cls.module_id}/live-${cls.id}`);
+    } else {
+      navigate('/my-journey');
+    }
+  };
 
   const handleExploreTrack = (course) => {
     if (!user) {
@@ -353,6 +469,76 @@ const Home = () => {
           opacity: 0.9;
         }
 
+        /* Square Box Classes Styling with subtle dark/rich tone, attractive shape & refined shadow */
+        .class-box-card {
+          border-radius: 22px;
+          transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+          display: flex;
+          flex-direction: column;
+          justify-content: space-between;
+          height: 100%;
+          min-height: 250px;
+          position: relative;
+          overflow: hidden;
+          background: var(--bg-card);
+          border: 1px solid var(--card-border);
+          box-shadow: 0 4px 18px -3px var(--shadow-color);
+        }
+
+        [data-theme='light'] .class-box-card {
+          background: linear-gradient(145deg, #f8fafc 0%, #f1f5f9 100%) !important;
+          border: 1px solid #cbd5e1 !important;
+          box-shadow: 0 6px 22px -4px rgba(15, 23, 42, 0.08), 0 2px 6px -1px rgba(15, 23, 42, 0.04) !important;
+        }
+
+        [data-theme='dark'] .class-box-card {
+          background: linear-gradient(145deg, #1e293b 0%, #0f172a 100%) !important;
+          border: 1px solid rgba(255, 255, 255, 0.1) !important;
+          box-shadow: 0 8px 26px -4px rgba(0, 0, 0, 0.5) !important;
+        }
+
+        .class-box-card:hover {
+          transform: translateY(-4px);
+        }
+
+        [data-theme='light'] .class-box-card:hover {
+          box-shadow: 0 14px 30px -4px rgba(15, 23, 42, 0.14) !important;
+        }
+
+        [data-theme='dark'] .class-box-card:hover {
+          box-shadow: 0 16px 36px -4px rgba(0, 0, 0, 0.65) !important;
+        }
+
+        .class-box-yesterday {
+          border-top: 4px solid #10b981 !important;
+        }
+
+        .class-box-today {
+          border-top: 4px solid #f59e0b !important;
+        }
+
+        .class-box-today-glow {
+          border-top: 4px solid #f59e0b !important;
+          box-shadow: 0 8px 26px -2px rgba(245, 158, 11, 0.18), 0 4px 14px -3px var(--shadow-color) !important;
+        }
+
+        .class-box-live-glow {
+          border: 2px solid #ef4444 !important;
+          border-top: 4px solid #ef4444 !important;
+          box-shadow: 0 10px 30px rgba(239, 68, 68, 0.22) !important;
+        }
+
+        .class-box-upcoming {
+          border-top: 4px solid #3b82f6 !important;
+        }
+
+        .text-truncate-2 {
+          display: -webkit-box;
+          -webkit-line-clamp: 2;
+          -webkit-box-orient: vertical;
+          overflow: hidden;
+        }
+
         /* Marquee styles */
         .reviews-marquee-container {
           overflow: hidden;
@@ -397,21 +583,9 @@ const Home = () => {
               <h1 className="display-5 fw-extrabold mb-2 text-dark" style={{ fontWeight: 800 }}>
                 Welcome Back, {user ? user.name : 'NextGenian'}! 👋
               </h1>
-              <p className="lead text-secondary mb-3" style={{ fontSize: '1.05rem', maxWidth: '580px', fontWeight: 500, lineHeight: 1.6 }}>
+              <p className="lead text-secondary mb-0" style={{ fontSize: '1.05rem', maxWidth: '580px', fontWeight: 500, lineHeight: 1.6 }}>
                 Ready to level up your GenAI skills today? Let's pick up right where you left off.
               </p>
-              
-              <div className="d-inline-flex align-items-center gap-2.5 px-3.5 py-2 rounded-pill mt-2 shadow-sm" style={{
-                background: 'var(--bg-card)',
-                border: '1px solid var(--card-border)'
-              }}>
-                <div className="d-flex align-items-center justify-content-center rounded-circle" style={{ width: '26px', height: '26px', background: 'rgba(250, 204, 21, 0.22)', color: 'var(--primary-text-accent)' }}>
-                  <i className="bi bi-clock-history fs-6"></i>
-                </div>
-                <span className="small fw-semibold text-dark">
-                  Next up: <span className="fw-bold" style={{ color: 'var(--primary-text-accent)' }}>Building Your First AI Agent</span> <span className="text-muted ms-1">(2 hours remaining)</span>
-                </span>
-              </div>
             </div>
             
             <div className="col-md-4 d-flex justify-content-center">
@@ -458,90 +632,243 @@ const Home = () => {
       {/* Container for main content */}
       <div className="container py-3 mb-5 pb-5">
         
-        {/* Dynamic Live Class Alert */}
-        {liveClass && (
-          <div className="mb-5">
-            <div className={`card rounded-4 overflow-hidden ${liveClassStatus === 'live' ? 'live-glow-card' : 'upcoming-glow-card'}`} style={{
-              background: 'var(--bg-card)',
-              border: '1px solid var(--card-border)',
-              boxShadow: '0 8px 30px -10px var(--shadow-color)',
-              transition: 'all 0.35s ease'
-            }}>
-              <div className="card-body p-4 p-md-4.5">
-                <div className="row align-items-center g-4 text-center text-md-start">
-                  <div className="col-md-8">
-                    <div className="d-flex flex-wrap align-items-center justify-content-center justify-content-md-start gap-2 mb-3">
-                      {liveClassStatus === 'live' ? (
-                        <span className="badge bg-danger rounded-pill px-3 py-1.5 d-inline-flex align-items-center gap-1.5 text-white shadow-sm" style={{ fontSize: '0.8rem', fontWeight: '700', animation: 'badgePulse 1.5s infinite' }}>
-                          <span className="rounded-circle bg-white" style={{ width: '8px', height: '8px', display: 'inline-block' }}></span>
+        {/* Class Boxes Grid: Yesterday's, Today's & Upcoming Classes in Attractive Square Boxes */}
+        <div className="mb-5">
+          <div className="row g-3 g-lg-4">
+            
+            {/* 1. Yesterday's / Completed Class Box */}
+            {yesterdayClass && (
+              <div className="col-lg-4 col-md-6">
+                <div className="class-box-card class-box-yesterday p-4">
+                  <div>
+                    <div className="d-flex align-items-center justify-content-between gap-2 mb-3">
+                      <span className="badge rounded-pill px-2.5 py-1 d-inline-flex align-items-center gap-1.5" style={{ 
+                        background: 'rgba(16, 185, 129, 0.15)', 
+                        color: '#059669', 
+                        border: '1px solid rgba(16, 185, 129, 0.3)', 
+                        fontSize: '11px', 
+                        fontWeight: '700' 
+                      }}>
+                        <i className="bi bi-check-circle-fill"></i>
+                        COMPLETED
+                      </span>
+                      <span className="small text-muted fw-semibold" style={{ fontSize: '11.5px' }}>
+                        <i className="bi bi-calendar-check me-1 text-emerald"></i>
+                        {yesterdayClass.class_date ? (
+                          new Date(yesterdayClass.class_date).toLocaleDateString(undefined, { month: 'numeric', day: 'numeric', year: 'numeric' }) + ', ' + new Date(yesterdayClass.class_date).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit', hour12: true })
+                        ) : 'Yesterday'}
+                      </span>
+                    </div>
+
+                    <div className="d-flex align-items-start gap-3 mb-3">
+                      <div className="rounded-4 d-flex align-items-center justify-content-center flex-shrink-0 shadow-sm" style={{ 
+                        width: '44px', 
+                        height: '44px', 
+                        background: 'rgba(16, 185, 129, 0.15)', 
+                        color: '#059669' 
+                      }}>
+                        <i className="bi bi-play-circle-fill fs-5"></i>
+                      </div>
+                      <div className="flex-grow-1 min-w-0">
+                        <span className="text-secondary text-uppercase fw-bold d-block mb-0.5" style={{ fontSize: '10.5px', letterSpacing: '0.05em' }}>Yesterday's Class</span>
+                        <h6 className="fw-bold mb-0 text-dark text-truncate-2" style={{ letterSpacing: '-0.01em', lineHeight: 1.35, fontSize: '1rem' }}>
+                          {yesterdayClass.title}
+                        </h6>
+                      </div>
+                    </div>
+
+                    <div className="d-flex flex-wrap align-items-center gap-1.5 mb-3">
+                      <span className="badge rounded-pill px-2.5 py-1 small fw-semibold" style={{ background: 'var(--bg-color)', border: '1px solid var(--card-border)', color: 'var(--text-secondary)', fontSize: '11px' }}>
+                        <i className="bi bi-film me-1" style={{ color: '#059669' }}></i>
+                        Recording Ready
+                      </span>
+                      <span className="badge rounded-pill px-2.5 py-1 small fw-semibold" style={{ background: 'var(--bg-color)', border: '1px solid var(--card-border)', color: 'var(--text-secondary)', fontSize: '11px' }}>
+                        <i className="bi bi-file-earmark-text me-1 text-primary"></i>
+                        Notes & PPT
+                      </span>
+                    </div>
+                  </div>
+
+                  <button 
+                    className="btn btn-outline-dark btn-sm rounded-pill w-100 fw-semibold d-flex align-items-center justify-content-center gap-1.5 py-2 mt-2 shadow-sm"
+                    onClick={() => handleOpenClass(yesterdayClass)}
+                    style={{ borderColor: 'var(--card-border)' }}
+                  >
+                    <i className="bi bi-play-fill fs-6 text-emerald"></i>
+                    <span>Watch Recording</span>
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* 2. Today's Live / Scheduled Class Box */}
+            {todayClass && (
+              <div className="col-lg-4 col-md-6">
+                <div className={`class-box-card class-box-today p-4 ${todayLiveStatus === 'live' ? 'class-box-live-glow' : 'class-box-today-glow'}`}>
+                  <div>
+                    <div className="d-flex align-items-center justify-content-between gap-2 mb-3">
+                      {todayLiveStatus === 'live' ? (
+                        <span className="badge bg-danger rounded-pill px-2.5 py-1 d-inline-flex align-items-center gap-1.5 text-white shadow-sm" style={{ fontSize: '11px', fontWeight: '700', animation: 'badgePulse 1.5s infinite' }}>
+                          <span className="rounded-circle bg-white" style={{ width: '6px', height: '6px', display: 'inline-block' }}></span>
                           LIVE NOW
                         </span>
                       ) : (
-                        <span className="badge rounded-pill px-3 py-1.5 fw-bold d-inline-flex align-items-center gap-1.5 shadow-sm" style={{ background: '#facc15', color: '#0f172a', fontSize: '0.78rem' }}>
+                        <span className="badge rounded-pill px-2.5 py-1 fw-bold d-inline-flex align-items-center gap-1.5 shadow-sm" style={{ background: '#facc15', color: '#0f172a', fontSize: '11px' }}>
                           <i className="bi bi-broadcast"></i>
-                          UPCOMING LIVE CLASS
+                          TODAY'S CLASS
                         </span>
                       )}
-                      <span className="badge bg-light text-dark rounded-pill px-3 py-1.5 fw-semibold d-inline-flex align-items-center gap-1.5 border" style={{ fontSize: '0.8rem', borderColor: 'var(--card-border)' }}>
-                        <i className="bi bi-calendar-event text-primary"></i>
-                        <span>{new Date(liveClass.class_date).toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' })}</span>
+                      <span className="small text-muted fw-semibold" style={{ fontSize: '11.5px' }}>
+                        <i className="bi bi-clock-history me-1"></i>
+                        {todayClass.class_date ? (
+                          'Today, ' + new Date(todayClass.class_date).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit', hour12: true })
+                        ) : 'Today'}
                       </span>
                     </div>
-                    
-                    <h3 className="fw-bold mb-2.5 text-dark" style={{ letterSpacing: '-0.025em', fontSize: '1.45rem' }}>
-                      {liveClass.title && !liveClass.title.toLowerCase().includes('banner section') 
-                        ? liveClass.title 
-                        : 'Live AI Masterclass: Building Autonomous Agents & LLMs'}
-                    </h3>
-                    
-                    <div className="d-flex flex-wrap align-items-center justify-content-center justify-content-md-start gap-2.5 mt-1">
-                      <span className="d-inline-flex align-items-center gap-1.5 px-3 py-1 rounded-pill small fw-semibold text-dark border" style={{ background: 'var(--bg-color)', borderColor: 'var(--card-border)' }}>
-                        <i className="bi bi-clock-fill" style={{ color: 'var(--primary-text-accent)' }}></i>
-                        <span>{new Date(liveClass.class_date).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}</span>
+
+                    <div className="d-flex align-items-start gap-3 mb-3">
+                      <div className="rounded-4 d-flex align-items-center justify-content-center flex-shrink-0 shadow-sm" style={{ 
+                        width: '44px', 
+                        height: '44px', 
+                        background: todayLiveStatus === 'live' ? 'rgba(239, 68, 68, 0.15)' : 'rgba(250, 204, 21, 0.25)', 
+                        color: todayLiveStatus === 'live' ? '#ef4444' : '#b45309' 
+                      }}>
+                        <i className={`bi ${todayLiveStatus === 'live' ? 'bi-camera-video-fill' : 'bi-lightning-charge-fill'} fs-5`}></i>
+                      </div>
+                      <div className="flex-grow-1 min-w-0">
+                        <span className="text-secondary text-uppercase fw-bold d-block mb-0.5" style={{ fontSize: '10.5px', letterSpacing: '0.05em' }}>Active Session</span>
+                        <h6 className="fw-bold mb-0 text-dark text-truncate-2" style={{ letterSpacing: '-0.01em', lineHeight: 1.35, fontSize: '1rem' }}>
+                          {todayClass.title && !todayClass.title.toLowerCase().includes('banner section') 
+                            ? todayClass.title 
+                            : 'Live AI Masterclass: Building Autonomous Agents'}
+                        </h6>
+                      </div>
+                    </div>
+
+                    <div className="d-flex flex-wrap align-items-center gap-1.5 mb-3">
+                      <span className="badge rounded-pill px-2.5 py-1 small fw-semibold" style={{ background: 'var(--bg-color)', border: '1px solid var(--card-border)', color: 'var(--text-primary)', fontSize: '11px' }}>
+                        <i className="bi bi-clock-fill me-1" style={{ color: '#d97706' }}></i>
+                        {new Date(todayClass.class_date).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit', hour12: true })}
                       </span>
-                      {liveClassStatus === 'upcoming' && timeRemaining && (
-                        <span className="d-inline-flex align-items-center gap-1.5 px-3 py-1 rounded-pill small fw-bold" style={{ 
-                          background: 'rgba(250, 204, 21, 0.18)', 
-                          color: 'var(--primary-text-accent)',
-                          border: '1px solid rgba(250, 204, 21, 0.4)' 
+                      {todayLiveStatus === 'upcoming' && timeRemainingToday && (
+                        <span className="badge rounded-pill px-2.5 py-1 small fw-bold" style={{ 
+                          background: 'rgba(250, 204, 21, 0.22)', 
+                          color: '#92400e', 
+                          border: '1px solid rgba(250, 204, 21, 0.5)',
+                          fontSize: '11px'
                         }}>
-                          <i className="bi bi-hourglass-split"></i>
-                          <span>{timeRemaining}</span>
+                          <i className="bi bi-hourglass-split me-1"></i>
+                          {timeRemainingToday}
                         </span>
                       )}
                     </div>
                   </div>
-                  
-                  <div className="col-md-4 text-center text-md-end">
-                    {liveClassStatus === 'live' ? (
-                      <button 
-                        onClick={() => navigate(`/course-detail/${liveClass.course_id}/${liveClass.module_id}/live-${liveClass.id}`)}
-                        className="btn btn-live-pulse btn-lg px-4 py-2.5 rounded-pill fw-bold text-white d-inline-flex align-items-center gap-2 shadow"
-                      >
-                        <i className="bi bi-camera-video-fill"></i>
-                        <span>Join Live Class Now</span>
-                      </button>
-                    ) : (
-                      <button 
-                        disabled 
-                        className="btn px-4 py-2.5 rounded-pill fw-bold d-inline-flex align-items-center gap-2"
-                        style={{ 
-                          cursor: 'not-allowed', 
-                          background: 'var(--bg-color)',
-                          border: '1px solid var(--card-border)',
-                          color: 'var(--text-secondary)'
-                        }}
-                      >
-                        <i className="bi bi-lock-fill small text-muted"></i>
-                        <span>Link Unlocks at {new Date(liveClass.class_date).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}</span>
-                      </button>
-                    )}
-                  </div>
+
+                  {todayLiveStatus === 'live' ? (
+                    <button 
+                      onClick={() => handleOpenClass(todayClass)}
+                      className="btn btn-live-pulse btn-sm rounded-pill w-100 fw-bold text-white d-flex align-items-center justify-content-center gap-1.5 py-2 mt-2 shadow-sm"
+                    >
+                      <i className="bi bi-camera-video-fill"></i>
+                      <span>Join Live Class Now</span>
+                    </button>
+                  ) : (
+                    <button 
+                      disabled 
+                      className="btn btn-sm rounded-pill w-100 fw-semibold d-flex align-items-center justify-content-center gap-1.5 py-2 mt-2"
+                      style={{ 
+                        cursor: 'not-allowed', 
+                        background: 'var(--bg-color)',
+                        border: '1px solid var(--card-border)',
+                        color: 'var(--text-secondary)'
+                      }}
+                    >
+                      <i className="bi bi-lock-fill small text-muted"></i>
+                      <span>Unlocks at {new Date(todayClass.class_date).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit', hour12: true })}</span>
+                    </button>
+                  )}
                 </div>
               </div>
-            </div>
+            )}
+
+            {/* 3. Upcoming Class Box */}
+            {upcomingClass && (
+              <div className="col-lg-4 col-md-6">
+                <div className="class-box-card class-box-upcoming p-4">
+                  <div>
+                    <div className="d-flex align-items-center justify-content-between gap-2 mb-3">
+                      <span className="badge rounded-pill px-2.5 py-1 fw-bold d-inline-flex align-items-center gap-1.5" style={{ 
+                        background: 'rgba(59, 130, 246, 0.15)', 
+                        color: '#1d4ed8', 
+                        border: '1px solid rgba(59, 130, 246, 0.3)', 
+                        fontSize: '11px' 
+                      }}>
+                        <i className="bi bi-calendar2-week-fill"></i>
+                        UPCOMING
+                      </span>
+                      <span className="small text-muted fw-semibold" style={{ fontSize: '11.5px' }}>
+                        <i className="bi bi-calendar-event me-1 text-primary"></i>
+                        {upcomingClass.class_date ? (
+                          new Date(upcomingClass.class_date).toLocaleDateString(undefined, { month: 'numeric', day: 'numeric', year: 'numeric' }) + ', ' + new Date(upcomingClass.class_date).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit', hour12: true })
+                        ) : 'Upcoming'}
+                      </span>
+                    </div>
+
+                    <div className="d-flex align-items-start gap-3 mb-3">
+                      <div className="rounded-4 d-flex align-items-center justify-content-center flex-shrink-0 shadow-sm" style={{ 
+                        width: '44px', 
+                        height: '44px', 
+                        background: 'rgba(59, 130, 246, 0.15)', 
+                        color: '#2563eb' 
+                      }}>
+                        <i className="bi bi-rocket-takeoff-fill fs-5"></i>
+                      </div>
+                      <div className="flex-grow-1 min-w-0">
+                        <span className="text-secondary text-uppercase fw-bold d-block mb-0.5" style={{ fontSize: '10.5px', letterSpacing: '0.05em' }}>Next Live Class</span>
+                        <h6 className="fw-bold mb-0 text-dark text-truncate-2" style={{ letterSpacing: '-0.01em', lineHeight: 1.35, fontSize: '1rem' }}>
+                          {upcomingClass.title}
+                        </h6>
+                      </div>
+                    </div>
+
+                    <div className="d-flex flex-wrap align-items-center gap-1.5 mb-3">
+                      <span className="badge rounded-pill px-2.5 py-1 small fw-semibold" style={{ background: 'var(--bg-color)', border: '1px solid var(--card-border)', color: 'var(--text-primary)', fontSize: '11px' }}>
+                        <i className="bi bi-clock-fill me-1" style={{ color: '#2563eb' }}></i>
+                        {new Date(upcomingClass.class_date).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit', hour12: true })}
+                      </span>
+                      {timeRemainingUpcoming && (
+                        <span className="badge rounded-pill px-2.5 py-1 small fw-semibold" style={{ 
+                          background: 'rgba(59, 130, 246, 0.15)', 
+                          color: '#1d4ed8', 
+                          border: '1px solid rgba(59, 130, 246, 0.3)',
+                          fontSize: '11px'
+                        }}>
+                          <i className="bi bi-hourglass-split me-1"></i>
+                          {timeRemainingUpcoming}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  <button 
+                    disabled 
+                    className="btn btn-sm rounded-pill w-100 fw-semibold d-flex align-items-center justify-content-center gap-1.5 py-2 mt-2 shadow-sm"
+                    style={{ 
+                      cursor: 'not-allowed', 
+                      background: 'var(--bg-color)',
+                      border: '1px solid var(--card-border)',
+                      color: 'var(--text-secondary)'
+                    }}
+                  >
+                    <i className="bi bi-lock-fill small text-muted"></i>
+                    <span>Unlocks on {upcomingClass.class_date ? new Date(upcomingClass.class_date).toLocaleDateString(undefined, { month: 'numeric', day: 'numeric', year: 'numeric' }) : 'Scheduled Date'}</span>
+                  </button>
+                </div>
+              </div>
+            )}
+
           </div>
-        )}
+        </div>
 
         {/* Main Courses Section */}
         <div className="mb-5">
