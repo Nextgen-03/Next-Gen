@@ -1,8 +1,59 @@
 import React, { useState, useEffect, useRef } from 'react';
 import Editor from '@monaco-editor/react';
 import axios from 'axios';
+import { io } from 'socket.io-client';
 import { API_URL } from '../config';
 import './Playground.css';
+
+// ANSI Escape sequence parser for colorful terminal output
+const renderAnsiText = (text) => {
+  if (!text) return null;
+  const ansiRegex = /\x1b\[([0-9;]+)m/g;
+  const parts = [];
+  let lastIndex = 0;
+  let currentColor = null;
+
+  let match;
+  while ((match = ansiRegex.exec(text)) !== null) {
+    if (match.index > lastIndex) {
+      parts.push({
+        text: text.substring(lastIndex, match.index),
+        color: currentColor
+      });
+    }
+    const code = match[1];
+    if (code === '0') {
+      currentColor = null;
+    } else if (code === '31' || code === '91') {
+      currentColor = '#f87171'; // red
+    } else if (code === '32' || code === '92') {
+      currentColor = '#4ade80'; // green
+    } else if (code === '33' || code === '93') {
+      currentColor = '#facc15'; // yellow
+    } else if (code === '34' || code === '94') {
+      currentColor = '#60a5fa'; // blue
+    } else if (code === '35' || code === '95') {
+      currentColor = '#c084fc'; // purple
+    } else if (code === '36' || code === '96') {
+      currentColor = '#38bdf8'; // cyan
+    } else if (code === '90') {
+      currentColor = '#9ca3af'; // gray
+    }
+    lastIndex = ansiRegex.lastIndex;
+  }
+  if (lastIndex < text.length) {
+    parts.push({
+      text: text.substring(lastIndex),
+      color: currentColor
+    });
+  }
+
+  return parts.map((p, i) => (
+    <span key={i} style={p.color ? { color: p.color } : {}}>
+      {p.text}
+    </span>
+  ));
+};
 
 const LANGUAGES = {
   web: { name: 'HTML/CSS/JS', extension: 'html', monacoLang: 'html' },
@@ -41,15 +92,15 @@ const WEB_TEMPLATES = {
 const PYTHON_TEMPLATES = {
   hello: {
     name: 'Hello World',
-    code: `# Python Hello World\nprint("Hello, NextGen Python Sandbox!")\nprint("This code executes securely inside a backend container.")`
+    code: `# Python Hello World\nprint("Hello, NextGen Python Sandbox!")\nprint("This code executes securely in real-time.")`
   },
   fibonacci: {
     name: 'Fibonacci Generator',
     code: `# Fibonacci Sequence Calculator\ndef fibonacci(n):\n    sequence = [0, 1]\n    while len(sequence) < n:\n        sequence.append(sequence[-1] + sequence[-2])\n    return sequence[:n]\n\nterms = 10\nprint(f"First {terms} Fibonacci numbers:")\nprint(fibonacci(terms))\n\nprint("Calculation completed successfully.")`
   },
   input_demo: {
-    name: 'Interactive User Input',
-    code: `# Reading inputs from the console\n# Note: Please enter inputs in the "Stdin Input" text area on the right before running!\nimport sys\n\nprint("Reading stdin...")\nname = sys.stdin.readline().strip()\n\ntry:\n    age_str = sys.stdin.readline().strip()\n    age = int(age_str)\n    print(f"Welcome {name}! Next year you will be {age + 1} years old.")\nexcept Exception as e:\n    print(f"Hi {name}! Your age input was invalid or empty: {e}")`
+    name: 'Interactive Terminal Input',
+    code: `# Interactive Terminal Input Demo\n# Type your response directly in the VS Code terminal below when prompted!\n\nname = input("Enter your name: ")\nprint(f"Hello, {name}! Welcome to NextGen Coding Playground.")\n\nage = int(input("Enter your age: "))\nprint(f"In 5 years, you will be {age + 5} years old!")\n\nlang = input("What is your favorite programming language? ")\nprint(f"Awesome! {lang} is an incredible choice! Happy Coding!")`
   }
 };
 
@@ -63,8 +114,8 @@ const JAVA_TEMPLATES = {
     code: `// Bubble Sort Algorithm in Java\nimport java.util.Arrays;\n\npublic class Main {\n    public static void main(String[] args) {\n        int[] arr = {45, 12, 85, 32, 89, 39, 69, 5};\n        System.out.println("Original Array: " + Arrays.toString(arr));\n        \n        bubbleSort(arr);\n        \n        System.out.println("Sorted Array:   " + Arrays.toString(arr));\n    }\n    \n    static void bubbleSort(int[] arr) {\n        int n = arr.length;\n        for (int i = 0; i < n - 1; i++) {\n            for (int j = 0; j < n - i - 1; j++) {\n                if (arr[j] > arr[j + 1]) {\n                    int temp = arr[j];\n                    arr[j] = arr[j + 1];\n                    arr[j + 1] = temp;\n                }\n            }\n        }\n    }\n}`
   },
   input_demo: {
-    name: 'Interactive Stdin Scanner',
-    code: `// Reading inputs from Stdin using Scanner\n// Note: Please enter values in the "Stdin Input" box on the right before running!\nimport java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner scanner = new Scanner(System.in);\n        System.out.println("Checking scanner stdin...");\n        \n        if (scanner.hasNextLine()) {\n            String color = scanner.nextLine();\n            System.out.println("Favorite Color input: " + color);\n            System.out.println("Nice! " + color + " matches our theme yellow!");\n        } else {\n            System.out.println("Warning: Stdin input was empty!");\n        }\n        scanner.close();\n    }\n}`
+    name: 'Interactive Scanner Terminal',
+    code: `// Interactive Scanner Terminal Demo\n// Type your responses directly in the VS Code terminal below when prompted!\nimport java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner scanner = new Scanner(System.in);\n        System.out.print("Enter your name: ");\n        String name = scanner.nextLine();\n        System.out.println("Hello, " + name + "! Welcome to NextGen IDE.");\n        \n        System.out.print("Enter a number to double: ");\n        if (scanner.hasNextInt()) {\n            int num = scanner.nextInt();\n            System.out.println("Result: " + num + " * 2 = " + (num * 2));\n        }\n        scanner.close();\n    }\n}`
   }
 };
 
@@ -129,6 +180,16 @@ const Playground = () => {
   // Stdin & Execution states
   const [stdin, setStdin] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+
+  // VS Code Interactive Terminal States
+  const [terminalOutput, setTerminalOutput] = useState('');
+  const [isProcessRunning, setIsProcessRunning] = useState(false);
+  const [terminalInput, setTerminalInput] = useState('');
+  const [terminalHistory, setTerminalHistory] = useState([]);
+  const [historyIndex, setHistoryIndex] = useState(-1);
+  const socketRef = useRef(null);
+  const terminalEndRef = useRef(null);
+  const terminalInputRef = useRef(null);
   
   const [activeTab, setActiveTab] = useState('html');
   const [runMode, setRunMode] = useState('auto');
@@ -150,6 +211,48 @@ const Playground = () => {
   const [submissionSuccess, setSubmissionSuccess] = useState(false);
   const [activeOutputTab, setActiveOutputTab] = useState('console'); // 'console' | 'stdin' | 'testresults'
   const [isProblemDescExpanded, setIsProblemDescExpanded] = useState(true);
+
+  // Socket.io initialization for VS Code interactive terminal
+  useEffect(() => {
+    const socketUrl = API_URL && API_URL.startsWith('http') ? API_URL : window.location.origin;
+    const socket = io(socketUrl, {
+      transports: ['websocket', 'polling']
+    });
+    socketRef.current = socket;
+
+    socket.on('connect', () => {
+      // socket connected
+    });
+
+    socket.on('terminal:started', () => {
+      setIsProcessRunning(true);
+      setIsLoading(false);
+    });
+
+    socket.on('terminal:data', (data) => {
+      setTerminalOutput(prev => prev + data);
+      setIsLoading(false);
+    });
+
+    socket.on('terminal:exit', ({ exitCode }) => {
+      setIsProcessRunning(false);
+      setIsLoading(false);
+      setTerminalOutput(prev => prev + `\r\n\x1b[90m[Process completed with exit code ${exitCode ?? 0}]\x1b[0m\r\n`);
+    });
+
+    return () => {
+      if (socket) {
+        socket.disconnect();
+      }
+    };
+  }, []);
+
+  // Auto-scroll terminal on new output
+  useEffect(() => {
+    if (terminalEndRef.current) {
+      terminalEndRef.current.scrollIntoView({ behavior: 'smooth' });
+    }
+  }, [terminalOutput, isProcessRunning]);
 
   // Fetch practice questions from API
   const fetchPlaygroundQuestions = async (lang = 'all') => {
@@ -581,6 +684,60 @@ const Playground = () => {
     }
   };
 
+  const handleTerminalSubmit = (e) => {
+    if (e) e.preventDefault();
+    if (!isProcessRunning) return;
+    const val = terminalInput;
+    // Echo in terminal output
+    setTerminalOutput(prev => prev + val + '\r\n');
+    if (socketRef.current && socketRef.current.connected) {
+      socketRef.current.emit('terminal:input', val);
+    }
+    if (val.trim()) {
+      setTerminalHistory(prev => [...prev, val]);
+      setHistoryIndex(-1);
+    }
+    setTerminalInput('');
+  };
+
+  const handleTerminalKeyDown = (e) => {
+    if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      if (terminalHistory.length > 0) {
+        const nextIdx = historyIndex === -1 ? terminalHistory.length - 1 : Math.max(0, historyIndex - 1);
+        setHistoryIndex(nextIdx);
+        setTerminalInput(terminalHistory[nextIdx]);
+      }
+    } else if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      if (historyIndex !== -1) {
+        const nextIdx = historyIndex + 1;
+        if (nextIdx < terminalHistory.length) {
+          setHistoryIndex(nextIdx);
+          setTerminalInput(terminalHistory[nextIdx]);
+        } else {
+          setHistoryIndex(-1);
+          setTerminalInput('');
+        }
+      }
+    } else if (e.ctrlKey && e.key === 'c') {
+      e.preventDefault();
+      killTerminalProcess();
+    }
+  };
+
+  const killTerminalProcess = () => {
+    if (socketRef.current && socketRef.current.connected) {
+      socketRef.current.emit('terminal:kill');
+    }
+    setIsProcessRunning(false);
+    setIsLoading(false);
+  };
+
+  const clearTerminal = () => {
+    setTerminalOutput('');
+  };
+
   const runCode = () => {
     if (selectedLanguage === 'web') {
       setConsoleLogs([]); // Reset console logs for fresh run
@@ -612,7 +769,26 @@ const Playground = () => {
       setPreviewDoc(doc);
     } else {
       const codeContent = selectedLanguage === 'python' ? pythonCode : (selectedLanguage === 'javascript' ? js : javaCode);
-      executeBackendCode(selectedLanguage, codeContent);
+      
+      // Live interactive terminal execution via socket
+      setIsLoading(true);
+      setActiveOutputTab('console');
+      setTerminalOutput(`\x1b[36m>>> Running ${LANGUAGES[selectedLanguage]?.name || selectedLanguage} in VS Code Terminal...\x1b[0m\r\n`);
+      
+      if (socketRef.current && socketRef.current.connected) {
+        socketRef.current.emit('terminal:start', {
+          language: selectedLanguage,
+          code: codeContent
+        });
+        setTimeout(() => {
+          if (terminalInputRef.current) {
+            terminalInputRef.current.focus();
+          }
+        }, 100);
+      } else {
+        // Fallback to HTTP execution if socket is not available
+        executeBackendCode(selectedLanguage, codeContent);
+      }
     }
   };
 
@@ -1350,158 +1526,305 @@ const Playground = () => {
             <div style={{ width: '3px', height: '28px', backgroundColor: isDragging ? '#ffffff' : '#94a3b8', borderRadius: '2px' }}></div>
           </div>
 
-          {/* Preview + Console Side */}
+          {/* Preview + Console / VS Code Terminal Side */}
           <div 
             className="preview-console-wrapper flex-grow-1"
             style={{ width: `calc(${100 - splitPercentage}% - 5px)`, pointerEvents: isDragging ? 'none' : 'auto' }}
           >
-            
-            {/* Live Web Preview (web mode) or Stdin Input (Python/Java mode) */}
             {selectedLanguage === 'web' ? (
-              <div className="preview-container">
-                <div className="bg-light px-3 py-2 border-bottom d-flex justify-content-between align-items-center" style={{ backgroundColor: 'var(--bg-color)' }}>
-                  <div className="d-flex align-items-center gap-2">
-                    <span className="small text-secondary fw-bold">
-                      <i className="bi bi-browser-chrome text-primary me-2"></i> Live Web Preview
-                    </span>
+              <>
+                {/* Live Web Preview */}
+                <div className="preview-container">
+                  <div className="bg-light px-3 py-2 border-bottom d-flex justify-content-between align-items-center" style={{ backgroundColor: 'var(--bg-color)' }}>
+                    <div className="d-flex align-items-center gap-2">
+                      <span className="small text-secondary fw-bold">
+                        <i className="bi bi-browser-chrome text-primary me-2"></i> Live Web Preview
+                      </span>
+                    </div>
+                    
+                    <button 
+                      onClick={() => setIsFullscreenPreview(true)}
+                      className="btn btn-sm btn-link text-decoration-none text-muted p-0 hover-primary"
+                      title="Fullscreen preview"
+                    >
+                      <i className="bi bi-fullscreen fs-6"></i>
+                    </button>
                   </div>
                   
-                  <button 
-                    onClick={() => setIsFullscreenPreview(true)}
-                    className="btn btn-sm btn-link text-decoration-none text-muted p-0 hover-primary"
-                    title="Fullscreen preview"
-                  >
-                    <i className="bi bi-fullscreen fs-6"></i>
-                  </button>
+                  <div className="flex-grow-1 bg-white">
+                    {previewDoc ? (
+                      <iframe
+                        title="Code Playground Preview"
+                        sandbox="allow-scripts"
+                        srcDoc={previewDoc}
+                        className="preview-iframe w-100 h-100 border-0"
+                      />
+                    ) : (
+                      <div className="d-flex align-items-center justify-content-center h-100 text-muted italic small">
+                        Click "Run Code" to compile
+                      </div>
+                    )}
+                  </div>
                 </div>
-                
-                <div className="flex-grow-1 bg-white">
-                  {previewDoc ? (
-                    <iframe
-                      title="Code Playground Preview"
-                      sandbox="allow-scripts"
-                      srcDoc={previewDoc}
-                      className="preview-iframe w-100 h-100 border-0"
-                    />
+
+                {/* Console Log & Test Results Panel */}
+                <div className="console-container">
+                  <div className="console-header-bar d-flex justify-content-between align-items-center">
+                    <div className="d-flex align-items-center gap-2">
+                      <button 
+                        onClick={() => setActiveOutputTab('console')}
+                        className={`btn btn-sm py-1 px-2.5 rounded-pill font-monospace small ${activeOutputTab === 'console' ? 'btn-warning text-dark fw-bold' : 'btn-outline-secondary text-white-50 border-0'}`}
+                      >
+                        <i className="bi bi-terminal-fill me-1"></i> Console Logs ({consoleLogs.length})
+                      </button>
+
+                      {activeQuestion && (
+                        <button 
+                          onClick={() => setActiveOutputTab('testresults')}
+                          className={`btn btn-sm py-1 px-2.5 rounded-pill font-monospace small ${activeOutputTab === 'testresults' ? 'btn-success text-white fw-bold' : 'btn-outline-secondary text-white-50 border-0'}`}
+                        >
+                          <i className="bi bi-check-all me-1"></i> Test Results {testResults ? `(${testResults.passed}/${testResults.total})` : ''}
+                        </button>
+                      )}
+                    </div>
+                    
+                    {activeOutputTab === 'console' && (
+                      <button 
+                        onClick={() => setConsoleLogs([])}
+                        className="btn btn-sm btn-outline-secondary border-0 text-white-50 hover-primary p-1"
+                        title="Clear Console"
+                        style={{ fontSize: '0.8rem' }}
+                      >
+                        <i className="bi bi-slash-circle me-1"></i> Clear
+                      </button>
+                    )}
+                  </div>
+
+                  {activeOutputTab === 'console' ? (
+                    <div className="console-logs">
+                      {consoleLogs.length === 0 ? (
+                        <div className="console-empty">
+                          Console is empty. Run your program to view output logs or exceptions.
+                        </div>
+                      ) : (
+                        consoleLogs.map((log, index) => (
+                          <div className={`console-log-item ${log.type}`} key={index}>
+                            <span className="console-log-time">[{log.time}]</span>
+                            <span className="console-log-text">{log.text}</span>
+                          </div>
+                        ))
+                      )}
+                      <div ref={consoleLogsEndRef} />
+                    </div>
                   ) : (
-                    <div className="d-flex align-items-center justify-content-center h-100 text-muted italic small">
-                      Click "Run Code" to compile
+                    <div className="test-results-panel p-3 overflow-auto text-light" style={{ maxHeight: '240px' }}>
+                      {!testResults ? (
+                        <div className="text-center py-4 text-white-50 small">
+                          <i className="bi bi-play-circle fs-3 text-warning mb-2 d-block"></i>
+                          Click <strong>"Run Test Cases"</strong> in the problem header above to evaluate your code solution.
+                        </div>
+                      ) : (
+                        <div>
+                          <div className="d-flex align-items-center justify-content-between mb-3 pb-2 border-bottom border-secondary border-opacity-25">
+                            <span className="fw-bold fs-6 text-white">
+                              Test Case Evaluation: {testResults.passed} / {testResults.total} Passed
+                            </span>
+                            <span className={`badge ${testResults.passed === testResults.total ? 'bg-success' : 'bg-danger'} px-3 py-1.5 fs-6`}>
+                              {testResults.passed === testResults.total ? '✅ ALL PASSED' : '❌ SOME FAILED'}
+                            </span>
+                          </div>
+
+                          <div className="d-flex flex-column gap-2">
+                            {testResults.results.map((res, idx) => (
+                              <div 
+                                key={idx}
+                                className={`p-3 rounded-3 border ${res.passed ? 'bg-success bg-opacity-10 border-success border-opacity-25' : 'bg-danger bg-opacity-10 border-danger border-opacity-25'}`}
+                              >
+                                <div className="d-flex justify-content-between align-items-center mb-1">
+                                  <span className="fw-bold small text-white">
+                                    Test Case #{res.index} {res.isPublic ? '' : '(Hidden)'}
+                                  </span>
+                                  <span className={`badge ${res.passed ? 'bg-success' : 'bg-danger'} text-white`}>
+                                    {res.passed ? '✓ PASSED' : '✕ FAILED'}
+                                  </span>
+                                </div>
+
+                                <div className="small text-white-50 font-monospace mt-1">
+                                  {res.input && <div><strong>Input:</strong> <code>{res.input}</code></div>}
+                                  <div><strong>Expected Output:</strong> <code className="text-success">{res.expected}</code></div>
+                                  <div><strong>Your Output:</strong> <code className={res.passed ? 'text-success' : 'text-danger'}>{res.actual}</code></div>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
                     </div>
                   )}
                 </div>
-              </div>
+              </>
             ) : (
-              <div className="stdin-container">
-                <div className="d-flex justify-content-between align-items-center mb-2">
-                  <span className="small text-secondary fw-bold">
-                    <i className="bi bi-keyboard text-primary me-2"></i> Stdin Input (Standard Input)
-                  </span>
-                  <span className="text-muted small" style={{ fontSize: '0.75rem' }}>Line-separated for execution prompts</span>
-                </div>
-                <textarea
-                  value={stdin}
-                  onChange={(e) => setStdin(e.target.value)}
-                  className="stdin-textarea"
-                  placeholder="Type parameters or inputs here that your code reads at runtime... (e.g. name, favorite color, numbers)"
-                />
-              </div>
-            )}
-
-            {/* Console Log & Test Results Panel */}
-            <div className="console-container">
-              <div className="console-header-bar d-flex justify-content-between align-items-center">
-                <div className="d-flex align-items-center gap-2">
-                  <button 
-                    onClick={() => setActiveOutputTab('console')}
-                    className={`btn btn-sm py-1 px-2.5 rounded-pill font-monospace small ${activeOutputTab === 'console' ? 'btn-warning text-dark fw-bold' : 'btn-outline-secondary text-white-50 border-0'}`}
-                  >
-                    <i className="bi bi-terminal-fill me-1"></i> Console Logs ({consoleLogs.length})
-                  </button>
-
-                  {activeQuestion && (
+              /* VS Code Integrated Interactive Terminal for Python, Java, etc. */
+              <div className="vscode-terminal-wrapper d-flex flex-column h-100">
+                <div className="vscode-terminal-header d-flex justify-content-between align-items-center">
+                  <div className="d-flex align-items-center gap-1">
                     <button 
-                      onClick={() => setActiveOutputTab('testresults')}
-                      className={`btn btn-sm py-1 px-2.5 rounded-pill font-monospace small ${activeOutputTab === 'testresults' ? 'btn-success text-white fw-bold' : 'btn-outline-secondary text-white-50 border-0'}`}
+                      onClick={() => setActiveOutputTab('console')}
+                      className={`vscode-term-tab ${activeOutputTab === 'console' ? 'active' : ''}`}
                     >
-                      <i className="bi bi-check-all me-1"></i> Test Results {testResults ? `(${testResults.passed}/${testResults.total})` : ''}
+                      <i className="bi bi-terminal me-1.5 text-warning"></i>
+                      <span>TERMINAL</span>
+                      {isProcessRunning && <span className="term-running-indicator" title="Process running"></span>}
                     </button>
-                  )}
+
+                    {activeQuestion && (
+                      <button 
+                        onClick={() => setActiveOutputTab('testresults')}
+                        className={`vscode-term-tab ${activeOutputTab === 'testresults' ? 'active' : ''}`}
+                      >
+                        <i className="bi bi-check2-circle me-1.5 text-success"></i>
+                        <span>TEST RESULTS {testResults ? `(${testResults.passed}/${testResults.total})` : ''}</span>
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="d-flex align-items-center gap-2">
+                    {isProcessRunning ? (
+                      <button 
+                        onClick={killTerminalProcess}
+                        className="btn btn-sm btn-danger py-0.5 px-2 font-monospace d-flex align-items-center gap-1 shadow-sm"
+                        title="Stop / Terminate Process (Ctrl+C)"
+                        style={{ fontSize: '0.78rem', borderRadius: '4px' }}
+                      >
+                        <i className="bi bi-stop-fill"></i> Stop
+                      </button>
+                    ) : (
+                      <button 
+                        onClick={runCode}
+                        className="btn btn-sm btn-warning text-dark fw-bold py-0.5 px-2.5 font-monospace d-flex align-items-center gap-1 shadow-sm"
+                        title="Run Program in VS Code Terminal (Ctrl+Enter)"
+                        style={{ fontSize: '0.78rem', borderRadius: '4px' }}
+                      >
+                        <i className="bi bi-play-fill"></i> Run
+                      </button>
+                    )}
+
+                    <button 
+                      onClick={clearTerminal}
+                      className="btn btn-sm text-secondary py-0.5 px-2 hover-light border-0"
+                      title="Clear Terminal Output"
+                      style={{ fontSize: '0.82rem', background: 'transparent' }}
+                    >
+                      <i className="bi bi-trash3 text-muted"></i>
+                    </button>
+                  </div>
                 </div>
-                
-                {activeOutputTab === 'console' && (
-                  <button 
-                    onClick={() => setConsoleLogs([])}
-                    className="btn btn-sm btn-outline-secondary border-0 text-white-50 hover-primary p-1"
-                    title="Clear Console"
-                    style={{ fontSize: '0.8rem' }}
+
+                {activeOutputTab === 'console' ? (
+                  <div 
+                    className="vscode-terminal-body flex-grow-1 d-flex flex-column"
+                    onClick={() => {
+                      if (terminalInputRef.current) {
+                        terminalInputRef.current.focus();
+                      }
+                    }}
                   >
-                    <i className="bi bi-slash-circle me-1"></i> Clear
-                  </button>
+                    <div className="terminal-content-area flex-grow-1 overflow-auto">
+                      {!terminalOutput && !isProcessRunning ? (
+                        <div className="terminal-welcome-msg p-3 text-secondary font-monospace">
+                          <div className="text-warning fw-bold mb-1">
+                            <i className="bi bi-terminal-fill me-2"></i>NextGen VS Code Integrated Terminal
+                          </div>
+                          <div className="small text-white-50">
+                            Type inputs directly into the terminal prompt below when your code asks for <code>input()</code> or <code>Scanner</code>.
+                          </div>
+                          <div className="mt-3 small text-muted">
+                            Press <kbd className="bg-dark text-light border border-secondary px-1.5 py-0.5 rounded">Run</kbd> or <kbd className="bg-dark text-light border border-secondary px-1.5 py-0.5 rounded">Ctrl + Enter</kbd> to launch.
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="terminal-stream-log p-3 font-monospace">
+                          <pre className="terminal-pre-stream m-0 p-0">{renderAnsiText(terminalOutput)}</pre>
+                          <div ref={terminalEndRef} />
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Integrated Terminal Interactive Input Prompt */}
+                    <form onSubmit={handleTerminalSubmit} className="terminal-interactive-input-row d-flex align-items-center px-3 py-2 border-top border-secondary border-opacity-25 bg-dark">
+                      <span className="terminal-prompt-prefix font-monospace text-warning fw-bold me-2 user-select-none">
+                        {isProcessRunning ? '❯' : '$'}
+                      </span>
+                      <input 
+                        ref={terminalInputRef}
+                        type="text"
+                        value={terminalInput}
+                        onChange={(e) => setTerminalInput(e.target.value)}
+                        onKeyDown={handleTerminalKeyDown}
+                        disabled={!isProcessRunning && !!terminalOutput}
+                        placeholder={isProcessRunning ? "Type input and press Enter..." : (terminalOutput ? "Process finished. Click Run to start again." : "Click Run above to start program...")}
+                        className="terminal-active-input flex-grow-1 font-monospace"
+                        autoComplete="off"
+                        spellCheck="false"
+                      />
+                      {isProcessRunning && (
+                        <button 
+                          type="submit" 
+                          className="btn btn-sm btn-warning text-dark py-0.5 px-2.5 fw-bold font-monospace ms-2 shadow-xs"
+                          style={{ fontSize: '0.75rem', borderRadius: '4px' }}
+                        >
+                          Enter ↵
+                        </button>
+                      )}
+                    </form>
+                  </div>
+                ) : (
+                  <div className="test-results-panel p-3 flex-grow-1 overflow-auto text-light" style={{ backgroundColor: '#181818' }}>
+                    {!testResults ? (
+                      <div className="text-center py-5 text-white-50 small">
+                        <i className="bi bi-play-circle fs-2 text-warning mb-2 d-block"></i>
+                        Click <strong>"Run Test Cases"</strong> in the problem header above to evaluate your code solution.
+                      </div>
+                    ) : (
+                      <div>
+                        <div className="d-flex align-items-center justify-content-between mb-3 pb-2 border-bottom border-secondary border-opacity-25">
+                          <span className="fw-bold fs-6 text-white">
+                            Test Case Evaluation: {testResults.passed} / {testResults.total} Passed
+                          </span>
+                          <span className={`badge ${testResults.passed === testResults.total ? 'bg-success' : 'bg-danger'} px-3 py-1.5 fs-6`}>
+                            {testResults.passed === testResults.total ? '✅ ALL PASSED' : '❌ SOME FAILED'}
+                          </span>
+                        </div>
+
+                        <div className="d-flex flex-column gap-2">
+                          {testResults.results.map((res, idx) => (
+                            <div 
+                              key={idx}
+                              className={`p-3 rounded-3 border ${res.passed ? 'bg-success bg-opacity-10 border-success border-opacity-25' : 'bg-danger bg-opacity-10 border-danger border-opacity-25'}`}
+                            >
+                              <div className="d-flex justify-content-between align-items-center mb-1">
+                                <span className="fw-bold small text-white">
+                                  Test Case #{res.index} {res.isPublic ? '' : '(Hidden)'}
+                                </span>
+                                <span className={`badge ${res.passed ? 'bg-success' : 'bg-danger'} text-white`}>
+                                  {res.passed ? '✓ PASSED' : '✕ FAILED'}
+                                </span>
+                              </div>
+
+                              <div className="small text-white-50 font-monospace mt-1">
+                                {res.input && <div><strong>Input:</strong> <code>{res.input}</code></div>}
+                                <div><strong>Expected Output:</strong> <code className="text-success">{res.expected}</code></div>
+                                <div><strong>Your Output:</strong> <code className={res.passed ? 'text-success' : 'text-danger'}>{res.actual}</code></div>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
                 )}
               </div>
-
-              {activeOutputTab === 'console' ? (
-                <div className="console-logs">
-                  {consoleLogs.length === 0 ? (
-                    <div className="console-empty">
-                      Console is empty. Run your program to view output logs or exceptions.
-                    </div>
-                  ) : (
-                    consoleLogs.map((log, index) => (
-                      <div className={`console-log-item ${log.type}`} key={index}>
-                        <span className="console-log-time">[{log.time}]</span>
-                        <span className="console-log-text">{log.text}</span>
-                      </div>
-                    ))
-                  )}
-                  <div ref={consoleLogsEndRef} />
-                </div>
-              ) : (
-                <div className="test-results-panel p-3 overflow-auto text-light" style={{ maxHeight: '240px' }}>
-                  {!testResults ? (
-                    <div className="text-center py-4 text-white-50 small">
-                      <i className="bi bi-play-circle fs-3 text-warning mb-2 d-block"></i>
-                      Click <strong>"Run Test Cases"</strong> in the problem header above to evaluate your code solution.
-                    </div>
-                  ) : (
-                    <div>
-                      <div className="d-flex align-items-center justify-content-between mb-3 pb-2 border-bottom border-secondary border-opacity-25">
-                        <span className="fw-bold fs-6 text-white">
-                          Test Case Evaluation: {testResults.passed} / {testResults.total} Passed
-                        </span>
-                        <span className={`badge ${testResults.passed === testResults.total ? 'bg-success' : 'bg-danger'} px-3 py-1.5 fs-6`}>
-                          {testResults.passed === testResults.total ? '✅ ALL PASSED' : '❌ SOME FAILED'}
-                        </span>
-                      </div>
-
-                      <div className="d-flex flex-column gap-2">
-                        {testResults.results.map((res, idx) => (
-                          <div 
-                            key={idx}
-                            className={`p-3 rounded-3 border ${res.passed ? 'bg-success bg-opacity-10 border-success border-opacity-25' : 'bg-danger bg-opacity-10 border-danger border-opacity-25'}`}
-                          >
-                            <div className="d-flex justify-content-between align-items-center mb-1">
-                              <span className="fw-bold small text-white">
-                                Test Case #{res.index} {res.isPublic ? '' : '(Hidden)'}
-                              </span>
-                              <span className={`badge ${res.passed ? 'bg-success' : 'bg-danger'} text-white`}>
-                                {res.passed ? '✓ PASSED' : '✕ FAILED'}
-                              </span>
-                            </div>
-
-                            <div className="small text-white-50 font-monospace mt-1">
-                              {res.input && <div><strong>Input:</strong> <code>{res.input}</code></div>}
-                              <div><strong>Expected Output:</strong> <code className="text-success">{res.expected}</code></div>
-                              <div><strong>Your Output:</strong> <code className={res.passed ? 'text-success' : 'text-danger'}>{res.actual}</code></div>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
+            )}
           </div>
 
         {/* Fullscreen Preview Modal */}

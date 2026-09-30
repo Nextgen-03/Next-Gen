@@ -6089,8 +6089,231 @@ io.on('connection', (socket) => {
     console.log(`👤 Socket ${socket.id} joined channel: user-${userId}`);
   });
 
-  socket.on('disconnect', () => {
+  // ==========================================
+  // Interactive Terminal Manager (VS Code style)
+  // ==========================================
+  let activeTerminalProcess = null;
+  let activeTempDir = null;
+  let killTimeout = null;
+
+  const killActiveProcess = async () => {
+    if (killTimeout) clearTimeout(killTimeout);
+    if (activeTerminalProcess) {
+      try {
+        if (process.platform === 'win32' && activeTerminalProcess.pid) {
+          try {
+            const { exec } = await import('child_process');
+            exec(`taskkill /pid ${activeTerminalProcess.pid} /T /F`);
+          } catch (e) {}
+        }
+        activeTerminalProcess.kill('SIGKILL');
+      } catch (e) {}
+      activeTerminalProcess = null;
+    }
+    if (activeTempDir) {
+      const dirToDelete = activeTempDir;
+      activeTempDir = null;
+      setTimeout(async () => {
+        try {
+          await fs.promises.rm(dirToDelete, { recursive: true, force: true });
+        } catch (e) {}
+      }, 500);
+    }
+  };
+
+  socket.on('terminal:start', async ({ language, code }) => {
+    await killActiveProcess();
+
+    const langLower = String(language || '').toLowerCase().trim();
+    const tempId = 'term_' + socket.id.replace(/[^a-zA-Z0-9]/g, '') + '_' + Date.now();
+    const tempDir = path.join(__dirname, 'temp', tempId);
+    activeTempDir = tempDir;
+
+    try {
+      await fs.promises.mkdir(tempDir, { recursive: true });
+      const { spawn } = await import('child_process');
+
+      if (langLower === 'python' || langLower === 'python 3' || langLower === 'py') {
+        const filePath = path.join(tempDir, 'main.py');
+        await fs.promises.writeFile(filePath, code || '');
+
+        const cmd = process.platform === 'win32' ? 'python' : 'python3';
+        // -u flag forces unbuffered stdout/stderr so prompts display immediately
+        const child = spawn(cmd, ['-u', 'main.py'], {
+          cwd: tempDir,
+          env: { ...process.env, PYTHONUNBUFFERED: '1' },
+          shell: process.platform === 'win32'
+        });
+        activeTerminalProcess = child;
+
+        socket.emit('terminal:started', { pid: child.pid });
+
+        killTimeout = setTimeout(() => {
+          socket.emit('terminal:data', '\r\n\x1b[31m[Execution Timeout: 60 seconds limit reached]\x1b[0m\r\n');
+          killActiveProcess();
+          socket.emit('terminal:exit', { exitCode: 124 });
+        }, 60000);
+
+        child.stdout.on('data', (chunk) => {
+          socket.emit('terminal:data', chunk.toString());
+        });
+
+        child.stderr.on('data', (chunk) => {
+          socket.emit('terminal:data', chunk.toString());
+        });
+
+        child.on('close', async (exitCode, signal) => {
+          if (killTimeout) clearTimeout(killTimeout);
+          activeTerminalProcess = null;
+          socket.emit('terminal:exit', { exitCode: exitCode ?? 0, signal });
+          if (activeTempDir === tempDir) {
+            activeTempDir = null;
+            try {
+              await fs.promises.rm(tempDir, { recursive: true, force: true });
+            } catch (e) {}
+          }
+        });
+
+        child.on('error', async (err) => {
+          if (killTimeout) clearTimeout(killTimeout);
+          socket.emit('terminal:data', `\r\n\x1b[31m[Process Error: ${err.message}]\x1b[0m\r\n`);
+          activeTerminalProcess = null;
+          socket.emit('terminal:exit', { exitCode: 1 });
+        });
+
+      } else if (langLower === 'java') {
+        const filePath = path.join(tempDir, 'Main.java');
+        await fs.promises.writeFile(filePath, code || '');
+
+        socket.emit('terminal:data', 'Compiling Main.java...\r\n');
+        const javac = spawn('javac', ['Main.java'], { cwd: tempDir, shell: process.platform === 'win32' });
+
+        let compileErr = '';
+        javac.stderr.on('data', (d) => { compileErr += d.toString(); });
+        javac.stdout.on('data', (d) => { compileErr += d.toString(); });
+
+        javac.on('close', (javacCode) => {
+          if (javacCode !== 0) {
+            socket.emit('terminal:data', `\x1b[31m${compileErr || 'Compilation failed'}\x1b[0m\r\n`);
+            socket.emit('terminal:exit', { exitCode: javacCode });
+            killActiveProcess();
+            return;
+          }
+
+          socket.emit('terminal:data', 'Compiled successfully. Running program...\r\n\r\n');
+          const child = spawn('java', ['Main'], { cwd: tempDir, shell: process.platform === 'win32' });
+          activeTerminalProcess = child;
+          socket.emit('terminal:started', { pid: child.pid });
+
+          killTimeout = setTimeout(() => {
+            socket.emit('terminal:data', '\r\n\x1b[31m[Execution Timeout: 60 seconds limit reached]\x1b[0m\r\n');
+            killActiveProcess();
+            socket.emit('terminal:exit', { exitCode: 124 });
+          }, 60000);
+
+          child.stdout.on('data', (chunk) => {
+            socket.emit('terminal:data', chunk.toString());
+          });
+
+          child.stderr.on('data', (chunk) => {
+            socket.emit('terminal:data', chunk.toString());
+          });
+
+          child.on('close', async (exitCode, signal) => {
+            if (killTimeout) clearTimeout(killTimeout);
+            activeTerminalProcess = null;
+            socket.emit('terminal:exit', { exitCode: exitCode ?? 0, signal });
+            if (activeTempDir === tempDir) {
+              activeTempDir = null;
+              try {
+                await fs.promises.rm(tempDir, { recursive: true, force: true });
+              } catch (e) {}
+            }
+          });
+
+          child.on('error', async (err) => {
+            if (killTimeout) clearTimeout(killTimeout);
+            socket.emit('terminal:data', `\r\n\x1b[31m[Process Error: ${err.message}]\x1b[0m\r\n`);
+            activeTerminalProcess = null;
+            socket.emit('terminal:exit', { exitCode: 1 });
+          });
+        });
+
+      } else if (langLower === 'javascript' || langLower === 'node' || langLower === 'js') {
+        const filePath = path.join(tempDir, 'index.js');
+        await fs.promises.writeFile(filePath, code || '');
+
+        const cmd = process.platform === 'win32' ? 'node' : 'node';
+        const child = spawn(cmd, ['index.js'], { cwd: tempDir, shell: process.platform === 'win32' });
+        activeTerminalProcess = child;
+
+        socket.emit('terminal:started', { pid: child.pid });
+
+        killTimeout = setTimeout(() => {
+          socket.emit('terminal:data', '\r\n\x1b[31m[Execution Timeout: 60 seconds limit reached]\x1b[0m\r\n');
+          killActiveProcess();
+          socket.emit('terminal:exit', { exitCode: 124 });
+        }, 60000);
+
+        child.stdout.on('data', (chunk) => {
+          socket.emit('terminal:data', chunk.toString());
+        });
+
+        child.stderr.on('data', (chunk) => {
+          socket.emit('terminal:data', chunk.toString());
+        });
+
+        child.on('close', async (exitCode, signal) => {
+          if (killTimeout) clearTimeout(killTimeout);
+          activeTerminalProcess = null;
+          socket.emit('terminal:exit', { exitCode: exitCode ?? 0, signal });
+          if (activeTempDir === tempDir) {
+            activeTempDir = null;
+            try {
+              await fs.promises.rm(tempDir, { recursive: true, force: true });
+            } catch (e) {}
+          }
+        });
+
+        child.on('error', async (err) => {
+          if (killTimeout) clearTimeout(killTimeout);
+          socket.emit('terminal:data', `\r\n\x1b[31m[Process Error: ${err.message}]\x1b[0m\r\n`);
+          activeTerminalProcess = null;
+          socket.emit('terminal:exit', { exitCode: 1 });
+        });
+
+      } else {
+        socket.emit('terminal:data', `\x1b[31mExecution for language '${language}' is not supported in interactive terminal mode.\x1b[0m\r\n`);
+        socket.emit('terminal:exit', { exitCode: 1 });
+        await killActiveProcess();
+      }
+
+    } catch (err) {
+      socket.emit('terminal:data', `\x1b[31mServer error: ${err.message}\x1b[0m\r\n`);
+      socket.emit('terminal:exit', { exitCode: 1 });
+      await killActiveProcess();
+    }
+  });
+
+  socket.on('terminal:input', (inputData) => {
+    if (activeTerminalProcess && activeTerminalProcess.stdin && activeTerminalProcess.stdin.writable) {
+      try {
+        activeTerminalProcess.stdin.write(inputData + '\n');
+      } catch (e) {
+        console.error('Terminal stdin write error:', e);
+      }
+    }
+  });
+
+  socket.on('terminal:kill', async () => {
+    socket.emit('terminal:data', '\r\n\x1b[33m[Process terminated by user]\x1b[0m\r\n');
+    await killActiveProcess();
+    socket.emit('terminal:exit', { exitCode: 130 });
+  });
+
+  socket.on('disconnect', async () => {
     console.log(`🔌 Client disconnected: ${socket.id}`);
+    await killActiveProcess();
   });
 });
 

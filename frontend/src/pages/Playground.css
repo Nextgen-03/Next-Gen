@@ -317,6 +317,135 @@
   border-color: var(--primary-color);
 }
 
+/* ==========================================================
+   VS CODE INTEGRATED TERMINAL STYLING
+   ========================================================== */
+.vscode-terminal-wrapper {
+  background-color: #181818;
+  color: #cccccc;
+  font-family: 'Fira Code', 'Cascadia Code', 'Consolas', monospace;
+  height: 100%;
+  border-radius: 0 0 1rem 0;
+  overflow: hidden;
+}
+
+.vscode-terminal-header {
+  background-color: #1f1f1f;
+  border-bottom: 1px solid #2d2d2d;
+  padding: 0.4rem 1rem;
+  user-select: none;
+}
+
+.vscode-term-tab {
+  background: transparent;
+  border: none;
+  color: #969696;
+  font-size: 0.76rem;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+  padding: 0.35rem 0.75rem;
+  border-radius: 4px;
+  display: flex;
+  align-items: center;
+  transition: all 0.15s ease;
+  cursor: pointer;
+}
+
+.vscode-term-tab:hover {
+  color: #e0e0e0;
+  background-color: rgba(255, 255, 255, 0.04);
+}
+
+.vscode-term-tab.active {
+  color: #ffffff;
+  background-color: #2a2d2e;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+}
+
+.term-running-indicator {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  background-color: #22c55e;
+  border-radius: 50%;
+  margin-left: 6px;
+  box-shadow: 0 0 8px #22c55e;
+  animation: pulseTerm 1.5s infinite;
+}
+
+@keyframes pulseTerm {
+  0% { transform: scale(0.95); opacity: 0.8; }
+  50% { transform: scale(1.25); opacity: 1; }
+  100% { transform: scale(0.95); opacity: 0.8; }
+}
+
+.vscode-terminal-body {
+  background-color: #181818;
+  color: #cccccc;
+  flex: 1;
+  min-height: 250px;
+  cursor: text;
+  display: flex;
+  flex-direction: column;
+}
+
+.terminal-content-area {
+  flex: 1;
+  min-height: 180px;
+  max-height: 480px;
+}
+
+.terminal-stream-log {
+  font-size: 0.86rem;
+  line-height: 1.55;
+}
+
+.terminal-pre-stream {
+  white-space: pre-wrap;
+  word-break: break-all;
+  color: #e2e8f0;
+  font-family: inherit;
+}
+
+.terminal-welcome-msg {
+  border-left: 3px solid #eab308;
+  background-color: rgba(234, 179, 8, 0.05);
+  margin: 1rem;
+  border-radius: 0 6px 6px 0;
+}
+
+.terminal-interactive-input-row {
+  background-color: #141414 !important;
+  border-top: 1px solid #2b2b2b !important;
+  min-height: 42px;
+}
+
+.terminal-prompt-prefix {
+  font-size: 0.95rem;
+  line-height: 1;
+}
+
+.terminal-active-input {
+  background: transparent;
+  border: none;
+  outline: none;
+  color: #fef08a;
+  font-size: 0.88rem;
+  font-family: inherit;
+  caret-color: #facc15;
+}
+
+.terminal-active-input::placeholder {
+  color: #6b7280;
+  font-size: 0.82rem;
+  font-style: italic;
+}
+
+.terminal-active-input:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
 /* Question Drawer Animations */
 @keyframes slideInRight {
   from {
