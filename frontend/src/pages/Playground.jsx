@@ -679,7 +679,7 @@ const Playground = () => {
     });
   };
 
-  // Backend API code execution via local server sandbox
+  // Backend API code execution via server sandbox
   const executeBackendCode = async (langKey, codeContent) => {
     setIsLoading(true);
     const timeString = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
@@ -687,7 +687,7 @@ const Playground = () => {
     setConsoleLogs([
       {
         type: 'log',
-        text: `Compiling & Executing in secure local sandbox...`,
+        text: `Compiling & Executing in secure sandbox...`,
         time: timeString
       }
     ]);
@@ -704,9 +704,10 @@ const Playground = () => {
         }
       });
 
-      const runResult = response.data.run;
+      const runResult = response.data?.run || {};
       const respTimeString = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
       const logs = [];
+      let termChunk = '';
 
       if (runResult.stdout) {
         logs.push({
@@ -714,6 +715,7 @@ const Playground = () => {
           text: runResult.stdout.trimEnd(),
           time: respTimeString
         });
+        termChunk += runResult.stdout;
       }
 
       if (runResult.stderr) {
@@ -722,35 +724,42 @@ const Playground = () => {
           text: runResult.stderr.trimEnd(),
           time: respTimeString
         });
+        termChunk += `\x1b[31m${runResult.stderr}\x1b[0m`;
       }
 
       if (!runResult.stdout && !runResult.stderr) {
         logs.push({
           type: 'warn',
-          text: `Program finished with exit code ${runResult.code} (No output logs)`,
+          text: `Program finished with exit code ${runResult.code ?? 0} (No output logs)`,
           time: respTimeString
         });
+        termChunk += `\x1b[33m(Program finished with exit code ${runResult.code ?? 0} - No output)\x1b[0m\r\n`;
       } else {
         logs.push({
           type: 'log',
-          text: `\n[Process completed with exit code ${runResult.code}]`,
+          text: `\n[Process completed with exit code ${runResult.code ?? 0}]`,
           time: respTimeString
         });
+        termChunk += `\r\n\x1b[90m[Process completed with exit code ${runResult.code ?? 0}]\x1b[0m\r\n`;
       }
 
       setConsoleLogs(logs);
+      setTerminalOutput(prev => prev + termChunk);
 
     } catch (err) {
       console.error("Code execution API error:", err);
+      const errMsg = `Execution Failed: ${err.response?.data?.message || err.message}`;
       setConsoleLogs([
         {
           type: 'error',
-          text: `Execution Failed: ${err.message}. Please check your internet connectivity.`,
+          text: errMsg,
           time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })
         }
       ]);
+      setTerminalOutput(prev => prev + `\r\n\x1b[31m${errMsg}\x1b[0m\r\n`);
     } finally {
       setIsLoading(false);
+      setIsProcessRunning(false);
     }
   };
 
@@ -1465,8 +1474,8 @@ const Playground = () => {
         {/* IDE Split Area with Mouse-Draggable Resize Divider */}
         <div 
           ref={playgroundSplitRef}
-          className={`playground-split-flex-container d-flex position-relative w-100 ${isDragging ? 'dragging-active' : ''}`}
-          style={{ userSelect: isDragging ? 'none' : 'auto', minHeight: '620px', gap: '0' }}
+          className={`playground-split-flex-container d-flex position-relative w-100 flex-grow-1 ${isDragging ? 'dragging-active' : ''}`}
+          style={{ userSelect: isDragging ? 'none' : 'auto', minHeight: 0, height: '100%', gap: '0' }}
         >
           
           {/* Editor Side */}
@@ -1778,7 +1787,7 @@ const Playground = () => {
                   </div>
 
                   <div className="d-flex align-items-center gap-2">
-                    {isProcessRunning ? (
+                    {isProcessRunning && (
                       <button 
                         onClick={killTerminalProcess}
                         className="btn btn-sm btn-danger py-0.5 px-2 font-monospace d-flex align-items-center gap-1 shadow-sm"
@@ -1786,15 +1795,6 @@ const Playground = () => {
                         style={{ fontSize: '0.78rem', borderRadius: '4px' }}
                       >
                         <i className="bi bi-stop-fill"></i> Stop
-                      </button>
-                    ) : (
-                      <button 
-                        onClick={runCode}
-                        className="btn btn-sm btn-warning text-dark fw-bold py-0.5 px-2.5 font-monospace d-flex align-items-center gap-1 shadow-sm"
-                        title="Run Program in VS Code Terminal (Ctrl+Enter)"
-                        style={{ fontSize: '0.78rem', borderRadius: '4px' }}
-                      >
-                        <i className="bi bi-play-fill"></i> Run
                       </button>
                     )}
 
