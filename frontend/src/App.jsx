@@ -48,6 +48,8 @@ const ProtectedElement = ({ element }) => {
 
 // Protected Layout that only renders Navbar/Footer and Outlet if the user is authenticated (student or admin)
 const ProtectedLayout = ({ theme, toggleTheme }) => {
+  const { pathname } = useLocation();
+  const isPlayground = pathname === '/playground';
   const token = localStorage.getItem('token');
   const userString = localStorage.getItem('user');
   let isAuthenticated = false;
@@ -76,7 +78,7 @@ const ProtectedLayout = ({ theme, toggleTheme }) => {
       <main className="flex-grow-1">
         <Outlet />
       </main>
-      <Footer />
+      {!isPlayground && <Footer />}
     </div>
   );
 };

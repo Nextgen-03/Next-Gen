@@ -188,7 +188,7 @@ const Playground = () => {
   const [terminalHistory, setTerminalHistory] = useState([]);
   const [historyIndex, setHistoryIndex] = useState(-1);
   const socketRef = useRef(null);
-  const terminalEndRef = useRef(null);
+  const terminalScrollRef = useRef(null);
   const terminalInputRef = useRef(null);
   
   const [activeTab, setActiveTab] = useState('html');
@@ -298,10 +298,10 @@ const Playground = () => {
     };
   }, []);
 
-  // Auto-scroll terminal on new output
+  // Auto-scroll terminal internally (prevents outer page scrolling down)
   useEffect(() => {
-    if (terminalEndRef.current) {
-      terminalEndRef.current.scrollIntoView({ behavior: 'smooth' });
+    if (terminalScrollRef.current) {
+      terminalScrollRef.current.scrollTop = terminalScrollRef.current.scrollHeight;
     }
   }, [terminalOutput, isProcessRunning]);
 
@@ -1818,7 +1818,7 @@ const Playground = () => {
                       }
                     }}
                   >
-                    <div className="terminal-content-area flex-grow-1 overflow-auto p-3">
+                    <div ref={terminalScrollRef} className="terminal-content-area flex-grow-1 overflow-auto p-3">
                       {!terminalOutput && !isProcessRunning ? (
                         <div className="terminal-welcome-msg p-3 text-secondary font-monospace">
                           <div className="text-warning fw-bold mb-1">
@@ -1864,7 +1864,6 @@ const Playground = () => {
                               <span className="terminal-live-cursor-blink"></span>
                             )}
                           </div>
-                          <div ref={terminalEndRef} />
                         </div>
                       )}
                     </div>
