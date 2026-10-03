@@ -198,6 +198,57 @@ const Playground = () => {
   const [previewDoc, setPreviewDoc] = useState('');
   const [consoleLogs, setConsoleLogs] = useState([]);
 
+  // Custom Sleek Modal / Dialog State
+  const [modalConfig, setModalConfig] = useState({
+    isOpen: false,
+    title: '',
+    message: '',
+    type: 'confirm', // 'confirm' | 'alert' | 'success' | 'danger' | 'warning' | 'info'
+    icon: '',
+    confirmText: 'Confirm',
+    cancelText: 'Cancel',
+    onConfirm: null,
+    onCancel: null
+  });
+
+  const showConfirmModal = ({ title, message, confirmText = 'Confirm', cancelText = 'Cancel', type = 'confirm', icon = '', onConfirm }) => {
+    setModalConfig({
+      isOpen: true,
+      title,
+      message,
+      type,
+      icon,
+      confirmText,
+      cancelText,
+      onConfirm: () => {
+        setModalConfig(prev => ({ ...prev, isOpen: false }));
+        if (onConfirm) onConfirm();
+      },
+      onCancel: () => {
+        setModalConfig(prev => ({ ...prev, isOpen: false }));
+      }
+    });
+  };
+
+  const showAlertModal = ({ title = 'Notice', message, type = 'info', icon = '', buttonText = 'Got it', onOk = null }) => {
+    setModalConfig({
+      isOpen: true,
+      title,
+      message,
+      type,
+      icon,
+      confirmText: buttonText,
+      cancelText: null,
+      onConfirm: () => {
+        setModalConfig(prev => ({ ...prev, isOpen: false }));
+        if (onOk) onOk();
+      },
+      onCancel: () => {
+        setModalConfig(prev => ({ ...prev, isOpen: false }));
+      }
+    });
+  };
+
   // Question Practice Platform States
   const [isQuestionDrawerOpen, setIsQuestionDrawerOpen] = useState(false);
   const [activeQuestion, setActiveQuestion] = useState(null);
@@ -374,7 +425,12 @@ const Playground = () => {
     }
 
     if (!Array.isArray(cases) || cases.length === 0) {
-      alert("No executable test cases defined for this question yet.");
+      showAlertModal({
+        title: 'No Test Cases',
+        message: 'No executable test cases are defined for this question yet.',
+        type: 'info',
+        icon: 'bi-info-circle-fill'
+      });
       return;
     }
 
@@ -593,20 +649,34 @@ const Playground = () => {
 
   const handleLanguageChange = (langKey) => {
     if (langKey === selectedLanguage) return;
-    const confirmChange = window.confirm(`Switch to ${LANGUAGES[langKey].name}? This will clear your current console output and load the default template.`);
-    if (confirmChange) {
-      loadLanguageCode(langKey, langKey === 'web' ? 'blank' : 'hello');
-    }
+    showConfirmModal({
+      title: `Switch to ${LANGUAGES[langKey]?.name || langKey}?`,
+      message: 'This will reset your current console output and load the default starter template for this language.',
+      confirmText: 'Switch Language',
+      cancelText: 'Cancel',
+      type: 'warning',
+      icon: 'bi-arrow-repeat',
+      onConfirm: () => {
+        loadLanguageCode(langKey, langKey === 'web' ? 'blank' : 'hello');
+      }
+    });
   };
 
   const handleTemplateChange = (e) => {
     const templateName = e.target.value;
     if (!templateName) return;
 
-    const confirmChange = window.confirm("Are you sure you want to load a new template? This will replace your current code changes.");
-    if (confirmChange) {
-      loadLanguageCode(selectedLanguage, templateName);
-    }
+    showConfirmModal({
+      title: 'Load New Template?',
+      message: 'Are you sure you want to load a new template? This will replace your current code changes.',
+      confirmText: 'Load Template',
+      cancelText: 'Keep Current',
+      type: 'warning',
+      icon: 'bi-file-earmark-code',
+      onConfirm: () => {
+        loadLanguageCode(selectedLanguage, templateName);
+      }
+    });
   };
 
   // Backend API code execution via local server sandbox
@@ -852,26 +922,45 @@ const Playground = () => {
       const encoded = btoa(unescape(encodeURIComponent(JSON.stringify(payload))));
       const url = `${window.location.origin}/playground?code=${encoded}`;
       navigator.clipboard.writeText(url);
-      alert("Shareable Workspace URL copied to Clipboard!");
+      showAlertModal({
+        title: 'Share Link Copied!',
+        message: 'Shareable Workspace URL has been copied to your clipboard. Anyone with this link can load this code snapshot.',
+        type: 'success',
+        icon: 'bi-clipboard-check-fill'
+      });
     } catch (err) {
       console.error("Failed to generate share link:", err);
-      alert("Error generating shareable link. The code block might be too large.");
+      showAlertModal({
+        title: 'Share Link Error',
+        message: 'Error generating shareable link. The code block might be too large.',
+        type: 'danger',
+        icon: 'bi-exclamation-octagon-fill'
+      });
     }
   };
 
   const resetPlayground = () => {
-    const confirmReset = window.confirm("Are you sure you want to reset? All unsaved modifications in the active sandbox will be deleted.");
-    if (confirmReset) {
-      loadLanguageCode(selectedLanguage, selectedTemplate === 'custom' ? 'hello' : selectedTemplate);
-    }
+    showConfirmModal({
+      title: 'Reset Active Sandbox?',
+      message: 'All unsaved modifications and console history in the active workspace will be cleared.',
+      confirmText: 'Reset Workspace',
+      cancelText: 'Cancel',
+      type: 'danger',
+      icon: 'bi-arrow-counterclockwise',
+      onConfirm: () => {
+        loadLanguageCode(selectedLanguage, selectedTemplate === 'custom' ? (selectedLanguage === 'web' ? 'blank' : 'hello') : selectedTemplate);
+        setConsoleLogs([]);
+        setTerminalOutput('');
+      }
+    });
   };
 
   return (
     <>
-    <div className="container-fluid px-4 py-4 playground-container" style={{ paddingBottom: '120px' }}>
+    <div className="container-fluid playground-container">
       
       {/* Standard Clean IDE Header */}
-      <div className="card border shadow-xs rounded-4 mb-4 overflow-hidden bg-white" style={{ borderColor: 'var(--card-border)' }}>
+      <div className="card border shadow-xs rounded-4 mb-2 overflow-hidden playground-top-header" style={{ borderColor: 'var(--card-border)' }}>
         <div className="card-body p-3 px-4 d-flex align-items-center justify-content-between flex-wrap gap-3">
           
           {/* Brand & Language Selector */}
@@ -967,10 +1056,10 @@ const Playground = () => {
 
       {/* Active Question Problem Left Side & Editor Workspace Right Side */}
       {activeQuestion ? (
-        <div className="row g-4 mb-5" style={{ minHeight: '740px' }}>
+        <div className="row g-3 playground-question-layout flex-grow-1 overflow-hidden" style={{ minHeight: 0 }}>
           {/* Left Column: Problem Description Card */}
-          <div className="col-lg-5 col-12 d-flex flex-column">
-            <div className="card shadow-sm border border-secondary border-opacity-10 rounded-4 h-100 d-flex flex-column" style={{ backgroundColor: 'var(--bg-card)' }}>
+          <div className="col-lg-5 col-12 d-flex flex-column h-100 overflow-hidden">
+            <div className="card shadow-sm border border-secondary border-opacity-10 rounded-4 h-100 d-flex flex-column overflow-hidden" style={{ backgroundColor: 'var(--bg-card)' }}>
               <div className="card-header bg-dark text-white py-2.5 px-3 rounded-top-4 d-flex justify-content-between align-items-center">
                 <div className="d-flex align-items-center gap-2">
                   <span className="badge bg-primary bg-opacity-20 text-info border border-info border-opacity-30 rounded-pill px-2.5 py-1 font-monospace fw-bold" style={{ fontSize: '0.72rem' }}>
@@ -1107,10 +1196,10 @@ const Playground = () => {
           </div>
 
           {/* Right Column: Code Editor & Console Workspace */}
-          <div className="col-lg-7 col-12 d-flex flex-column">
-            <div className="playground-card shadow-lg border rounded-4 overflow-hidden h-100 d-flex flex-column">
+          <div className="col-lg-7 col-12 d-flex flex-column h-100 overflow-hidden">
+            <div className="playground-card shadow-lg border rounded-4 overflow-hidden h-100 d-flex flex-column flex-grow-1">
               {/* Top Control Bar */}
-              <div className="playground-toolbar d-flex flex-wrap align-items-center justify-content-between gap-3 px-4 py-2.5 bg-light bg-opacity-75 border-bottom">
+              <div className="playground-toolbar d-flex flex-wrap align-items-center justify-content-between gap-3 px-4 py-2.5 bg-light bg-opacity-75 border-bottom flex-shrink-0">
                 <div className="d-flex align-items-center gap-2">
                   {selectedLanguage === 'web' ? (
                     <div className="playground-tabs p-1 bg-white border rounded-3 shadow-2xs">
@@ -1272,9 +1361,9 @@ const Playground = () => {
           </div>
         </div>
       ) : (
-        <div className="playground-card mb-5 shadow-lg border rounded-4 overflow-hidden">
+        <div className="playground-card shadow-lg border rounded-4 overflow-hidden flex-grow-1 d-flex flex-column" style={{ minHeight: 0 }}>
           {/* Top Control Bar */}
-        <div className="playground-toolbar d-flex flex-wrap align-items-center justify-content-between gap-3 px-4 py-2.5 bg-light bg-opacity-75 border-bottom">
+        <div className="playground-toolbar d-flex flex-wrap align-items-center justify-content-between gap-3 px-4 py-2.5 bg-light bg-opacity-75 border-bottom flex-shrink-0">
           
           {/* File Tabs Area */}
           <div className="d-flex align-items-center gap-2">
@@ -1729,54 +1818,56 @@ const Playground = () => {
                       }
                     }}
                   >
-                    <div className="terminal-content-area flex-grow-1 overflow-auto">
+                    <div className="terminal-content-area flex-grow-1 overflow-auto p-3">
                       {!terminalOutput && !isProcessRunning ? (
                         <div className="terminal-welcome-msg p-3 text-secondary font-monospace">
                           <div className="text-warning fw-bold mb-1">
                             <i className="bi bi-terminal-fill me-2"></i>NextGen VS Code Integrated Terminal
                           </div>
                           <div className="small text-white-50">
-                            Type inputs directly into the terminal prompt below when your code asks for <code>input()</code> or <code>Scanner</code>.
+                            Type inputs directly on the active prompt cursor below when your code requests <code>input()</code> or <code>Scanner</code>.
                           </div>
                           <div className="mt-3 small text-muted">
                             Press <kbd className="bg-dark text-light border border-secondary px-1.5 py-0.5 rounded">Run</kbd> or <kbd className="bg-dark text-light border border-secondary px-1.5 py-0.5 rounded">Ctrl + Enter</kbd> to launch.
                           </div>
                         </div>
                       ) : (
-                        <div className="terminal-stream-log p-3 font-monospace">
+                        <div className="terminal-stream-log font-monospace">
                           <pre className="terminal-pre-stream m-0 p-0">{renderAnsiText(terminalOutput)}</pre>
+                          
+                          {/* Direct In-Terminal Interactive Input Line */}
+                          <div className="terminal-interactive-line d-flex align-items-center mt-1">
+                            <span className="terminal-prompt-prefix font-monospace text-warning fw-bold me-2 user-select-none">
+                              {isProcessRunning ? '❯' : '$'}
+                            </span>
+                            <input 
+                              ref={terminalInputRef}
+                              type="text"
+                              value={terminalInput}
+                              onChange={(e) => setTerminalInput(e.target.value)}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter') {
+                                  e.preventDefault();
+                                  handleTerminalSubmit(e);
+                                } else {
+                                  handleTerminalKeyDown(e);
+                                }
+                              }}
+                              disabled={!isProcessRunning && !!terminalOutput}
+                              placeholder={isProcessRunning ? "Type input & press Enter..." : (terminalOutput ? "" : "Click Run above...")}
+                              className="terminal-active-input flex-grow-1 font-monospace"
+                              autoComplete="off"
+                              spellCheck="false"
+                              autoFocus
+                            />
+                            {isProcessRunning && !terminalInput && (
+                              <span className="terminal-live-cursor-blink"></span>
+                            )}
+                          </div>
                           <div ref={terminalEndRef} />
                         </div>
                       )}
                     </div>
-
-                    {/* Integrated Terminal Interactive Input Prompt */}
-                    <form onSubmit={handleTerminalSubmit} className="terminal-interactive-input-row d-flex align-items-center px-3 py-2 border-top border-secondary border-opacity-25 bg-dark">
-                      <span className="terminal-prompt-prefix font-monospace text-warning fw-bold me-2 user-select-none">
-                        {isProcessRunning ? '❯' : '$'}
-                      </span>
-                      <input 
-                        ref={terminalInputRef}
-                        type="text"
-                        value={terminalInput}
-                        onChange={(e) => setTerminalInput(e.target.value)}
-                        onKeyDown={handleTerminalKeyDown}
-                        disabled={!isProcessRunning && !!terminalOutput}
-                        placeholder={isProcessRunning ? "Type input and press Enter..." : (terminalOutput ? "Process finished. Click Run to start again." : "Click Run above to start program...")}
-                        className="terminal-active-input flex-grow-1 font-monospace"
-                        autoComplete="off"
-                        spellCheck="false"
-                      />
-                      {isProcessRunning && (
-                        <button 
-                          type="submit" 
-                          className="btn btn-sm btn-warning text-dark py-0.5 px-2.5 fw-bold font-monospace ms-2 shadow-xs"
-                          style={{ fontSize: '0.75rem', borderRadius: '4px' }}
-                        >
-                          Enter ↵
-                        </button>
-                      )}
-                    </form>
                   </div>
                 ) : (
                   <div className="test-results-panel p-3 flex-grow-1 overflow-auto text-light" style={{ backgroundColor: '#181818' }}>
@@ -2072,6 +2163,64 @@ const Playground = () => {
                 ))}
             </div>
           )}
+        </div>
+      </div>
+    </div>
+  )}
+
+  {/* Custom Sleek Thin Pop-up Modal / Dialog */}
+  {modalConfig.isOpen && (
+    <div 
+      className="custom-modal-backdrop d-flex align-items-center justify-content-center"
+      onClick={modalConfig.onCancel}
+    >
+      <div 
+        className="custom-thin-modal shadow-2xl rounded-4 p-4 d-flex flex-column"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="d-flex align-items-start gap-3 mb-3">
+          <div 
+            className="p-2.5 rounded-circle d-flex align-items-center justify-content-center flex-shrink-0"
+            style={{
+              width: '42px',
+              height: '42px',
+              backgroundColor: modalConfig.type === 'danger' ? 'rgba(239, 68, 68, 0.12)' : (modalConfig.type === 'warning' ? 'rgba(234, 179, 8, 0.15)' : (modalConfig.type === 'success' ? 'rgba(34, 197, 94, 0.15)' : 'rgba(59, 130, 246, 0.12)')),
+              color: modalConfig.type === 'danger' ? '#ef4444' : (modalConfig.type === 'warning' ? '#eab308' : (modalConfig.type === 'success' ? '#22c55e' : '#3b82f6'))
+            }}
+          >
+            <i className={`bi ${modalConfig.icon || (modalConfig.type === 'danger' ? 'bi-exclamation-triangle-fill' : (modalConfig.type === 'warning' ? 'bi-question-circle-fill' : (modalConfig.type === 'success' ? 'bi-check-circle-fill' : 'bi-info-circle-fill')))} fs-5`}></i>
+          </div>
+
+          <div className="flex-grow-1">
+            <h6 className="fw-bold mb-1 modal-title-text" style={{ fontSize: '1.02rem', letterSpacing: '-0.2px' }}>
+              {modalConfig.title}
+            </h6>
+            <p className="text-secondary small mb-0 modal-desc-text" style={{ lineHeight: '1.45', fontSize: '0.86rem' }}>
+              {modalConfig.message}
+            </p>
+          </div>
+        </div>
+
+        <div className="d-flex align-items-center justify-content-end gap-2 mt-2 pt-2 border-top" style={{ borderColor: 'var(--card-border)' }}>
+          {modalConfig.cancelText && (
+            <button
+              type="button"
+              onClick={modalConfig.onCancel}
+              className="btn btn-sm btn-light border px-3 py-1.5 rounded-pill font-monospace fw-semibold"
+              style={{ fontSize: '0.82rem', backgroundColor: 'var(--bg-color)', color: 'var(--text-muted)', borderColor: 'var(--card-border)' }}
+            >
+              {modalConfig.cancelText}
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={modalConfig.onConfirm}
+            className={`btn btn-sm px-4 py-1.5 rounded-pill font-monospace fw-bold shadow-xs ${modalConfig.type === 'danger' ? 'btn-danger text-white' : 'btn-warning text-dark'}`}
+            style={{ fontSize: '0.82rem' }}
+            autoFocus
+          >
+            {modalConfig.confirmText || 'Confirm'}
+          </button>
         </div>
       </div>
     </div>

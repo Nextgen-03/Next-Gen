@@ -1,23 +1,48 @@
 /* Playground Page Custom Styles */
 
 .playground-container {
-  max-width: 1400px;
-  margin: 0 auto;
+  height: calc(100vh - 75px);
+  max-width: 100%;
+  margin: 0;
+  padding: 0.75rem 1.25rem 0.5rem 1.25rem;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+@media (max-width: 991px) {
+  .playground-container {
+    height: auto;
+    min-height: calc(100vh - 75px);
+    overflow-y: auto;
+    padding: 1rem 0.75rem 90px 0.75rem;
+  }
+}
+
+.playground-top-header {
+  background: var(--bg-card) !important;
+  flex-shrink: 0;
 }
 
 .playground-card {
   background: var(--bg-card);
   border: 1px solid var(--card-border);
-  border-radius: 1.25rem;
-  box-shadow: 0 10px 30px var(--shadow-color);
+  border-radius: 1.1rem;
+  box-shadow: 0 8px 24px var(--shadow-color);
   overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
 }
 
 /* Tool Bar */
 .playground-toolbar {
   background-color: rgba(var(--bs-primary-rgb), 0.04);
   border-bottom: 1px solid var(--card-border);
-  padding: 1rem 1.5rem;
+  padding: 0.65rem 1.25rem;
+  flex-shrink: 0;
 }
 
 /* Tab buttons for HTML, CSS, JS */
@@ -99,23 +124,16 @@
 
 /* Code Area Split Grid */
 .playground-grid {
-  display: grid;
-  grid-template-columns: 1.1fr 0.9fr;
-  min-height: 650px;
-  transition: grid-template-columns 0.3s ease;
-}
-
-.playground-grid.split-wide-editor {
-  grid-template-columns: 1.6fr 0.4fr;
-}
-
-.playground-grid.split-wide-preview {
-  grid-template-columns: 0.4fr 1.6fr;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
 }
 
 @media (max-width: 991px) {
   .playground-grid {
-    grid-template-columns: 1fr !important;
+    flex-direction: column;
     min-height: auto;
   }
 }
@@ -124,6 +142,9 @@
   border-right: 1px solid var(--card-border);
   display: flex;
   flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
 }
 
 @media (max-width: 991px) {
@@ -131,19 +152,24 @@
     border-right: none;
     border-bottom: 1px solid var(--card-border);
     height: 450px;
+    flex-shrink: 0;
   }
 }
 
 .editor-header-bar {
   background-color: var(--bg-card);
   border-bottom: 1px solid var(--card-border);
-  padding: 0.75rem 1.25rem;
+  padding: 0.5rem 1rem;
+  flex-shrink: 0;
 }
 
 .editor-container-inner {
   flex-grow: 1;
+  min-height: 0;
+  height: 100%;
   background-color: var(--bg-card);
   position: relative;
+  overflow: hidden;
 }
 
 /* Preview & Console Wrapper */
@@ -151,6 +177,8 @@
   display: flex;
   flex-direction: column;
   height: 100%;
+  min-height: 0;
+  overflow: hidden;
 }
 
 .preview-container {
@@ -321,10 +349,13 @@
    VS CODE INTEGRATED TERMINAL STYLING
    ========================================================== */
 .vscode-terminal-wrapper {
-  background-color: #181818;
+  background-color: #141414;
   color: #cccccc;
   font-family: 'Fira Code', 'Cascadia Code', 'Consolas', monospace;
   height: 100%;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
   border-radius: 0 0 1rem 0;
   overflow: hidden;
 }
@@ -332,8 +363,9 @@
 .vscode-terminal-header {
   background-color: #1f1f1f;
   border-bottom: 1px solid #2d2d2d;
-  padding: 0.4rem 1rem;
+  padding: 0.35rem 0.85rem;
   user-select: none;
+  flex-shrink: 0;
 }
 
 .vscode-term-tab {
@@ -380,24 +412,28 @@
 }
 
 .vscode-terminal-body {
-  background-color: #181818;
+  background-color: #141414;
   color: #cccccc;
   flex: 1;
-  min-height: 250px;
+  min-height: 0;
   cursor: text;
   display: flex;
   flex-direction: column;
+  overflow: hidden;
 }
 
 .terminal-content-area {
   flex: 1;
-  min-height: 180px;
-  max-height: 480px;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0.75rem 1rem;
 }
 
 .terminal-stream-log {
   font-size: 0.86rem;
   line-height: 1.55;
+  display: flex;
+  flex-direction: column;
 }
 
 .terminal-pre-stream {
@@ -405,6 +441,7 @@
   word-break: break-all;
   color: #e2e8f0;
   font-family: inherit;
+  font-size: 0.86rem;
 }
 
 .terminal-welcome-msg {
@@ -414,36 +451,118 @@
   border-radius: 0 6px 6px 0;
 }
 
-.terminal-interactive-input-row {
-  background-color: #141414 !important;
-  border-top: 1px solid #2b2b2b !important;
-  min-height: 42px;
+.terminal-interactive-line {
+  display: flex;
+  align-items: center;
+  background: transparent;
+  width: 100%;
+  margin-top: 3px;
 }
 
 .terminal-prompt-prefix {
   font-size: 0.95rem;
   line-height: 1;
+  color: #facc15;
+  user-select: none;
 }
 
 .terminal-active-input {
-  background: transparent;
-  border: none;
-  outline: none;
-  color: #fef08a;
+  background: transparent !important;
+  border: none !important;
+  outline: none !important;
+  box-shadow: none !important;
+  color: #fef08a !important;
   font-size: 0.88rem;
   font-family: inherit;
   caret-color: #facc15;
+  width: 100%;
+  padding: 0;
+  margin: 0;
+  line-height: 1.4;
 }
 
 .terminal-active-input::placeholder {
-  color: #6b7280;
+  color: #52525b;
   font-size: 0.82rem;
   font-style: italic;
 }
 
 .terminal-active-input:disabled {
   opacity: 0.6;
-  cursor: not-allowed;
+  cursor: default;
+}
+
+.terminal-live-cursor-blink {
+  display: inline-block;
+  width: 8px;
+  height: 16px;
+  background-color: #facc15;
+  margin-left: 2px;
+  animation: termBlink 1s steps(2, start) infinite;
+  flex-shrink: 0;
+}
+
+@keyframes termBlink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0; }
+}
+
+/* ==========================================================
+   CUSTOM SLEEK THIN MODAL / DIALOG STYLES
+   ========================================================== */
+.custom-modal-backdrop {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  background-color: rgba(15, 23, 42, 0.48);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  z-index: 10000;
+  padding: 1rem;
+  animation: fadeInBackdrop 0.18s ease-out;
+}
+
+.custom-thin-modal {
+  width: 100%;
+  max-width: 410px;
+  background-color: var(--bg-card);
+  color: var(--text-primary);
+  border: 1px solid var(--card-border);
+  box-shadow: 0 20px 45px rgba(0, 0, 0, 0.3), 0 0 1px rgba(0, 0, 0, 0.2);
+  animation: popInModal 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+  border-radius: 1rem;
+}
+
+[data-theme='light'] .custom-thin-modal {
+  background-color: #ffffff;
+  border-color: #e2e8f0;
+  box-shadow: 0 20px 45px rgba(15, 23, 42, 0.14), 0 4px 12px rgba(15, 23, 42, 0.06);
+}
+
+[data-theme='dark'] .custom-thin-modal {
+  background-color: #1e293b;
+  border-color: #334155;
+  box-shadow: 0 25px 55px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.06);
+}
+
+.modal-title-text {
+  color: var(--text-primary);
+}
+
+.modal-desc-text {
+  color: var(--text-secondary);
+}
+
+@keyframes fadeInBackdrop {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes popInModal {
+  0% { transform: scale(0.92) translateY(6px); opacity: 0; }
+  100% { transform: scale(1) translateY(0); opacity: 1; }
 }
 
 /* Question Drawer Animations */
