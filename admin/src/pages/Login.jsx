@@ -7,6 +7,7 @@ import NextGenLogo from '../components/NextGenLogo';
 const Login = () => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
@@ -278,17 +279,27 @@ const Login = () => {
 
           <div className="mb-4">
             <label className="form-label text-light-50 small fw-bold" style={{ color: 'rgba(255,255,255,0.7)' }}>Password</label>
-            <div className="glass-input-wrapper">
+            <div className="glass-input-wrapper position-relative">
               <i className="bi bi-lock input-icon"></i>
               <input
-                type="password"
-                className="glass-input"
+                type={showPassword ? "text" : "password"}
+                className="glass-input pe-5"
                 placeholder="••••••••"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 disabled={loading}
                 required
               />
+              <button
+                type="button"
+                className="btn btn-link position-absolute end-0 top-50 translate-middle-y text-white-50 border-0 p-0 me-3 d-flex align-items-center justify-content-center"
+                onClick={() => setShowPassword(prev => !prev)}
+                title={showPassword ? "Hide password" : "Show password"}
+                style={{ zIndex: 10, background: 'transparent' }}
+                tabIndex="-1"
+              >
+                <i className={`bi ${showPassword ? 'bi-eye-slash-fill' : 'bi-eye-fill'} fs-6`}></i>
+              </button>
             </div>
           </div>
 

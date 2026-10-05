@@ -14,6 +14,7 @@ const Students = () => {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [courses, setCourses] = useState([]);
   const [selectedCourseId, setSelectedCourseId] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -26,6 +27,7 @@ const Students = () => {
   const [editName, setEditName] = useState('');
   const [editEmail, setEditEmail] = useState('');
   const [editPassword, setEditPassword] = useState('');
+  const [showEditPassword, setShowEditPassword] = useState(false);
   const [editCourseId, setEditCourseId] = useState('');
   const [editSubmitting, setEditSubmitting] = useState(false);
   const [editError, setEditError] = useState('');
@@ -806,7 +808,7 @@ const Students = () => {
                         <i className="bi bi-key"></i>
                       </span>
                       <input 
-                        type="password" 
+                        type={showPassword ? "text" : "password"} 
                         className="form-control" 
                         placeholder="Min 6 characters" 
                         value={password}
@@ -814,6 +816,16 @@ const Students = () => {
                         required
                         disabled={submitting}
                       />
+                      <button
+                        type="button"
+                        className="btn btn-outline-secondary border bg-light text-secondary d-flex align-items-center justify-content-center px-3"
+                        onClick={() => setShowPassword(prev => !prev)}
+                        title={showPassword ? "Hide password" : "Show password"}
+                        tabIndex="-1"
+                        style={{ borderColor: '#dee2e6' }}
+                      >
+                        <i className={`bi ${showPassword ? 'bi-eye-slash-fill' : 'bi-eye-fill'}`}></i>
+                      </button>
                     </div>
                   </div>
 
@@ -947,13 +959,23 @@ const Students = () => {
                         <i className="bi bi-key"></i>
                       </span>
                       <input 
-                        type="password" 
+                        type={showEditPassword ? "text" : "password"} 
                         className="form-control" 
                         placeholder="Enter new password (optional)" 
                         value={editPassword}
                         onChange={(e) => setEditPassword(e.target.value)}
                         disabled={editSubmitting}
                       />
+                      <button
+                        type="button"
+                        className="btn btn-outline-secondary border bg-light text-secondary d-flex align-items-center justify-content-center px-3"
+                        onClick={() => setShowEditPassword(prev => !prev)}
+                        title={showEditPassword ? "Hide password" : "Show password"}
+                        tabIndex="-1"
+                        style={{ borderColor: '#dee2e6' }}
+                      >
+                        <i className={`bi ${showEditPassword ? 'bi-eye-slash-fill' : 'bi-eye-fill'}`}></i>
+                      </button>
                     </div>
                   </div>
 
