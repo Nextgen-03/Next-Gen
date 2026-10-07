@@ -1188,10 +1188,18 @@ const Playground = () => {
                               <span className="fw-bold text-dark font-monospace" style={{ fontSize: '0.74rem' }}>Example {exIdx + 1}:</span>
                             </div>
                             <div className="font-monospace text-dark" style={{ fontSize: '0.74rem', lineHeight: '1.6' }}>
-                              <div><strong>Input:</strong> <code>{ex.input}</code></div>
-                              <div><strong>Output:</strong> <code>{ex.output}</code></div>
+                              <div className="mb-2">
+                                <strong className="d-block text-secondary small mb-1">Input:</strong>
+                                <pre className="m-0 p-2 bg-white rounded border font-monospace text-dark" style={{ whiteSpace: 'pre-wrap', fontSize: '0.76rem' }}>{ex.input || '(empty)'}</pre>
+                              </div>
+                              <div className="mb-2">
+                                <strong className="d-block text-secondary small mb-1">Output:</strong>
+                                <pre className="m-0 p-2 bg-white rounded border font-monospace text-dark" style={{ whiteSpace: 'pre-wrap', fontSize: '0.76rem' }}>{ex.output}</pre>
+                              </div>
                               {ex.explanation && (
-                                <div className="mt-2 text-secondary"><strong>Explanation:</strong> {ex.explanation}</div>
+                                <div className="mt-2 text-secondary">
+                                  <strong>Explanation:</strong> <span style={{ whiteSpace: 'pre-wrap' }}>{ex.explanation}</span>
+                                </div>
                               )}
                             </div>
                           </div>

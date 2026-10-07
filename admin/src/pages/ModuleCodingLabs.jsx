@@ -1024,28 +1024,28 @@ const ModuleCodingLabs = () => {
                           </button>
                         </div>
                         
-                        <div className="d-flex flex-column gap-2.5" style={{ maxHeight: '180px', overflowY: 'auto' }}>
+                        <div className="d-flex flex-column gap-2.5" style={{ maxHeight: '260px', overflowY: 'auto' }}>
                           {examples.map((ex, exIdx) => (
                             <div key={exIdx} className="bg-white p-2 rounded border border-light position-relative">
                               <div className="row g-2 mb-2">
                                 <div className="col-md-6">
                                   <label className="text-secondary mb-0.5 d-block" style={{ fontSize: '9px', fontWeight: '600' }}>Example Input</label>
-                                  <input 
-                                    type="text" 
+                                  <textarea 
+                                    rows={2}
                                     className="form-control form-control-sm font-monospace" 
-                                    placeholder="Input (e.g. str = 'hello')"
-                                    style={{ fontSize: '11px' }}
+                                    placeholder="Input (e.g. str = 'hello' or multi-line)"
+                                    style={{ fontSize: '11px', resize: 'vertical' }}
                                     value={ex.input}
                                     onChange={(e) => handleExampleChange(exIdx, 'input', e.target.value)}
                                   />
                                 </div>
                                 <div className="col-md-6">
                                   <label className="text-secondary mb-0.5 d-block" style={{ fontSize: '9px', fontWeight: '600' }}>Example Output</label>
-                                  <input 
-                                    type="text" 
+                                  <textarea 
+                                    rows={2}
                                     className="form-control form-control-sm font-monospace" 
-                                    placeholder="Output (e.g. 'olleh')"
-                                    style={{ fontSize: '11px' }}
+                                    placeholder="Output (e.g. 'olleh' or multi-line)"
+                                    style={{ fontSize: '11px', resize: 'vertical' }}
                                     value={ex.output}
                                     onChange={(e) => handleExampleChange(exIdx, 'output', e.target.value)}
                                   />
@@ -1053,16 +1053,16 @@ const ModuleCodingLabs = () => {
                               </div>
                               <div>
                                 <label className="text-secondary mb-0.5 d-block" style={{ fontSize: '9px', fontWeight: '600' }}>Explanation (Optional)</label>
-                                <div className="d-flex gap-2 align-items-center">
-                                  <input 
-                                    type="text" 
+                                <div className="d-flex gap-2 align-items-start">
+                                  <textarea 
+                                    rows={1}
                                     className="form-control form-control-sm flex-grow-1" 
                                     placeholder="Explain why this output is generated..."
-                                    style={{ fontSize: '11px' }}
+                                    style={{ fontSize: '11px', resize: 'vertical' }}
                                     value={ex.explanation}
                                     onChange={(e) => handleExampleChange(exIdx, 'explanation', e.target.value)}
                                   />
-                                  <button type="button" className="btn btn-link text-danger p-0 ms-1" onClick={() => handleRemoveExample(exIdx)}>
+                                  <button type="button" className="btn btn-link text-danger p-0 ms-1 mt-1" onClick={() => handleRemoveExample(exIdx)}>
                                     <i className="bi bi-trash"></i>
                                   </button>
                                 </div>
@@ -1081,31 +1081,33 @@ const ModuleCodingLabs = () => {
                           </button>
                         </div>
                         
-                        <div className="d-flex flex-column gap-2" style={{ maxHeight: '180px', overflowY: 'auto' }}>
+                        <div className="d-flex flex-column gap-2" style={{ maxHeight: '260px', overflowY: 'auto' }}>
                           {testCases.map((tc, tcIdx) => (
                             <div key={tcIdx} className="bg-white p-2 rounded border border-light position-relative">
-                              <div className="row g-2 align-items-center">
+                              <div className="row g-2 align-items-start">
                                 <div className="col-md-5">
-                                  <input 
-                                    type="text" 
+                                  <label className="text-secondary mb-0.5 d-block" style={{ fontSize: '9px', fontWeight: '600' }}>Input</label>
+                                  <textarea 
+                                    rows={2}
                                     className="form-control form-control-sm font-monospace" 
-                                    placeholder="Input (e.g. 'hello')"
-                                    style={{ fontSize: '11px' }}
+                                    placeholder="Input (e.g. 'hello' or multi-line)"
+                                    style={{ fontSize: '11px', resize: 'vertical' }}
                                     value={tc.input}
                                     onChange={(e) => handleTestCaseChange(tcIdx, 'input', e.target.value)}
                                   />
                                 </div>
                                 <div className="col-md-4">
-                                  <input 
-                                    type="text" 
+                                  <label className="text-secondary mb-0.5 d-block" style={{ fontSize: '9px', fontWeight: '600' }}>Expected Output</label>
+                                  <textarea 
+                                    rows={2}
                                     className="form-control form-control-sm font-monospace" 
-                                    placeholder="Expected Output (e.g. 'olleh')"
-                                    style={{ fontSize: '11px' }}
+                                    placeholder="Expected Output (e.g. 'olleh' or multi-line)"
+                                    style={{ fontSize: '11px', resize: 'vertical' }}
                                     value={tc.expected}
                                     onChange={(e) => handleTestCaseChange(tcIdx, 'expected', e.target.value)}
                                   />
                                 </div>
-                                <div className="col-md-2 text-center">
+                                <div className="col-md-2 text-center pt-3">
                                   <div className="form-check d-inline-block">
                                     <input 
                                       className="form-check-input" 
@@ -1117,7 +1119,7 @@ const ModuleCodingLabs = () => {
                                     <label className="form-check-label text-muted" htmlFor={`pub-${tcIdx}`} style={{ fontSize: '10px' }}>Public</label>
                                   </div>
                                 </div>
-                                <div className="col-md-1 text-end">
+                                <div className="col-md-1 text-end pt-3">
                                   <button type="button" className="btn btn-link text-danger p-0" onClick={() => handleRemoveTestCase(tcIdx)}>
                                     <i className="bi bi-trash"></i>
                                   </button>
