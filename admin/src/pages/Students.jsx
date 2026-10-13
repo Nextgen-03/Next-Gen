@@ -10,6 +10,7 @@ const Students = () => {
   const [courseFilter, setCourseFilter] = useState('all');
   const [feeFilter, setFeeFilter] = useState('all');
   const [togglingStudentId, setTogglingStudentId] = useState(null);
+  const [currentPage, setCurrentPage] = useState(1);
 
   // Add Student Modal State
   const [showModal, setShowModal] = useState(false);
@@ -321,6 +322,43 @@ const Students = () => {
     return matchesQuery && matchesCourse && matchesFee;
   });
 
+  // Pagination logic (10 students per page)
+  const pageSize = 10;
+  const totalPages = Math.ceil(filteredStudents.length / pageSize) || 1;
+
+  // Reset page when search or filters change
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchQuery, courseFilter, feeFilter]);
+
+  // Adjust page if current page exceeds total pages
+  useEffect(() => {
+    if (currentPage > totalPages) {
+      setCurrentPage(totalPages);
+    }
+  }, [totalPages, currentPage]);
+
+  const startIndex = (currentPage - 1) * pageSize;
+  const paginatedStudents = filteredStudents.slice(startIndex, startIndex + pageSize);
+
+  const getPageNumbers = () => {
+    const pages = [];
+    const maxButtons = 5;
+    if (totalPages <= maxButtons) {
+      for (let i = 1; i <= totalPages; i++) pages.push(i);
+    } else {
+      let start = Math.max(1, currentPage - 2);
+      let end = Math.min(totalPages, start + maxButtons - 1);
+      if (end - start < maxButtons - 1) {
+        start = Math.max(1, end - maxButtons + 1);
+      }
+      for (let i = start; i <= end; i++) {
+        pages.push(i);
+      }
+    }
+    return pages;
+  };
+
   // Avatar colors
   const getAvatarGradient = (name = '') => {
     const gradients = [
@@ -629,7 +667,7 @@ const Students = () => {
                   </tr>
                 </thead>
                 <tbody>
-                  {filteredStudents.map((student) => {
+                  {paginatedStudents.map((student) => {
                     const total = student.total_classes ? parseInt(student.total_classes) : 0;
                     const attended = student.attended_classes ? parseInt(student.attended_classes) : 0;
                     const rate = total > 0 ? Math.min(100, Math.round((attended / total) * 100)) : 0;
@@ -838,10 +876,114 @@ const Students = () => {
           )}
         </div>
 
-        {/* Card Footer */}
-        <div className="card-footer bg-light border-top py-2.5 px-4 d-flex justify-content-between align-items-center text-muted small">
-          <span>Showing {filteredStudents.length} of {students.length} students</span>
-          <span>NextGen Student Portal Administration</span>
+        {/* Card Footer with Pagination Controls */}
+        <div className="card-footer bg-white border-top py-3 px-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
+          <div className="text-muted small">
+            {filteredStudents.length === 0 ? (
+              <span>Showing 0 of 0 students</span>
+            ) : (
+              <span>
+                Showing <span className="fw-bold text-dark">{startIndex + 1}</span> to{' '}
+                <span className="fw-bold text-dark">{Math.min(startIndex + pageSize, filteredStudents.length)}</span> of{' '}
+                <span className="fw-bold text-dark">{filteredStudents.length}</span> students
+                {filteredStudents.length !== students.length && (
+                  <span className="text-secondary ms-1">({students.length} total)</span>
+                )}
+              </span>
+            )}
+          </div>
+
+          {totalPages > 1 && (
+            <nav aria-label="Students pagination">
+              <ul className="pagination pagination-sm mb-0 align-items-center gap-1">
+                {/* Previous Page */}
+                <li className={`page-item ${currentPage === 1 ? 'disabled' : ''}`}>
+                  <button
+                    className="page-link rounded-2 px-2.5 py-1 text-secondary border shadow-none"
+                    onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
+                    disabled={currentPage === 1}
+                    aria-label="Previous"
+                    style={{ fontSize: '12px' }}
+                  >
+                    <i className="bi bi-chevron-left me-1"></i> Prev
+                  </button>
+                </li>
+
+                {/* First page if far */}
+                {getPageNumbers()[0] > 1 && (
+                  <>
+                    <li className="page-item">
+                      <button
+                        className="page-link rounded-2 px-2.5 py-1 border text-dark shadow-none"
+                        onClick={() => setCurrentPage(1)}
+                        style={{ fontSize: '12px' }}
+                      >
+                        1
+                      </button>
+                    </li>
+                    {getPageNumbers()[0] > 2 && (
+                      <li className="page-item disabled">
+                        <span className="page-link border-0 text-muted px-1" style={{ fontSize: '12px' }}>...</span>
+                      </li>
+                    )}
+                  </>
+                )}
+
+                {/* Page numbers */}
+                {getPageNumbers().map((pageNum) => (
+                  <li
+                    key={pageNum}
+                    className={`page-item ${currentPage === pageNum ? 'active' : ''}`}
+                  >
+                    <button
+                      className={`page-link rounded-2 px-2.5 py-1 border shadow-none ${
+                        currentPage === pageNum
+                          ? 'bg-primary text-white border-primary fw-bold shadow-sm'
+                          : 'text-dark bg-white'
+                      }`}
+                      onClick={() => setCurrentPage(pageNum)}
+                      style={{ fontSize: '12px', minWidth: '32px' }}
+                    >
+                      {pageNum}
+                    </button>
+                  </li>
+                ))}
+
+                {/* Last page if far */}
+                {getPageNumbers()[getPageNumbers().length - 1] < totalPages && (
+                  <>
+                    {getPageNumbers()[getPageNumbers().length - 1] < totalPages - 1 && (
+                      <li className="page-item disabled">
+                        <span className="page-link border-0 text-muted px-1" style={{ fontSize: '12px' }}>...</span>
+                      </li>
+                    )}
+                    <li className="page-item">
+                      <button
+                        className="page-link rounded-2 px-2.5 py-1 border text-dark shadow-none"
+                        onClick={() => setCurrentPage(totalPages)}
+                        style={{ fontSize: '12px' }}
+                      >
+                        {totalPages}
+                      </button>
+                    </li>
+                  </>
+                )}
+
+                {/* Next Page */}
+                <li className={`page-item ${currentPage === totalPages ? 'disabled' : ''}`}>
+                  <button
+                    className="page-link rounded-2 px-2.5 py-1 text-secondary border shadow-none"
+                    onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
+                    disabled={currentPage === totalPages}
+                    aria-label="Next"
+                    style={{ fontSize: '12px' }}
+                  >
+                    Next <i className="bi bi-chevron-right ms-1"></i>
+                  </button>
+                </li>
+              </ul>
+            </nav>
+          )}
         </div>
       </div>
 
