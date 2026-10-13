@@ -150,9 +150,11 @@ const initDatabase = async () => {
     `);
 
 
-    // Alter USERS table to support course_id assignment
+    // Alter USERS table to support course_id assignment and fee pause status
     await pool.query(`
-      ALTER TABLE users ADD COLUMN IF NOT EXISTS course_id INTEGER REFERENCES courses(id) ON DELETE SET NULL
+      ALTER TABLE users ADD COLUMN IF NOT EXISTS course_id INTEGER REFERENCES courses(id) ON DELETE SET NULL,
+      ADD COLUMN IF NOT EXISTS is_paused BOOLEAN DEFAULT FALSE,
+      ADD COLUMN IF NOT EXISTS fee_status VARCHAR(50) DEFAULT 'paid'
     `);
 
     // Create COURSE MODULES table
@@ -1653,6 +1655,14 @@ app.post('/api/auth/login', async (req, res) => {
       return res.status(400).json({ message: "Invalid email or password" });
     }
 
+    // Check if student access has been paused due to unpaid fees
+    if (user.role === 'student' && user.is_paused) {
+      return res.status(403).json({
+        accountPaused: true,
+        message: "Dear Student, your portal access is currently paused due to pending course fee dues. Kindly complete your fee payment to resume your classes."
+      });
+    }
+
     const token = jwt.sign(
       { id: user.id, role: user.role },
       JWT_SECRET,
@@ -1669,6 +1679,8 @@ app.post('/api/auth/login', async (req, res) => {
         role: user.role,
         rank: user.rank,
         course_id: user.course_id,
+        is_paused: Boolean(user.is_paused),
+        fee_status: user.fee_status || 'paid',
         created_at: user.created_at
       }
     });
@@ -1682,11 +1694,21 @@ app.post('/api/auth/login', async (req, res) => {
 // Get Profile
 app.get('/api/auth/profile', verifyToken, async (req, res) => {
   try {
-    const userResult = await pool.query("SELECT id, name, email, role, rank, course_id, created_at FROM users WHERE id = $1", [req.user.id]);
+    const userResult = await pool.query("SELECT id, name, email, role, rank, course_id, is_paused, fee_status, created_at FROM users WHERE id = $1", [req.user.id]);
     if (userResult.rows.length === 0) {
       return res.status(404).json({ message: "User not found" });
     }
-    res.json(userResult.rows[0]);
+    const user = userResult.rows[0];
+
+    // If student was paused after logging in, block profile data and signal paused status
+    if (user.role === 'student' && user.is_paused) {
+      return res.status(403).json({
+        accountPaused: true,
+        message: "Dear Student, your portal access is currently paused due to pending course fee dues. Kindly complete your fee payment to resume your classes."
+      });
+    }
+
+    res.json(user);
   } catch (error) {
     console.error("Profile fetch error:", error);
     res.status(500).json({ message: "Internal server error" });
@@ -5371,6 +5393,8 @@ app.get('/api/admin/students', verifyToken, verifyAdmin, async (req, res) => {
         u.rank, 
         u.created_at, 
         u.course_id, 
+        COALESCE(u.is_paused, FALSE) AS is_paused,
+        COALESCE(u.fee_status, 'paid') AS fee_status,
         c.title AS course_title,
         (SELECT COUNT(*) FROM live_classes WHERE course_id = u.course_id AND (status = 'completed' OR class_date < NOW())) AS total_classes,
         (SELECT COUNT(*) FROM class_attendance ca JOIN live_classes lc ON ca.class_id = lc.id WHERE ca.user_id = u.id AND ca.status = 'present' AND lc.course_id = u.course_id) AS attended_classes
@@ -5462,7 +5486,7 @@ app.post('/api/admin/attendance/update', verifyToken, verifyAdmin, async (req, r
 // Create a new student (Admin only)
 app.post('/api/admin/students', verifyToken, verifyAdmin, async (req, res) => {
   try {
-    const { name, email, password, course_id } = req.body;
+    const { name, email, password, course_id, is_paused, fee_status } = req.body;
 
     if (!name || !email || !password) {
       return res.status(400).json({ message: "All fields are required" });
@@ -5482,10 +5506,13 @@ app.post('/api/admin/students', verifyToken, verifyAdmin, async (req, res) => {
     }
 
     const hashedPassword = await bcrypt.hash(password, 10);
+    const pausedVal = Boolean(is_paused);
+    const feeVal = fee_status || (pausedVal ? 'unpaid' : 'paid');
+
     // Assign a default starting rank, e.g. 1500
     const newStudent = await pool.query(
-      "INSERT INTO users (name, email, password, role, rank, course_id) VALUES ($1, $2, $3, 'student', 1500, $4) RETURNING id, name, email, role, rank, course_id, created_at",
-      [name, email.toLowerCase().trim(), hashedPassword, course_id || null]
+      "INSERT INTO users (name, email, password, role, rank, course_id, is_paused, fee_status) VALUES ($1, $2, $3, 'student', 1500, $4, $5, $6) RETURNING id, name, email, role, rank, course_id, is_paused, fee_status, created_at",
+      [name, email.toLowerCase().trim(), hashedPassword, course_id || null, pausedVal, feeVal]
     );
 
     res.status(201).json({
@@ -5503,7 +5530,7 @@ app.post('/api/admin/students', verifyToken, verifyAdmin, async (req, res) => {
 app.put('/api/admin/students/:id', verifyToken, verifyAdmin, async (req, res) => {
   try {
     const studentId = req.params.id;
-    const { name, email, password, course_id } = req.body;
+    const { name, email, password, course_id, is_paused, fee_status } = req.body;
 
     const checkUser = await pool.query("SELECT * FROM users WHERE id = $1 AND role = 'student'", [studentId]);
     if (checkUser.rows.length === 0) {
@@ -5528,19 +5555,29 @@ app.put('/api/admin/students/:id', verifyToken, verifyAdmin, async (req, res) =>
       hashedPassword = await bcrypt.hash(password, 10);
     }
 
+    const currentPaused = Boolean(checkUser.rows[0].is_paused);
+    const currentFee = checkUser.rows[0].fee_status || 'paid';
+
+    const nextPaused = is_paused !== undefined ? Boolean(is_paused) : currentPaused;
+    const nextFee = fee_status !== undefined ? fee_status : (is_paused !== undefined ? (nextPaused ? 'unpaid' : 'paid') : currentFee);
+
     const updated = await pool.query(
       `UPDATE users 
        SET name = COALESCE($1, name),
            email = COALESCE($2, email),
            password = COALESCE($3, password),
-           course_id = $4
-       WHERE id = $5 AND role = 'student'
-       RETURNING id, name, email, role, rank, course_id, created_at`,
+           course_id = $4,
+           is_paused = $5,
+           fee_status = $6
+       WHERE id = $7 AND role = 'student'
+       RETURNING id, name, email, role, rank, course_id, is_paused, fee_status, created_at`,
       [
         name || null,
         email ? email.toLowerCase().trim() : null,
         hashedPassword,
         course_id !== undefined ? (course_id ? parseInt(course_id) : null) : checkUser.rows[0].course_id,
+        nextPaused,
+        nextFee,
         studentId
       ]
     );
@@ -5551,6 +5588,40 @@ app.put('/api/admin/students/:id', verifyToken, verifyAdmin, async (req, res) =>
     });
   } catch (error) {
     console.error("Update student error:", error);
+    res.status(500).json({ message: "Internal server error" });
+  }
+});
+
+// Quick toggle student fee / access status (Admin only)
+app.patch('/api/admin/students/:id/status', verifyToken, verifyAdmin, async (req, res) => {
+  try {
+    const studentId = req.params.id;
+    const { is_paused, fee_status } = req.body;
+
+    const checkUser = await pool.query("SELECT * FROM users WHERE id = $1 AND role = 'student'", [studentId]);
+    if (checkUser.rows.length === 0) {
+      return res.status(404).json({ message: "Student not found" });
+    }
+
+    const currentPaused = Boolean(checkUser.rows[0].is_paused);
+    const newPaused = is_paused !== undefined ? Boolean(is_paused) : !currentPaused;
+    const newFeeStatus = fee_status || (newPaused ? 'unpaid' : 'paid');
+
+    const updated = await pool.query(
+      `UPDATE users 
+       SET is_paused = $1,
+           fee_status = $2
+       WHERE id = $3 AND role = 'student'
+       RETURNING id, name, email, role, rank, course_id, is_paused, fee_status, created_at`,
+      [newPaused, newFeeStatus, studentId]
+    );
+
+    res.json({
+      message: newPaused ? "Student access paused due to pending fees" : "Student access activated (fees cleared)",
+      student: updated.rows[0]
+    });
+  } catch (error) {
+    console.error("Toggle student status error:", error);
     res.status(500).json({ message: "Internal server error" });
   }
 });

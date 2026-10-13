@@ -11,6 +11,8 @@ const Login = () => {
   const [isLoading, setIsLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
+  const [showFeeModal, setShowFeeModal] = useState(false);
+  const [feeModalMessage, setFeeModalMessage] = useState('');
   const navigate = useNavigate();
 
   const handleLogin = async (e) => {
@@ -42,6 +44,15 @@ const Login = () => {
       }, 1500);
     } catch (error) {
       if (error.response) {
+        if (error.response.data?.accountPaused) {
+          setShowFeeModal(true);
+          setFeeModalMessage(
+            error.response.data.message || 
+            "Dear Student, your portal access is currently paused due to pending course fee dues. Kindly complete your fee payment to resume your classes."
+          );
+          setIsLoading(false);
+          return;
+        }
         setErrorMsg(error.response.data.message || 'Invalid email or password');
         setIsLoading(false);
         return;
@@ -306,6 +317,86 @@ const Login = () => {
           
         </div>
       </div>
+
+      {/* Polite Fee Due Modal */}
+      {showFeeModal && (
+        <div 
+          className="modal fade show d-block" 
+          tabIndex="-1" 
+          style={{ backgroundColor: 'rgba(0, 0, 0, 0.65)', zIndex: 1060, backdropFilter: 'blur(3px)' }}
+        >
+          <div className="modal-dialog modal-dialog-centered" style={{ maxWidth: '480px' }}>
+            <div className="modal-content border-0 shadow-lg rounded-4 overflow-hidden bg-white text-dark">
+              {/* Header with soft accent */}
+              <div className="modal-header border-0 pb-0 pt-4 px-4 d-flex justify-content-between align-items-center">
+                <div className="d-flex align-items-center gap-3">
+                  <div 
+                    className="rounded-circle d-flex align-items-center justify-content-center shadow-sm" 
+                    style={{ width: '44px', height: '44px', backgroundColor: '#fffbeb', color: '#d97706', border: '1px solid #fef3c7' }}
+                  >
+                    <i className="bi bi-wallet2 fs-5"></i>
+                  </div>
+                  <div>
+                    <h5 className="modal-title fw-bold mb-0 text-dark" style={{ fontSize: '1.15rem' }}>
+                      Portal Access Notice
+                    </h5>
+                    <span className="badge bg-warning bg-opacity-10 text-warning border border-warning border-opacity-25 mt-0.5" style={{ fontSize: '11px', color: '#b45309' }}>
+                      Course Fee Pending
+                    </span>
+                  </div>
+                </div>
+                <button 
+                  type="button" 
+                  className="btn-close shadow-none" 
+                  onClick={() => setShowFeeModal(false)}
+                />
+              </div>
+
+              {/* Body with polite text */}
+              <div className="modal-body px-4 py-3">
+                <div className="p-3 rounded-3 mb-3" style={{ backgroundColor: '#f8fafc', border: '1px solid #e2e8f0' }}>
+                  <p className="mb-2 fw-semibold text-dark" style={{ fontSize: '0.95rem' }}>
+                    Dear Student,
+                  </p>
+                  <p className="text-secondary small mb-2" style={{ lineHeight: '1.6' }}>
+                    {feeModalMessage || "We hope you are having a wonderful learning journey. We noticed that your course fee payment is currently pending on our records."}
+                  </p>
+                  <p className="text-secondary small mb-0" style={{ lineHeight: '1.6' }}>
+                    Your learning portal access is temporarily paused. Kindly clear your pending fee dues at your earliest convenience so your classes, video lessons, and dashboard access can be promptly reactivated.
+                  </p>
+                </div>
+
+                <div className="d-flex align-items-start gap-2.5 p-3 rounded-3 bg-light border text-muted small">
+                  <i className="bi bi-info-circle-fill text-primary fs-6 mt-0.5"></i>
+                  <div>
+                    <span className="fw-semibold text-dark d-block mb-0.5" style={{ fontSize: '12px' }}>Already made the payment?</span>
+                    <span style={{ fontSize: '11.5px', lineHeight: '1.5' }}>If you recently made the payment or need any help regarding installment schedules, please reach out to our administration desk or coordinator.</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Footer Actions */}
+              <div className="modal-footer border-0 pt-1 px-4 pb-4 gap-2">
+                <a 
+                  href="mailto:support@nextgen.com?subject=Course%20Fee%20Payment%20Clarification"
+                  className="btn btn-outline-secondary btn-sm py-2 px-3 rounded-3 fw-semibold flex-fill text-decoration-none d-flex align-items-center justify-content-center gap-1.5"
+                >
+                  <i className="bi bi-envelope"></i>
+                  <span>Contact Support</span>
+                </a>
+                <button 
+                  type="button" 
+                  className="btn btn-primary btn-sm py-2 px-4 rounded-3 fw-semibold flex-fill d-flex align-items-center justify-content-center gap-1.5 shadow-sm"
+                  onClick={() => setShowFeeModal(false)}
+                >
+                  <i className="bi bi-check2"></i>
+                  <span>I Understand, Thank You</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

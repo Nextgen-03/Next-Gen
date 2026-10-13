@@ -8,6 +8,8 @@ const Students = () => {
   const [error, setError] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [courseFilter, setCourseFilter] = useState('all');
+  const [feeFilter, setFeeFilter] = useState('all');
+  const [togglingStudentId, setTogglingStudentId] = useState(null);
 
   // Add Student Modal State
   const [showModal, setShowModal] = useState(false);
@@ -29,6 +31,7 @@ const Students = () => {
   const [editPassword, setEditPassword] = useState('');
   const [showEditPassword, setShowEditPassword] = useState(false);
   const [editCourseId, setEditCourseId] = useState('');
+  const [editIsPaused, setEditIsPaused] = useState(false);
   const [editSubmitting, setEditSubmitting] = useState(false);
   const [editError, setEditError] = useState('');
   const [editSuccess, setEditSuccess] = useState('');
@@ -138,6 +141,7 @@ const Students = () => {
     setEditEmail(student.email || '');
     setEditPassword('');
     setEditCourseId(student.course_id ? String(student.course_id) : '');
+    setEditIsPaused(Boolean(student.is_paused));
     setEditError('');
     setEditSuccess('');
     setShowEditModal(true);
@@ -167,7 +171,9 @@ const Students = () => {
           name: editName,
           email: editEmail,
           password: editPassword || undefined,
-          course_id: editCourseId ? parseInt(editCourseId) : null
+          course_id: editCourseId ? parseInt(editCourseId) : null,
+          is_paused: editIsPaused,
+          fee_status: editIsPaused ? 'unpaid' : 'paid'
         },
         getAuthHeaders()
       );
@@ -184,6 +190,41 @@ const Students = () => {
       setEditError(err.response?.data?.message || 'Failed to update student details.');
     } finally {
       setEditSubmitting(false);
+    }
+  };
+
+  // Quick Toggle Student Fee / Access Status (Pause/Resume)
+  const handleTogglePause = async (student) => {
+    const nextPaused = !student.is_paused;
+    setTogglingStudentId(student.id);
+
+    // Optimistically update state
+    setStudents(prev => prev.map(s => 
+      s.id === student.id 
+        ? { ...s, is_paused: nextPaused, fee_status: nextPaused ? 'unpaid' : 'paid' } 
+        : s
+    ));
+
+    try {
+      await axios.patch(
+        `${API_URL}/api/admin/students/${student.id}/status`,
+        {
+          is_paused: nextPaused,
+          fee_status: nextPaused ? 'unpaid' : 'paid'
+        },
+        getAuthHeaders()
+      );
+    } catch (err) {
+      console.error('Error toggling student fee access:', err);
+      // Rollback on failure
+      setStudents(prev => prev.map(s => 
+        s.id === student.id 
+          ? { ...s, is_paused: student.is_paused, fee_status: student.fee_status } 
+          : s
+      ));
+      alert(err.response?.data?.message || 'Failed to update student portal access status.');
+    } finally {
+      setTogglingStudentId(null);
     }
   };
 
@@ -260,7 +301,7 @@ const Students = () => {
     }
   };
 
-  // Filter students based on search query & course filter
+  // Filter students based on search query, course filter & fee filter
   const filteredStudents = students.filter(student => {
     const matchesQuery = 
       student.name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -272,7 +313,12 @@ const Students = () => {
       (courseFilter === 'none' && !student.course_id) ||
       String(student.course_id) === courseFilter;
 
-    return matchesQuery && matchesCourse;
+    const matchesFee = 
+      feeFilter === 'all' ||
+      (feeFilter === 'active' && !student.is_paused) ||
+      (feeFilter === 'paused' && student.is_paused);
+
+    return matchesQuery && matchesCourse && matchesFee;
   });
 
   // Avatar colors
@@ -455,11 +501,11 @@ const Students = () => {
           <div className="card border-0 shadow-sm rounded-3 bg-white p-3 h-100">
             <div className="d-flex align-items-center gap-3">
               <div className="rounded-3 p-3 bg-success bg-opacity-10 text-success d-flex align-items-center justify-content-center" style={{ width: '48px', height: '48px' }}>
-                <i className="bi bi-unlock fs-4"></i>
+                <i className="bi bi-check-circle fs-4"></i>
               </div>
               <div>
-                <span className="text-muted small fw-semibold text-uppercase tracking-wide">General Access</span>
-                <h3 className="fw-bold text-dark mb-0 mt-0.5">{totalGeneralStudents}</h3>
+                <span className="text-muted small fw-semibold text-uppercase tracking-wide">Active (Paid)</span>
+                <h3 className="fw-bold text-dark mb-0 mt-0.5">{students.filter(s => !s.is_paused).length}</h3>
               </div>
             </div>
           </div>
@@ -469,11 +515,11 @@ const Students = () => {
           <div className="card border-0 shadow-sm rounded-3 bg-white p-3 h-100">
             <div className="d-flex align-items-center gap-3">
               <div className="rounded-3 p-3 bg-warning bg-opacity-10 text-warning d-flex align-items-center justify-content-center" style={{ width: '48px', height: '48px' }}>
-                <i className="bi bi-award fs-4"></i>
+                <i className="bi bi-pause-circle fs-4"></i>
               </div>
               <div>
-                <span className="text-muted small fw-semibold text-uppercase tracking-wide">Total Courses</span>
-                <h3 className="fw-bold text-dark mb-0 mt-0.5">{courses.length}</h3>
+                <span className="text-muted small fw-semibold text-uppercase tracking-wide">Paused (Fee Due)</span>
+                <h3 className="fw-bold text-dark mb-0 mt-0.5">{students.filter(s => s.is_paused).length}</h3>
               </div>
             </div>
           </div>
@@ -485,7 +531,7 @@ const Students = () => {
         {/* Table Filter Bar */}
         <div className="card-header bg-transparent border-bottom p-3">
           <div className="row g-2 align-items-center justify-content-between">
-            <div className="col-md-5 col-sm-12">
+            <div className="col-md-4 col-sm-12">
               <div className="input-group input-group-sm">
                 <span className="input-group-text bg-light border-end-0 text-muted ps-3">
                   <i className="bi bi-search"></i>
@@ -505,10 +551,10 @@ const Students = () => {
               </div>
             </div>
 
-            <div className="col-md-7 col-sm-12 d-flex flex-wrap gap-2 justify-content-md-end">
+            <div className="col-md-8 col-sm-12 d-flex flex-wrap gap-2 justify-content-md-end">
               <select 
                 className="form-select form-select-sm" 
-                style={{ width: 'auto', minWidth: '180px' }}
+                style={{ width: 'auto', minWidth: '160px' }}
                 value={courseFilter}
                 onChange={(e) => setCourseFilter(e.target.value)}
               >
@@ -517,6 +563,17 @@ const Students = () => {
                 {courses.map(c => (
                   <option key={c.id} value={String(c.id)}>{c.title}</option>
                 ))}
+              </select>
+
+              <select 
+                className="form-select form-select-sm" 
+                style={{ width: 'auto', minWidth: '160px' }}
+                value={feeFilter}
+                onChange={(e) => setFeeFilter(e.target.value)}
+              >
+                <option value="all">All Fee / Access</option>
+                <option value="active">Active Access (Paid)</option>
+                <option value="paused">Paused (Fee Due)</option>
               </select>
 
               <button 
@@ -562,11 +619,12 @@ const Students = () => {
                 <thead className="table-light text-secondary uppercase font-monospace" style={{ fontSize: '0.75rem', letterSpacing: '0.5px' }}>
                   <tr>
                     <th className="ps-4 py-3" style={{ width: '70px' }}>ID</th>
-                    <th className="py-3" style={{ width: '260px' }}>Student Info</th>
-                    <th className="py-3" style={{ width: '220px' }}>Assigned Course</th>
-                    <th className="py-3" style={{ width: '200px' }}>Attendance Rate</th>
-                    <th className="py-3 text-center" style={{ width: '120px' }}>Global Rank</th>
-                    <th className="py-3" style={{ width: '130px' }}>Joined Date</th>
+                    <th className="py-3" style={{ width: '250px' }}>Student Info</th>
+                    <th className="py-3" style={{ width: '200px' }}>Assigned Course</th>
+                    <th className="py-3" style={{ width: '180px' }}>Attendance Rate</th>
+                    <th className="py-3 text-center" style={{ width: '110px' }}>Global Rank</th>
+                    <th className="py-3" style={{ width: '120px' }}>Joined Date</th>
+                    <th className="py-3 text-center" style={{ width: '160px' }}>Fee / Access</th>
                     <th className="py-3 pe-4 text-end" style={{ width: '120px' }}>Actions</th>
                   </tr>
                 </thead>
@@ -681,6 +739,69 @@ const Students = () => {
                               day: 'numeric'
                             })}
                           </span>
+                        </td>
+
+                        {/* Fee / Access Toggle */}
+                        <td className="text-center">
+                          <div className="d-flex flex-column align-items-center justify-content-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => handleTogglePause(student)}
+                              disabled={togglingStudentId === student.id}
+                              className="btn p-0 border-0 shadow-none position-relative"
+                              style={{
+                                width: '48px',
+                                height: '26px',
+                                borderRadius: '13px',
+                                backgroundColor: student.is_paused ? '#e2e8f0' : '#10b981',
+                                border: student.is_paused ? '1px solid #cbd5e1' : '1px solid #059669',
+                                transition: 'all 0.25s ease',
+                                cursor: togglingStudentId === student.id ? 'wait' : 'pointer'
+                              }}
+                              title={
+                                student.is_paused 
+                                  ? 'Paused: Click to resume portal access (Fee cleared)' 
+                                  : 'Active: Click to pause portal access (Fee unpaid)'
+                              }
+                            >
+                              <span
+                                style={{
+                                  position: 'absolute',
+                                  top: '2px',
+                                  left: student.is_paused ? '3px' : '23px',
+                                  width: '20px',
+                                  height: '20px',
+                                  borderRadius: '50%',
+                                  backgroundColor: '#ffffff',
+                                  boxShadow: '0 2px 4px rgba(0,0,0,0.25)',
+                                  transition: 'left 0.25s ease',
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  justifyContent: 'center',
+                                  fontSize: '11px',
+                                  color: student.is_paused ? '#d97706' : '#10b981'
+                                }}
+                              >
+                                {togglingStudentId === student.id ? (
+                                  <span className="spinner-border spinner-border-sm" style={{ width: '10px', height: '10px', borderWidth: '1.5px' }}></span>
+                                ) : student.is_paused ? (
+                                  <i className="bi bi-pause-fill"></i>
+                                ) : (
+                                  <i className="bi bi-check-lg"></i>
+                                )}
+                              </span>
+                            </button>
+                            <span 
+                              className={`badge ${
+                                student.is_paused
+                                  ? 'bg-warning bg-opacity-10 text-warning border border-warning border-opacity-25'
+                                  : 'bg-success bg-opacity-10 text-success border border-success border-opacity-25'
+                              } px-2 py-0.5 rounded-pill`}
+                              style={{ fontSize: '10px', fontWeight: 600, color: student.is_paused ? '#b45309' : '#059669' }}
+                            >
+                              {student.is_paused ? 'Paused (Fee Due)' : 'Active (Paid)'}
+                            </span>
+                          </div>
                         </td>
 
                         {/* Actions */}
@@ -979,7 +1100,7 @@ const Students = () => {
                     </div>
                   </div>
 
-                  <div className="mb-4">
+                  <div className="mb-3">
                     <label className="form-label text-dark small fw-bold mb-1">Assigned Course Track</label>
                     <div className="input-group input-group-sm">
                       <span className="input-group-text bg-light text-muted">
@@ -996,6 +1117,37 @@ const Students = () => {
                           <option key={c.id} value={String(c.id)}>{c.title}</option>
                         ))}
                       </select>
+                    </div>
+                  </div>
+
+                  <div className="mb-4">
+                    <label className="form-label text-dark small fw-bold mb-1">Fee & Portal Access Status</label>
+                    <div className="d-flex align-items-center justify-content-between p-2.5 bg-light rounded-3 border">
+                      <div className="me-2">
+                        <span className={`fw-semibold d-block small ${editIsPaused ? 'text-warning' : 'text-success'}`}>
+                          {editIsPaused ? (
+                            <><i className="bi bi-pause-circle-fill me-1"></i> Access Paused (Fee Due)</>
+                          ) : (
+                            <><i className="bi bi-check-circle-fill me-1"></i> Active Access (Fee Paid)</>
+                          )}
+                        </span>
+                        <span className="text-muted" style={{ fontSize: '11px' }}>
+                          {editIsPaused 
+                            ? 'Student cannot log in. A polite fee notice will be shown.' 
+                            : 'Student can log in and access learning materials normally.'}
+                        </span>
+                      </div>
+                      <div className="form-check form-switch mb-0">
+                        <input
+                          className="form-check-input"
+                          type="checkbox"
+                          role="switch"
+                          style={{ width: '42px', height: '22px', cursor: 'pointer' }}
+                          checked={!editIsPaused}
+                          onChange={(e) => setEditIsPaused(!e.target.checked)}
+                          disabled={editSubmitting}
+                        />
+                      </div>
                     </div>
                   </div>
 
