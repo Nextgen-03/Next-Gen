@@ -339,9 +339,12 @@ const initDatabase = async () => {
        )
      `);
 
-      // Alter course_modules to support learning_cycle (Growth Cycles 1, 2, 3)
+      // Alter course_modules to support learning_cycle, is_locked, and parent_module_id
      await pool.query(`
-       ALTER TABLE course_modules ADD COLUMN IF NOT EXISTS learning_cycle VARCHAR(100) DEFAULT 'Growth Cycle 1'
+       ALTER TABLE course_modules 
+       ADD COLUMN IF NOT EXISTS learning_cycle VARCHAR(100) DEFAULT 'Growth Cycle 1',
+       ADD COLUMN IF NOT EXISTS is_locked BOOLEAN DEFAULT FALSE,
+       ADD COLUMN IF NOT EXISTS parent_module_id INTEGER REFERENCES course_modules(id) ON DELETE CASCADE
      `);
 
      // Create COURSE SUBTOPICS table
@@ -1894,16 +1897,25 @@ app.post('/api/courses/:id/modules', verifyToken, verifyAdmin, async (req, res) 
 app.put('/api/modules/:id', verifyToken, verifyAdmin, async (req, res) => {
   try {
     const { id } = req.params;
-    const { title, display_order, learning_cycle, parent_module_id } = req.body;
+    const { title, display_order, learning_cycle, parent_module_id, is_locked } = req.body;
 
     const updatedModule = await pool.query(
       `UPDATE course_modules 
        SET title = COALESCE($1, title), 
            display_order = COALESCE($2, display_order), 
            learning_cycle = COALESCE($3, learning_cycle),
-           parent_module_id = COALESCE($4, parent_module_id)
-       WHERE id = $5 RETURNING *`,
-      [title, display_order, learning_cycle, parent_module_id !== undefined ? (parent_module_id ? parseInt(parent_module_id) : null) : null, id]
+           parent_module_id = CASE WHEN $4::text IS NOT NULL THEN $5::integer ELSE parent_module_id END,
+           is_locked = COALESCE($6, is_locked)
+       WHERE id = $7 RETURNING *`,
+      [
+        title, 
+        display_order, 
+        learning_cycle, 
+        parent_module_id !== undefined ? 'set' : null,
+        parent_module_id ? parseInt(parent_module_id) : null,
+        typeof is_locked === 'boolean' ? is_locked : null,
+        id
+      ]
     );
 
     if (updatedModule.rows.length === 0) {
@@ -1916,6 +1928,40 @@ app.put('/api/modules/:id', verifyToken, verifyAdmin, async (req, res) => {
     });
   } catch (error) {
     console.error("Update module error:", error);
+    res.status(500).json({ message: "Internal server error" });
+  }
+});
+
+// Toggle Module Lock Status (Admin only)
+app.patch('/api/modules/:id/toggle-lock', verifyToken, verifyAdmin, async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { is_locked } = req.body;
+
+    let result;
+    if (typeof is_locked === 'boolean') {
+      result = await pool.query(
+        "UPDATE course_modules SET is_locked = $1 WHERE id = $2 RETURNING *",
+        [is_locked, id]
+      );
+    } else {
+      result = await pool.query(
+        "UPDATE course_modules SET is_locked = NOT COALESCE(is_locked, FALSE) WHERE id = $1 RETURNING *",
+        [id]
+      );
+    }
+
+    if (result.rows.length === 0) {
+      return res.status(404).json({ message: "Module not found" });
+    }
+
+    const updated = result.rows[0];
+    res.json({
+      message: `Module ${updated.is_locked ? 'locked' : 'unlocked'} successfully`,
+      module: updated
+    });
+  } catch (error) {
+    console.error("Toggle module lock error:", error);
     res.status(500).json({ message: "Internal server error" });
   }
 });
@@ -2250,15 +2296,25 @@ app.post('/api/courses/:courseId/modules', verifyToken, verifyAdmin, async (req,
 app.put('/api/modules/:id', verifyToken, verifyAdmin, async (req, res) => {
   try {
     const { id } = req.params;
-    const { title, display_order, learning_cycle } = req.body;
+    const { title, display_order, learning_cycle, parent_module_id, is_locked } = req.body;
 
     const updatedModule = await pool.query(
       `UPDATE course_modules 
        SET title = COALESCE($1, title), 
            display_order = COALESCE($2, display_order), 
-           learning_cycle = COALESCE($3, learning_cycle)
-       WHERE id = $4 RETURNING *`,
-      [title, display_order, learning_cycle, id]
+           learning_cycle = COALESCE($3, learning_cycle),
+           parent_module_id = CASE WHEN $4::text IS NOT NULL THEN $5::integer ELSE parent_module_id END,
+           is_locked = COALESCE($6, is_locked)
+       WHERE id = $7 RETURNING *`,
+      [
+        title, 
+        display_order, 
+        learning_cycle, 
+        parent_module_id !== undefined ? 'set' : null,
+        parent_module_id ? parseInt(parent_module_id) : null,
+        typeof is_locked === 'boolean' ? is_locked : null,
+        id
+      ]
     );
 
     if (updatedModule.rows.length === 0) {

@@ -37,6 +37,37 @@ const CourseWorkspace = () => {
     setOpenModules({});
   };
 
+  const handleToggleLock = async (moduleId, currentLockStatus) => {
+    const newLockStatus = !currentLockStatus;
+    
+    // Optimistic UI update
+    setModules(prevModules =>
+      prevModules.map(m => {
+        if (m.id === moduleId) {
+          return { ...m, is_locked: newLockStatus };
+        }
+        if (m.sub_modules && m.sub_modules.some(s => s.id === moduleId)) {
+          return {
+            ...m,
+            sub_modules: m.sub_modules.map(s =>
+              s.id === moduleId ? { ...s, is_locked: newLockStatus } : s
+            )
+          };
+        }
+        return m;
+      })
+    );
+
+    try {
+      await axios.patch(`${API_URL}/api/modules/${moduleId}/toggle-lock`, { is_locked: newLockStatus }, getAuthHeaders());
+      showMsg(`Module ${newLockStatus ? 'locked' : 'unlocked'} successfully!`);
+    } catch (err) {
+      console.error("Toggle lock error:", err);
+      showMsg('Failed to update module lock status', 'danger');
+      fetchCourseData();
+    }
+  };
+
   const handleMoveModule = async (index, direction) => {
     const targetIndex = direction === 'up' ? index - 1 : index + 1;
     if (targetIndex < 0 || targetIndex >= modules.length) return;
@@ -546,12 +577,54 @@ const CourseWorkspace = () => {
                           >
                             {mod.title}
                           </h5>
+                          {mod.is_locked && (
+                            <span className="badge bg-danger text-white rounded-pill px-2 py-0.5 d-flex align-items-center gap-1 shadow-2xs" style={{ fontSize: '9px', fontWeight: 600 }}>
+                              <i className="bi bi-lock-fill"></i> Locked
+                            </span>
+                          )}
                           {mod.learning_cycle && (
                             <span className="badge bg-primary-subtle text-primary rounded-pill px-2.5 py-1" style={{ fontSize: '9px' }}>{mod.learning_cycle}</span>
                           )}
                         </div>
 
                         <div className="d-flex align-items-center gap-2">
+                          {/* Small Lock Toggle Switch */}
+                          <div 
+                            className={`d-flex align-items-center gap-1.5 px-2 py-1 rounded-pill border transition-all ${
+                              mod.is_locked 
+                                ? 'bg-danger-subtle border-danger border-opacity-25 text-danger' 
+                                : 'bg-white border-secondary border-opacity-20 text-muted'
+                            } shadow-xs cursor-pointer`}
+                            style={{ cursor: 'pointer', userSelect: 'none' }}
+                            onClick={() => handleToggleLock(mod.id, mod.is_locked)}
+                            title={mod.is_locked ? "Module is locked for students. Click to unlock" : "Module is unlocked. Click to lock"}
+                          >
+                            <div className="form-check form-switch m-0 p-0 d-flex align-items-center" style={{ minHeight: 'auto' }}>
+                              <input 
+                                className="form-check-input m-0 cursor-pointer" 
+                                type="checkbox" 
+                                role="switch" 
+                                id={`lock-switch-${mod.id}`}
+                                checked={!!mod.is_locked}
+                                onChange={() => {}}
+                                style={{ 
+                                  width: '26px', 
+                                  height: '14px', 
+                                  cursor: 'pointer',
+                                  backgroundColor: mod.is_locked ? '#dc3545' : '#cbd5e1',
+                                  borderColor: mod.is_locked ? '#dc3545' : '#cbd5e1'
+                                }}
+                              />
+                            </div>
+                            <span 
+                              className="fw-bold d-flex align-items-center gap-1" 
+                              style={{ fontSize: '10.5px', lineHeight: 1 }}
+                            >
+                              <i className={`bi ${mod.is_locked ? 'bi-lock-fill text-danger' : 'bi-unlock text-secondary'}`}></i>
+                              <span>{mod.is_locked ? 'Locked' : 'Unlocked'}</span>
+                            </span>
+                          </div>
+
                           {/* Module Reordering Up & Down Swapping Buttons */}
                           <div className="btn-group btn-group-sm me-1">
                             <button
@@ -633,12 +706,54 @@ const CourseWorkspace = () => {
                                 {mod.sub_modules.map((subMod, subIdx) => (
                                   <div key={subMod.id} className="card border rounded-3 bg-white p-3 shadow-xs">
                                     <div className="d-flex justify-content-between align-items-center mb-2.5">
-                                      <div className="d-flex align-items-center gap-2">
-                                        <span className="badge bg-dark fw-semibold" style={{ fontSize: '10px' }}>Sub-Module {subIdx + 1}</span>
-                                        <h6 className="mb-0 fw-bold text-dark" style={{ fontSize: '0.9rem' }}>{subMod.title}</h6>
-                                      </div>
-                                      <div className="d-flex align-items-center gap-1">
-                                        <div className="btn-group btn-group-sm me-2">
+                                        <div className="d-flex align-items-center gap-2">
+                                          <span className="badge bg-dark fw-semibold" style={{ fontSize: '10px' }}>Sub-Module {subIdx + 1}</span>
+                                          <h6 className="mb-0 fw-bold text-dark" style={{ fontSize: '0.9rem' }}>{subMod.title}</h6>
+                                          {subMod.is_locked && (
+                                            <span className="badge bg-danger text-white rounded-pill px-2 py-0.5 d-flex align-items-center gap-1 shadow-2xs" style={{ fontSize: '8.5px', fontWeight: 600 }}>
+                                              <i className="bi bi-lock-fill"></i> Locked
+                                            </span>
+                                          )}
+                                        </div>
+                                        <div className="d-flex align-items-center gap-2">
+                                          {/* Small Lock Toggle Switch for Sub-module */}
+                                          <div 
+                                            className={`d-flex align-items-center gap-1.5 px-2 py-0.5 rounded-pill border transition-all ${
+                                              subMod.is_locked 
+                                                ? 'bg-danger-subtle border-danger border-opacity-25 text-danger' 
+                                                : 'bg-light border-secondary border-opacity-20 text-muted'
+                                            } shadow-xs cursor-pointer`}
+                                            style={{ cursor: 'pointer', userSelect: 'none' }}
+                                            onClick={() => handleToggleLock(subMod.id, subMod.is_locked)}
+                                            title={subMod.is_locked ? "Sub-Module is locked for students. Click to unlock" : "Sub-Module is unlocked. Click to lock"}
+                                          >
+                                            <div className="form-check form-switch m-0 p-0 d-flex align-items-center" style={{ minHeight: 'auto' }}>
+                                              <input 
+                                                className="form-check-input m-0 cursor-pointer" 
+                                                type="checkbox" 
+                                                role="switch" 
+                                                id={`lock-switch-${subMod.id}`}
+                                                checked={!!subMod.is_locked}
+                                                onChange={() => {}}
+                                                style={{ 
+                                                  width: '22px', 
+                                                  height: '12px', 
+                                                  cursor: 'pointer',
+                                                  backgroundColor: subMod.is_locked ? '#dc3545' : '#cbd5e1',
+                                                  borderColor: subMod.is_locked ? '#dc3545' : '#cbd5e1'
+                                                }}
+                                              />
+                                            </div>
+                                            <span 
+                                              className="fw-bold d-flex align-items-center gap-1" 
+                                              style={{ fontSize: '10px', lineHeight: 1 }}
+                                            >
+                                              <i className={`bi ${subMod.is_locked ? 'bi-lock-fill text-danger' : 'bi-unlock text-secondary'}`}></i>
+                                              <span>{subMod.is_locked ? 'Locked' : 'Unlocked'}</span>
+                                            </span>
+                                          </div>
+
+                                          <div className="btn-group btn-group-sm me-2">
                                           <button
                                             type="button"
                                             className="btn btn-outline-secondary py-0.5 px-2 bg-white"

@@ -1745,9 +1745,16 @@ def __run_custom(code_str, stdin_val):
             <span className="badge px-2.5 py-1 rounded-pill font-monospace fw-bold" style={{ backgroundColor: '#1e293b', color: '#94a3b8', fontSize: '0.68rem' }}>
               Goal {modules.findIndex(m => m.id === currentModule?.id) + 1 || 1}
             </span>
-            <span className="text-uppercase small text-white-50 font-monospace fw-semibold" style={{ fontSize: '0.65rem', letterSpacing: '0.8px' }}>
-              MODULE
-            </span>
+            <div className="d-flex align-items-center gap-1.5">
+              {currentModule?.is_locked && (
+                <span className="badge bg-danger rounded-pill px-2 py-0.5 text-uppercase fw-bold shadow-2xs" style={{ fontSize: '0.62rem', letterSpacing: '0.5px' }}>
+                  <i className="bi bi-lock-fill me-1"></i>Locked
+                </span>
+              )}
+              <span className="text-uppercase small text-white-50 font-monospace fw-semibold" style={{ fontSize: '0.65rem', letterSpacing: '0.8px' }}>
+                MODULE
+              </span>
+            </div>
           </div>
           <h6 className="fw-bold text-white mb-0 text-truncate" title={currentModule.title} style={{ fontSize: '0.94rem' }}>
             {currentModule.title}
@@ -1778,8 +1785,13 @@ def __run_custom(code_str, stdin_val):
                         style={{ userSelect: 'none' }}
                       >
                         <div className="text-truncate pe-2">
-                          <div className="fw-bold text-truncate" style={{ fontSize: '0.92rem', color: isExpanded ? '#0f172a' : '#f1f5f9' }}>
-                            {subMod.title}
+                          <div className="fw-bold text-truncate d-flex align-items-center gap-1.5" style={{ fontSize: '0.92rem', color: isExpanded ? '#0f172a' : '#f1f5f9' }}>
+                            <span className="text-truncate">{subMod.title}</span>
+                            {subMod.is_locked && (
+                              <span className="badge bg-danger text-white rounded-pill px-1.5 py-0.5 flex-shrink-0" style={{ fontSize: '8.5px' }}>
+                                <i className="bi bi-lock-fill me-0.5"></i>Locked
+                              </span>
+                            )}
                           </div>
                           <div className="d-flex align-items-center gap-1.5 mt-0.5" style={{ fontSize: '0.74rem', color: isExpanded ? 'rgba(15, 23, 42, 0.8)' : '#94a3b8' }}>
                             <i className="bi bi-clock" style={{ fontSize: '0.72rem' }}></i>
@@ -1798,6 +1810,7 @@ def __run_custom(code_str, stdin_val):
                             {subTopics.map((topic, index) => {
                               const isActive = selectedItem && isTopicMatch(selectedItem, topic.id);
                               const completed = isTopicCompleted(topic);
+                              const isItemLocked = currentModule?.is_locked || subMod.is_locked;
 
                               // Duration formatting: e.g. "25 mins"
                               const rawDuration = topic.duration ? String(topic.duration).replace(/mins?/i, '').trim() : '';
@@ -1810,10 +1823,18 @@ def __run_custom(code_str, stdin_val):
                               return (
                                 <div 
                                   key={topic.id || index}
-                                  className={`player-sidebar-item d-flex align-items-center justify-content-between cursor-pointer ${isActive ? 'active' : ''}`}
+                                  className={`player-sidebar-item d-flex align-items-center justify-content-between ${isActive ? 'active' : ''}`}
                                   onClick={() => {
+                                    if (isItemLocked) {
+                                      alert("This module is currently locked by the instructor.");
+                                      return;
+                                    }
                                     navigate(`/course-detail/${courseId}/${moduleId}/${topic.id}`);
                                     setIsSidebarOpen(false);
+                                  }}
+                                  style={{
+                                    cursor: isItemLocked ? 'not-allowed' : 'pointer',
+                                    opacity: isItemLocked ? 0.65 : 1
                                   }}
                                 >
                                   <div className="d-flex align-items-center gap-3 text-truncate">
@@ -1907,8 +1928,13 @@ def __run_custom(code_str, stdin_val):
             >
               <i className={`bi ${isSidebarCollapsed ? 'bi-layout-sidebar-inset' : 'bi-layout-sidebar'} fs-5`}></i>
             </button>
-            <div className="text-truncate">
+            <div className="text-truncate d-flex align-items-center gap-2">
               <h5 className="fw-bold text-dark mb-0 text-truncate">{selectedItem.title}</h5>
+              {currentModule?.is_locked && (
+                <span className="badge bg-danger rounded-pill px-2.5 py-1 text-white fw-bold shadow-2xs d-inline-flex align-items-center gap-1" style={{ fontSize: '0.72rem' }}>
+                  <i className="bi bi-lock-fill"></i> MODULE LOCKED
+                </span>
+              )}
             </div>
           </div>
           
@@ -1936,6 +1962,19 @@ def __run_custom(code_str, stdin_val):
             </button>
           )}
         </div>
+
+        {/* Module Lock Warning Banner if Locked */}
+        {currentModule?.is_locked && (
+          <div className="alert alert-danger border-0 rounded-3 shadow-xs p-3 d-flex align-items-center gap-3 mb-3">
+            <i className="bi bi-lock-fill fs-3 text-danger flex-shrink-0"></i>
+            <div className="flex-grow-1">
+              <div className="fw-bold text-danger" style={{ fontSize: '0.95rem' }}>This Module is Currently Locked</div>
+              <div className="small text-danger opacity-85" style={{ fontSize: '0.82rem' }}>
+                <strong>{currentModule.title}</strong> has been locked by the instructor. You are viewing this in preview mode.
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Dynamic Content Player Views */}
         <div className="flex-grow-1 mb-4">

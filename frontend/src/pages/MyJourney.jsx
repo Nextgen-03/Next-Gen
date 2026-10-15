@@ -493,7 +493,12 @@ const MyJourney = () => {
                             key={mod.id} 
                             className="card module-track-card rounded-3 border shadow-2xs transition-all"
                             onClick={() => setActiveDrawerModule(mod)}
-                            style={{ cursor: 'pointer', backgroundColor: 'var(--bg-card)', borderColor: 'var(--card-border)' }}
+                            style={{ 
+                              cursor: 'pointer', 
+                              backgroundColor: 'var(--bg-card)', 
+                              borderColor: mod.is_locked ? 'rgba(239, 68, 68, 0.4)' : 'var(--card-border)',
+                              opacity: mod.is_locked ? 0.88 : 1
+                            }}
                           >
                             <div className="card-body p-3.5 d-flex align-items-center justify-content-between">
                               <div className="d-flex align-items-center gap-3 text-truncate">
@@ -502,6 +507,20 @@ const MyJourney = () => {
                                     <h6 className="fw-semibold mb-0 text-truncate" style={{ fontSize: '0.96rem', color: 'var(--text-primary)' }}>
                                       {mod.title}
                                     </h6>
+                                    {mod.is_locked && (
+                                      <span 
+                                        className="badge rounded-pill d-inline-flex align-items-center gap-1 text-danger border shadow-2xs"
+                                        style={{ 
+                                          backgroundColor: 'rgba(239, 68, 68, 0.12)', 
+                                          borderColor: 'rgba(239, 68, 68, 0.3)',
+                                          fontSize: '0.7rem',
+                                          fontWeight: '700',
+                                          padding: '2px 8px'
+                                        }}
+                                      >
+                                        <i className="bi bi-lock-fill"></i> LOCKED
+                                      </span>
+                                    )}
                                     <div className="d-flex flex-wrap gap-1.5 ms-2">
                                       {tags.map((tag, tIdx) => (
                                         <span 
@@ -526,9 +545,29 @@ const MyJourney = () => {
                               </div>
 
                               <div className="flex-shrink-0 d-flex align-items-center gap-3">
-                                <span className="text-muted small fw-semibold" style={{ fontSize: '0.82rem' }}>{modProgress}%</span>
-                                <CircularProgress percent={modProgress} />
-                                <i className="bi bi-chevron-right text-secondary fs-6"></i>
+                                {mod.is_locked ? (
+                                  <div className="d-flex align-items-center gap-2">
+                                    <span 
+                                      className="badge rounded-circle p-2 d-flex align-items-center justify-content-center"
+                                      style={{ 
+                                        backgroundColor: 'rgba(239, 68, 68, 0.15)', 
+                                        color: '#ef4444',
+                                        width: '32px',
+                                        height: '32px'
+                                      }}
+                                      title="Module is Locked"
+                                    >
+                                      <i className="bi bi-lock-fill fs-6"></i>
+                                    </span>
+                                    <i className="bi bi-chevron-right text-secondary fs-6 opacity-50"></i>
+                                  </div>
+                                ) : (
+                                  <>
+                                    <span className="text-muted small fw-semibold" style={{ fontSize: '0.82rem' }}>{modProgress}%</span>
+                                    <CircularProgress percent={modProgress} />
+                                    <i className="bi bi-chevron-right text-secondary fs-6"></i>
+                                  </>
+                                )}
                               </div>
                             </div>
                           </div>
@@ -655,6 +694,16 @@ const MyJourney = () => {
             {/* Modal Body Content */}
             <div className="p-4 overflow-y-auto" style={{ maxHeight: 'calc(88vh - 170px)', backgroundColor: 'var(--bg-color)' }}>
               
+              {activeDrawerModule.is_locked && (
+                <div className="alert border-0 rounded-3 mb-3.5 p-3 d-flex align-items-center gap-3 shadow-xs" style={{ backgroundColor: 'rgba(239, 68, 68, 0.12)', color: '#ef4444' }}>
+                  <i className="bi bi-lock-fill fs-3 flex-shrink-0"></i>
+                  <div>
+                    <div className="fw-bold" style={{ fontSize: '0.92rem' }}>This Module is Currently Locked</div>
+                    <div className="small opacity-85" style={{ fontSize: '0.8rem' }}>The instructor has locked this module for your batch. Topics will unlock as the curriculum progresses.</div>
+                  </div>
+                </div>
+              )}
+
               {drawerTab === 'plan' && (
                 <div className="d-flex flex-column gap-3">
                   {(!activeDrawerModule.sub_modules || activeDrawerModule.sub_modules.length === 0) ? (
@@ -665,6 +714,7 @@ const MyJourney = () => {
                     activeDrawerModule.sub_modules.map((subMod, sIdx) => {
                       const isSubOpen = Boolean(expandedSubModules[subMod.id]); // closed by default
                       const topics = getSubModuleUnifiedTopics(subMod);
+                      const isLocked = activeDrawerModule.is_locked || subMod.is_locked;
 
                       return (
                         <div key={subMod.id} className="submodule-section border rounded-3 shadow-xs overflow-hidden" style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--card-border)' }}>
@@ -689,6 +739,19 @@ const MyJourney = () => {
                                 TOPIC {sIdx + 1}
                               </span>
                               <h6 className="fw-bold mb-0" style={{ fontSize: '0.92rem', color: 'var(--text-primary)' }}>{subMod.title}</h6>
+                              {subMod.is_locked && (
+                                <span 
+                                  className="badge rounded-pill text-danger border" 
+                                  style={{ 
+                                    backgroundColor: 'rgba(239, 68, 68, 0.12)', 
+                                    borderColor: 'rgba(239, 68, 68, 0.3)', 
+                                    fontSize: '9px', 
+                                    fontWeight: 700 
+                                  }}
+                                >
+                                  <i className="bi bi-lock-fill me-1"></i>LOCKED
+                                </span>
+                              )}
                             </div>
                             <i className={`bi ${isSubOpen ? 'bi-chevron-up' : 'bi-chevron-down'}`} style={{ color: 'var(--text-secondary, #94a3b8)' }}></i>
                           </div>
@@ -708,11 +771,20 @@ const MyJourney = () => {
                                       className="topic-item-card p-3 rounded-3 border d-flex align-items-center justify-content-between shadow-xs transition-all"
                                       onClick={(e) => {
                                         e.stopPropagation();
+                                        if (isLocked) {
+                                          alert("This module is currently locked by the instructor.");
+                                          return;
+                                        }
                                         setActiveDrawerModule(null);
                                         const targetCourseId = activeDrawerModule?.course_id || selectedCourseId || (courses[0]?.id) || 1;
                                         navigate(`/course-detail/${targetCourseId}/${activeDrawerModule.id}/${topic.id}`);
                                       }}
-                                      style={{ cursor: 'pointer', backgroundColor: 'var(--bg-card)', borderColor: 'var(--card-border)' }}
+                                      style={{ 
+                                        cursor: isLocked ? 'not-allowed' : 'pointer', 
+                                        backgroundColor: 'var(--bg-card)', 
+                                        borderColor: 'var(--card-border)',
+                                        opacity: isLocked ? 0.65 : 1
+                                      }}
                                     >
                                       <div className="d-flex align-items-center gap-3 text-truncate">
                                         
@@ -749,7 +821,13 @@ const MyJourney = () => {
                                         </div>
                                       </div>
 
-                                      <i className="bi bi-chevron-right flex-shrink-0" style={{ fontSize: '0.8rem', color: 'var(--text-secondary, #94a3b8)' }}></i>
+                                      {isLocked ? (
+                                        <span className="badge rounded-pill d-flex align-items-center gap-1 flex-shrink-0 text-danger border" style={{ backgroundColor: 'rgba(239, 68, 68, 0.12)', borderColor: 'rgba(239, 68, 68, 0.25)', fontSize: '0.72rem', fontWeight: 600 }}>
+                                          <i className="bi bi-lock-fill"></i> Locked
+                                        </span>
+                                      ) : (
+                                        <i className="bi bi-chevron-right flex-shrink-0" style={{ fontSize: '0.8rem', color: 'var(--text-secondary, #94a3b8)' }}></i>
+                                      )}
                                     </div>
                                   );
                                 })
