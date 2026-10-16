@@ -1,10 +1,10 @@
 /* Playground Page Custom Styles */
 
 .playground-container {
-  height: calc(100vh - 85px);
+  height: calc(100vh - 148px);
   max-width: 100%;
   margin: 0;
-  padding: 0.5rem 1.25rem 0.5rem 1.25rem;
+  padding: 0.35rem 1rem 0.5rem 1rem;
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -14,9 +14,9 @@
 @media (max-width: 991px) {
   .playground-container {
     height: auto;
-    min-height: calc(100vh - 85px);
+    min-height: calc(100vh - 148px);
     overflow-y: auto;
-    padding: 1rem 0.75rem 95px 0.75rem;
+    padding: 0.75rem 0.5rem 95px 0.5rem;
   }
 }
 
@@ -40,10 +40,20 @@
 
 /* Tool Bar */
 .playground-toolbar {
-  background-color: rgba(var(--bs-primary-rgb), 0.04);
+  background-color: var(--bg-card);
   border-bottom: 1px solid var(--card-border);
-  padding: 0.65rem 1.25rem;
+  padding: 0.45rem 1rem;
   flex-shrink: 0;
+}
+
+[data-theme='dark'] .playground-toolbar {
+  background-color: #1e293b;
+  border-color: #334155;
+}
+
+[data-theme='light'] .playground-toolbar {
+  background-color: #f8fafc;
+  border-color: #e2e8f0;
 }
 
 /* Tab buttons for HTML, CSS, JS */

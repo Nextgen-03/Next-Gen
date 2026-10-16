@@ -968,100 +968,7 @@ const Playground = () => {
     <>
     <div className="container-fluid playground-container">
       
-      {/* Standard Clean IDE Header */}
-      <div className="card border shadow-xs rounded-4 mb-2 overflow-hidden playground-top-header" style={{ borderColor: 'var(--card-border)' }}>
-        <div className="card-body p-3 px-4 d-flex align-items-center justify-content-between flex-wrap gap-3">
-          
-          {/* Brand & Language Selector */}
-          <div className="d-flex align-items-center gap-3">
-            <div className="p-2 rounded-3 border d-flex align-items-center justify-content-center" style={{ width: '38px', height: '38px', backgroundColor: 'var(--bg-card)', borderColor: 'var(--card-border)' }} title="IDE Workspace">
-              <i className="bi bi-code-slash fs-5" style={{ color: 'var(--text-primary)' }}></i>
-            </div>
 
-            <div className="vr bg-secondary opacity-50 my-1 mx-1 d-none d-md-block" style={{ height: '28px' }}></div>
-
-            {/* Language Selector Dropdown */}
-            <div className="d-flex align-items-center gap-2">
-              <span className="text-secondary small fw-semibold font-monospace" style={{ fontSize: '0.78rem' }}>
-                LANGUAGE:
-              </span>
-              <select 
-                value={selectedLanguage} 
-                onChange={(e) => handleLanguageChange(e.target.value)}
-                className="form-select form-select-sm border rounded-pill px-3 py-1 font-monospace fw-bold shadow-none"
-                style={{ width: '175px', fontSize: '0.82rem', cursor: 'pointer', backgroundColor: 'var(--bg-card)', color: 'var(--text-primary)', borderColor: 'var(--card-border)' }}
-              >
-                <option value="web">HTML / CSS / JS</option>
-                <option value="python">Python 3</option>
-                <option value="java">Java 15</option>
-              </select>
-            </div>
-          </div>
-
-          {/* Middle Status / Active Question Badge */}
-          <div className="d-flex align-items-center">
-            {activeQuestion ? (
-              <div className="d-flex align-items-center gap-2 bg-primary bg-opacity-10 border border-primary border-opacity-30 px-3 py-1.5 rounded-pill shadow-2xs">
-                <span className="badge bg-warning text-dark font-monospace fw-bold" style={{ fontSize: '0.7rem' }}>Q#{activeQuestion.id}</span>
-                <span className="small fw-bold text-dark text-truncate" style={{ maxWidth: '240px' }}>{activeQuestion.title}</span>
-                <button 
-                  onClick={handleExitQuestion} 
-                  className="btn btn-sm btn-outline-dark border-0 rounded-circle p-0 ms-1 d-flex align-items-center justify-content-center"
-                  style={{ width: '20px', height: '20px', fontSize: '0.75rem' }}
-                  title="Exit Question & return to Sandbox"
-                >
-                  ✕
-                </button>
-              </div>
-            ) : (
-              <span className="badge border font-monospace px-3 py-1.5 rounded-pill" style={{ fontSize: '0.76rem', backgroundColor: 'var(--bg-card)', color: 'var(--text-muted)', borderColor: 'var(--card-border)' }}>
-                <i className="bi bi-terminal-fill me-1.5 text-warning"></i> Sandbox Mode
-              </span>
-            )}
-          </div>
-
-          {/* Right Quick Actions */}
-          <div className="d-flex align-items-center gap-2 flex-wrap">
-            <button
-              onClick={handleOpenQuestionDrawer}
-              className="btn btn-sm btn-warning text-dark fw-bold rounded-pill px-3 py-1.5 shadow-2xs d-inline-flex align-items-center gap-1.5 hover-shadow transition-all"
-              style={{ fontSize: '0.82rem' }}
-            >
-              <i className="bi bi-collection-play-fill fs-6"></i> Practice Question Bank
-            </button>
-
-            <div className="vr bg-secondary opacity-50 my-1 mx-1 d-none d-lg-block" style={{ height: '24px' }}></div>
-
-            <button 
-              onClick={downloadCode} 
-              className="btn btn-sm border rounded-circle d-flex align-items-center justify-content-center shadow-2xs hover-shadow" 
-              title="Download Code" 
-              style={{ width: '36px', height: '36px', backgroundColor: 'var(--bg-card)', color: 'var(--text-primary)', borderColor: 'var(--card-border)' }}
-            >
-              <i className="bi bi-download fs-6"></i>
-            </button>
-
-            <button 
-              onClick={shareCode} 
-              className="btn btn-sm border rounded-circle d-flex align-items-center justify-content-center shadow-2xs hover-shadow" 
-              title="Share Code" 
-              style={{ width: '36px', height: '36px', backgroundColor: 'var(--bg-card)', color: 'var(--text-primary)', borderColor: 'var(--card-border)' }}
-            >
-              <i className="bi bi-share-fill fs-6"></i>
-            </button>
-
-            <button 
-              onClick={resetPlayground} 
-              className="btn btn-sm border border-danger border-opacity-30 text-danger rounded-circle d-flex align-items-center justify-content-center shadow-2xs hover-shadow" 
-              title="Reset Sandbox" 
-              style={{ width: '36px', height: '36px', backgroundColor: 'var(--bg-card)' }}
-            >
-              <i className="bi bi-arrow-counterclockwise fs-6"></i>
-            </button>
-          </div>
-
-        </div>
-      </div>
 
       {/* Active Question Problem Left Side & Editor Workspace Right Side */}
       {activeQuestion ? (
@@ -1216,35 +1123,46 @@ const Playground = () => {
           <div className="col-lg-7 col-12 d-flex flex-column h-100 overflow-hidden">
             <div className="playground-card shadow-lg border rounded-4 overflow-hidden h-100 d-flex flex-column flex-grow-1">
               {/* Top Control Bar */}
-              <div className="playground-toolbar d-flex flex-wrap align-items-center justify-content-between gap-3 px-4 py-2.5 bg-light bg-opacity-75 border-bottom flex-shrink-0">
+              <div className="playground-toolbar d-flex flex-wrap align-items-center justify-content-between gap-2 px-3 py-1.5 border-bottom flex-shrink-0">
                 <div className="d-flex align-items-center gap-2">
+                  <button 
+                    onClick={handleExitQuestion} 
+                    className="btn btn-sm btn-outline-secondary rounded-pill px-2.5 py-1 font-monospace fw-bold d-inline-flex align-items-center gap-1 shadow-2xs"
+                    style={{ fontSize: '0.78rem' }}
+                    title="Exit Problem & return to Sandbox"
+                  >
+                    <i className="bi bi-arrow-left"></i> Sandbox
+                  </button>
+
+                  <div className="vr bg-secondary opacity-30 my-1 d-none d-sm-block" style={{ height: '20px' }}></div>
+
                   {selectedLanguage === 'web' ? (
-                    <div className="playground-tabs p-1 bg-white border rounded-3 shadow-2xs">
+                    <div className="playground-tabs p-0.5 border rounded-3 shadow-2xs">
                       <button 
                         onClick={() => setActiveTab('html')} 
-                        className={`playground-tab-btn px-3 py-1 rounded-2 ${activeTab === 'html' ? 'active text-dark fw-bold' : 'text-secondary'}`}
-                        style={{ fontSize: '0.82rem' }}
+                        className={`playground-tab-btn px-2.5 py-1 rounded-2 ${activeTab === 'html' ? 'active fw-bold' : ''}`}
+                        style={{ fontSize: '0.8rem' }}
                       >
-                        <i className="bi bi-filetype-html tab-icon-html me-1.5 fs-6"></i> index.html
+                        <i className="bi bi-filetype-html tab-icon-html me-1 fs-6"></i> index.html
                       </button>
                       <button 
                         onClick={() => setActiveTab('css')} 
-                        className={`playground-tab-btn px-3 py-1 rounded-2 ${activeTab === 'css' ? 'active text-dark fw-bold' : 'text-secondary'}`}
-                        style={{ fontSize: '0.82rem' }}
+                        className={`playground-tab-btn px-2.5 py-1 rounded-2 ${activeTab === 'css' ? 'active fw-bold' : ''}`}
+                        style={{ fontSize: '0.8rem' }}
                       >
-                        <i className="bi bi-filetype-css tab-icon-css me-1.5 fs-6"></i> style.css
+                        <i className="bi bi-filetype-css tab-icon-css me-1 fs-6"></i> style.css
                       </button>
                       <button 
                         onClick={() => setActiveTab('javascript')} 
-                        className={`playground-tab-btn px-3 py-1 rounded-2 ${activeTab === 'javascript' ? 'active text-dark fw-bold' : 'text-secondary'}`}
-                        style={{ fontSize: '0.82rem' }}
+                        className={`playground-tab-btn px-2.5 py-1 rounded-2 ${activeTab === 'javascript' ? 'active fw-bold' : ''}`}
+                        style={{ fontSize: '0.8rem' }}
                       >
-                        <i className="bi bi-filetype-js tab-icon-js me-1.5 fs-6"></i> script.js
+                        <i className="bi bi-filetype-js tab-icon-js me-1 fs-6"></i> script.js
                       </button>
                     </div>
                   ) : (
-                    <div className="fw-bold text-dark small py-1 px-3 bg-white border rounded-3 shadow-2xs font-monospace">
-                      <i className="bi bi-file-code-fill text-primary me-2"></i>
+                    <div className="fw-bold small py-1 px-3 border rounded-3 shadow-2xs font-monospace d-flex align-items-center gap-1.5" style={{ backgroundColor: 'var(--bg-card)', color: 'var(--text-primary)', borderColor: 'var(--card-border)' }}>
+                      <i className="bi bi-file-code-fill text-primary"></i>
                       {selectedLanguage === 'javascript' ? 'index.js' : (selectedLanguage === 'python' ? 'main.py' : 'Main.java')}
                     </div>
                   )}
@@ -1254,12 +1172,12 @@ const Playground = () => {
                   <button
                     onClick={runQuestionTestCases}
                     disabled={isTestingCode || isSubmittingCode}
-                    className="btn btn-sm btn-success text-white fw-bold rounded-pill px-3 py-1.5 shadow-2xs d-inline-flex align-items-center gap-1.5 hover-shadow"
-                    style={{ fontSize: '0.83rem' }}
+                    className="btn btn-sm btn-success text-white fw-bold rounded-pill px-3 py-1 shadow-2xs d-inline-flex align-items-center gap-1.5 hover-shadow"
+                    style={{ fontSize: '0.82rem' }}
                   >
                     {isTestingCode ? (
                       <>
-                        <span className="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
+                        <span className="spinner-border spinner-border-sm" role="status" aria-hidden="true" style={{ width: '0.8rem', height: '0.8rem' }}></span>
                         Testing...
                       </>
                     ) : (
@@ -1272,12 +1190,12 @@ const Playground = () => {
                   <button
                     onClick={handleSubmitQuestion}
                     disabled={isTestingCode || isSubmittingCode}
-                    className="btn btn-sm btn-warning text-dark fw-bold rounded-pill px-3.5 py-1.5 shadow-2xs d-inline-flex align-items-center gap-1.5 hover-shadow"
-                    style={{ fontSize: '0.83rem' }}
+                    className="btn btn-sm btn-warning text-dark fw-bold rounded-pill px-3 py-1 shadow-2xs d-inline-flex align-items-center gap-1.5 hover-shadow"
+                    style={{ fontSize: '0.82rem' }}
                   >
                     {isSubmittingCode ? (
                       <>
-                        <span className="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
+                        <span className="spinner-border spinner-border-sm" role="status" aria-hidden="true" style={{ width: '0.8rem', height: '0.8rem' }}></span>
                         Submitting...
                       </>
                     ) : (
@@ -1290,13 +1208,33 @@ const Playground = () => {
                   {getSiblingQuestion('next') && (
                     <button
                       onClick={() => handleNavigateQuestion('next')}
-                      className="btn btn-sm btn-outline-dark fw-bold rounded-pill px-3 py-1.5 shadow-2xs d-inline-flex align-items-center gap-1 hover-shadow"
-                      style={{ fontSize: '0.83rem' }}
+                      className="btn btn-sm btn-outline-secondary fw-bold rounded-pill px-3 py-1 shadow-2xs d-inline-flex align-items-center gap-1 hover-shadow"
+                      style={{ fontSize: '0.82rem' }}
                       title="Proceed to Next Question"
                     >
                       Next <i className="bi bi-arrow-right-short fs-5"></i>
                     </button>
                   )}
+
+                  <div className="vr bg-secondary opacity-30 my-1 d-none d-md-block" style={{ height: '20px' }}></div>
+
+                  <button 
+                    onClick={downloadCode} 
+                    className="btn btn-sm border rounded-circle d-flex align-items-center justify-content-center shadow-2xs hover-shadow" 
+                    title="Download Code" 
+                    style={{ width: '32px', height: '32px', backgroundColor: 'var(--bg-card)', color: 'var(--text-primary)', borderColor: 'var(--card-border)' }}
+                  >
+                    <i className="bi bi-download" style={{ fontSize: '0.8rem' }}></i>
+                  </button>
+
+                  <button 
+                    onClick={resetPlayground} 
+                    className="btn btn-sm border border-danger border-opacity-30 text-danger rounded-circle d-flex align-items-center justify-content-center shadow-2xs hover-shadow" 
+                    title="Reset to Initial Question Code" 
+                    style={{ width: '32px', height: '32px', backgroundColor: 'var(--bg-card)' }}
+                  >
+                    <i className="bi bi-arrow-counterclockwise" style={{ fontSize: '0.8rem' }}></i>
+                  </button>
                 </div>
               </div>
 
@@ -1379,105 +1317,147 @@ const Playground = () => {
         </div>
       ) : (
         <div className="playground-card shadow-lg border rounded-4 overflow-hidden flex-grow-1 d-flex flex-column" style={{ minHeight: 0 }}>
-          {/* Top Control Bar */}
-        <div className="playground-toolbar d-flex flex-wrap align-items-center justify-content-between gap-3 px-4 py-2.5 bg-light bg-opacity-75 border-bottom flex-shrink-0">
-          
-          {/* File Tabs Area */}
-          <div className="d-flex align-items-center gap-2">
-            {selectedLanguage === 'web' ? (
-              <div className="playground-tabs p-1 bg-white border rounded-3 shadow-2xs">
-                <button 
-                  onClick={() => setActiveTab('html')} 
-                  className={`playground-tab-btn px-3 py-1 rounded-2 ${activeTab === 'html' ? 'active text-dark fw-bold' : 'text-secondary'}`}
-                  style={{ fontSize: '0.82rem' }}
+          {/* Unified IDE Top Control Bar */}
+          <div className="playground-toolbar d-flex flex-wrap align-items-center justify-content-between gap-2 px-3 py-1.5 border-bottom flex-shrink-0">
+            
+            {/* Left: Language Selector + File Tabs */}
+            <div className="d-flex align-items-center gap-2 flex-wrap">
+              {/* Language Selector Dropdown */}
+              <div className="d-flex align-items-center gap-1.5">
+                <span className="p-1 rounded-2 border d-inline-flex align-items-center justify-content-center" style={{ width: '28px', height: '28px', backgroundColor: 'var(--bg-card)', borderColor: 'var(--card-border)' }} title="NextGen IDE Workspace">
+                  <i className="bi bi-code-slash text-warning" style={{ fontSize: '0.85rem' }}></i>
+                </span>
+                <select 
+                  value={selectedLanguage} 
+                  onChange={(e) => handleLanguageChange(e.target.value)}
+                  className="form-select form-select-sm border rounded-pill px-2.5 py-1 font-monospace fw-bold shadow-none"
+                  style={{ width: '150px', fontSize: '0.8rem', cursor: 'pointer', backgroundColor: 'var(--bg-card)', color: 'var(--text-primary)', borderColor: 'var(--card-border)' }}
+                  aria-label="Select Programming Language"
                 >
-                  <i className="bi bi-filetype-html tab-icon-html me-1.5 fs-6"></i> index.html
-                </button>
-                <button 
-                  onClick={() => setActiveTab('css')} 
-                  className={`playground-tab-btn px-3 py-1 rounded-2 ${activeTab === 'css' ? 'active text-dark fw-bold' : 'text-secondary'}`}
-                  style={{ fontSize: '0.82rem' }}
-                >
-                  <i className="bi bi-filetype-css tab-icon-css me-1.5 fs-6"></i> style.css
-                </button>
-                <button 
-                  onClick={() => setActiveTab('javascript')} 
-                  className={`playground-tab-btn px-3 py-1 rounded-2 ${activeTab === 'javascript' ? 'active text-dark fw-bold' : 'text-secondary'}`}
-                  style={{ fontSize: '0.82rem' }}
-                >
-                  <i className="bi bi-filetype-js tab-icon-js me-1.5 fs-6"></i> script.js
-                </button>
+                  <option value="web">HTML / CSS / JS</option>
+                  <option value="python">Python 3</option>
+                  <option value="java">Java 15</option>
+                </select>
               </div>
-            ) : (
-              <div className="fw-bold text-dark small py-1 px-3 bg-white border rounded-3 shadow-2xs font-monospace">
-                <i className="bi bi-file-code-fill text-primary me-2"></i>
-                {selectedLanguage === 'python' ? 'main.py' : 'Main.java'}
-              </div>
-            )}
-          </div>
 
-          {/* Running compiler settings */}
-          <div className="d-flex align-items-center gap-3">
-            {selectedLanguage === 'web' && (
-              <div className="form-check form-switch mb-0 d-flex align-items-center gap-2 bg-white px-3 py-1 rounded-pill border shadow-2xs">
-                <input 
-                  className="form-check-input mt-0" 
-                  type="checkbox" 
-                  role="switch" 
-                  id="autoRunSwitch" 
-                  checked={runMode === 'auto'}
-                  onChange={() => setRunMode(runMode === 'auto' ? 'manual' : 'auto')}
-                  style={{ cursor: 'pointer' }}
-                />
-                <label className="form-check-label text-secondary small fw-semibold mb-0" htmlFor="autoRunSwitch" style={{ cursor: 'pointer', fontSize: '0.8rem' }}>
-                  Auto-run Compile
-                </label>
-              </div>
-            )}
+              <div className="vr bg-secondary opacity-30 my-1 d-none d-sm-block" style={{ height: '20px' }}></div>
 
-            {activeQuestion ? (
+              {/* File Tabs Area */}
+              {selectedLanguage === 'web' ? (
+                <div className="playground-tabs p-0.5 border rounded-3 shadow-2xs">
+                  <button 
+                    onClick={() => setActiveTab('html')} 
+                    className={`playground-tab-btn px-2.5 py-1 rounded-2 ${activeTab === 'html' ? 'active fw-bold' : ''}`}
+                    style={{ fontSize: '0.8rem' }}
+                  >
+                    <i className="bi bi-filetype-html tab-icon-html me-1 fs-6"></i> index.html
+                  </button>
+                  <button 
+                    onClick={() => setActiveTab('css')} 
+                    className={`playground-tab-btn px-2.5 py-1 rounded-2 ${activeTab === 'css' ? 'active fw-bold' : ''}`}
+                    style={{ fontSize: '0.8rem' }}
+                  >
+                    <i className="bi bi-filetype-css tab-icon-css me-1 fs-6"></i> style.css
+                  </button>
+                  <button 
+                    onClick={() => setActiveTab('javascript')} 
+                    className={`playground-tab-btn px-2.5 py-1 rounded-2 ${activeTab === 'javascript' ? 'active fw-bold' : ''}`}
+                    style={{ fontSize: '0.8rem' }}
+                  >
+                    <i className="bi bi-filetype-js tab-icon-js me-1 fs-6"></i> script.js
+                  </button>
+                </div>
+              ) : (
+                <div className="fw-bold small py-1 px-3 border rounded-3 shadow-2xs font-monospace d-flex align-items-center gap-1.5" style={{ backgroundColor: 'var(--bg-card)', color: 'var(--text-primary)', borderColor: 'var(--card-border)' }}>
+                  <i className="bi bi-file-code-fill text-primary"></i>
+                  {selectedLanguage === 'python' ? 'main.py' : 'Main.java'}
+                </div>
+              )}
+            </div>
+
+            {/* Center: Practice Question Bank */}
+            <div className="d-flex align-items-center gap-2">
               <button
-                onClick={runQuestionTestCases}
-                disabled={isTestingCode}
-                className="btn btn-sm btn-success text-white fw-bold rounded-pill px-4 py-1.5 shadow-2xs d-inline-flex align-items-center gap-2 hover-shadow"
-                style={{ fontSize: '0.85rem' }}
+                onClick={handleOpenQuestionDrawer}
+                className="btn btn-sm btn-warning text-dark fw-bold rounded-pill px-3 py-1 shadow-2xs d-inline-flex align-items-center gap-1.5 hover-shadow transition-all"
+                style={{ fontSize: '0.78rem' }}
               >
-                {isTestingCode ? (
-                  <>
-                    <span className="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
-                    Testing...
-                  </>
-                ) : (
-                  <>
-                    <i className="bi bi-check-circle-fill"></i> Run Test Cases
-                  </>
-                )}
+                <i className="bi bi-collection-play-fill fs-6"></i> Practice Question Bank
               </button>
-            ) : (
+            </div>
+
+            {/* Right: Auto-run + Run Code + Quick Utility Icons */}
+            <div className="d-flex align-items-center gap-2 flex-wrap">
+              {selectedLanguage === 'web' && (
+                <div className="form-check form-switch mb-0 d-flex align-items-center gap-1.5 px-2.5 py-1 rounded-pill border shadow-2xs" style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--card-border)' }}>
+                  <input 
+                    className="form-check-input mt-0" 
+                    type="checkbox" 
+                    role="switch" 
+                    id="autoRunSwitch" 
+                    checked={runMode === 'auto'}
+                    onChange={() => setRunMode(runMode === 'auto' ? 'manual' : 'auto')}
+                    style={{ cursor: 'pointer', width: '2rem', height: '1rem' }}
+                  />
+                  <label className="form-check-label small fw-semibold mb-0" htmlFor="autoRunSwitch" style={{ cursor: 'pointer', fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+                    Auto-run
+                  </label>
+                </div>
+              )}
+
               <button 
                 onClick={runCode} 
                 disabled={isLoading || (selectedLanguage === 'web' && runMode === 'auto')}
-                className={`btn btn-sm px-4 py-1.5 rounded-pill fw-bold d-inline-flex align-items-center gap-2 shadow-2xs ${
+                className={`btn btn-sm px-3.5 py-1 rounded-pill fw-bold d-inline-flex align-items-center gap-1.5 shadow-2xs ${
                   isLoading || (selectedLanguage === 'web' && runMode === 'auto')
                     ? 'btn-secondary opacity-50' 
                     : 'btn-success text-white hover-shadow'
                 }`}
-                style={{ fontSize: '0.85rem' }}
+                style={{ fontSize: '0.82rem' }}
               >
                 {isLoading ? (
                   <>
-                    <span className="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
-                    Compiling...
+                    <span className="spinner-border spinner-border-sm" role="status" aria-hidden="true" style={{ width: '0.8rem', height: '0.8rem' }}></span>
+                    <span>Compiling...</span>
                   </>
                 ) : (
                   <>
-                    <i className="bi bi-play-fill fs-6"></i> Run Code
+                    <i className="bi bi-play-fill fs-6"></i>
+                    <span>Run Code</span>
                   </>
                 )}
               </button>
-            )}
+
+              <div className="vr bg-secondary opacity-30 my-1 d-none d-md-block" style={{ height: '20px' }}></div>
+
+              <button 
+                onClick={downloadCode} 
+                className="btn btn-sm border rounded-circle d-flex align-items-center justify-content-center shadow-2xs hover-shadow" 
+                title="Download Code" 
+                style={{ width: '32px', height: '32px', backgroundColor: 'var(--bg-card)', color: 'var(--text-primary)', borderColor: 'var(--card-border)' }}
+              >
+                <i className="bi bi-download" style={{ fontSize: '0.8rem' }}></i>
+              </button>
+
+              <button 
+                onClick={shareCode} 
+                className="btn btn-sm border rounded-circle d-flex align-items-center justify-content-center shadow-2xs hover-shadow" 
+                title="Share Code" 
+                style={{ width: '32px', height: '32px', backgroundColor: 'var(--bg-card)', color: 'var(--text-primary)', borderColor: 'var(--card-border)' }}
+              >
+                <i className="bi bi-share-fill" style={{ fontSize: '0.8rem' }}></i>
+              </button>
+
+              <button 
+                onClick={resetPlayground} 
+                className="btn btn-sm border border-danger border-opacity-30 text-danger rounded-circle d-flex align-items-center justify-content-center shadow-2xs hover-shadow" 
+                title="Reset Sandbox" 
+                style={{ width: '32px', height: '32px', backgroundColor: 'var(--bg-card)' }}
+              >
+                <i className="bi bi-arrow-counterclockwise" style={{ fontSize: '0.8rem' }}></i>
+              </button>
+            </div>
           </div>
-        </div>
 
         {/* IDE Split Area with Mouse-Draggable Resize Divider */}
         <div 
@@ -1491,19 +1471,6 @@ const Playground = () => {
             className="editor-wrapper flex-shrink-0"
             style={{ width: `calc(${splitPercentage}% - 5px)` }}
           >
-            <div className="editor-header-bar d-flex justify-content-between align-items-center px-3 py-1.5 bg-light border-bottom text-dark" style={{ borderColor: 'var(--card-border)' }}>
-              <div className="d-flex align-items-center gap-2">
-                <i className="bi bi-code-square text-primary" style={{ fontSize: '0.85rem' }}></i>
-                <span className="font-monospace fw-bold text-secondary small" style={{ fontSize: '0.78rem' }}>
-                  {selectedLanguage === 'web' ? `EDITOR / ${activeTab.toUpperCase()} (${activeTab === 'html' ? 'index.html' : activeTab === 'css' ? 'style.css' : 'script.js'})` : `EDITOR / ${selectedLanguage.toUpperCase()}`}
-                </span>
-              </div>
-              <div className="d-flex align-items-center gap-2">
-                <span className="badge bg-white text-secondary border font-monospace" style={{ fontSize: '0.68rem' }}>
-                  UTF-8
-                </span>
-              </div>
-            </div>
 
             <div className="editor-container-inner">
               {selectedLanguage === 'web' && activeTab === 'html' && (

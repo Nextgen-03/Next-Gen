@@ -505,31 +505,68 @@ const Home = () => {
           box-shadow: 0 14px 30px -4px rgba(15, 23, 42, 0.14) !important;
         }
 
+        [data-theme='dark'] .class-box-card {
+          background: linear-gradient(145deg, #18181b 0%, #111115 100%) !important;
+          border: 1px solid rgba(255, 255, 255, 0.08) !important;
+          box-shadow: 0 8px 30px -4px rgba(0, 0, 0, 0.6) !important;
+        }
+
         [data-theme='dark'] .class-box-card:hover {
-          box-shadow: 0 16px 36px -4px rgba(0, 0, 0, 0.65) !important;
+          box-shadow: 0 16px 36px -4px rgba(0, 0, 0, 0.75) !important;
+          border-color: rgba(250, 204, 21, 0.25) !important;
         }
 
         .class-box-yesterday {
           border-top: 4px solid #10b981 !important;
         }
 
+        [data-theme='dark'] .class-box-yesterday {
+          box-shadow: 0 8px 28px -4px rgba(16, 185, 129, 0.12), 0 4px 12px rgba(0, 0, 0, 0.5) !important;
+        }
+
         .class-box-today {
-          border-top: 4px solid #f59e0b !important;
+          border-top: 4px solid #facc15 !important;
+        }
+
+        [data-theme='dark'] .class-box-today {
+          box-shadow: 0 8px 30px -4px rgba(250, 204, 21, 0.18), 0 4px 12px rgba(0, 0, 0, 0.5) !important;
         }
 
         .class-box-today-glow {
-          border-top: 4px solid #f59e0b !important;
-          box-shadow: 0 8px 26px -2px rgba(245, 158, 11, 0.18), 0 4px 14px -3px var(--shadow-color) !important;
+          border-top: 4px solid #facc15 !important;
+          box-shadow: 0 8px 26px -2px rgba(250, 204, 21, 0.22), 0 4px 14px -3px var(--shadow-color) !important;
         }
 
         .class-box-live-glow {
           border: 2px solid #ef4444 !important;
           border-top: 4px solid #ef4444 !important;
-          box-shadow: 0 10px 30px rgba(239, 68, 68, 0.22) !important;
+          box-shadow: 0 10px 30px rgba(239, 68, 68, 0.28) !important;
         }
 
         .class-box-upcoming {
           border-top: 4px solid #3b82f6 !important;
+        }
+
+        [data-theme='dark'] .class-box-upcoming {
+          box-shadow: 0 8px 28px -4px rgba(59, 130, 246, 0.12), 0 4px 12px rgba(0, 0, 0, 0.5) !important;
+        }
+
+        .class-box-btn-watch {
+          background: rgba(16, 185, 129, 0.1) !important;
+          color: #10b981 !important;
+          border: 1px solid rgba(16, 185, 129, 0.35) !important;
+          transition: all 0.2s ease;
+        }
+        .class-box-btn-watch:hover {
+          background: #10b981 !important;
+          color: #ffffff !important;
+          box-shadow: 0 4px 14px rgba(16, 185, 129, 0.35) !important;
+        }
+
+        [data-theme='light'] .class-box-btn-watch {
+          background: #ffffff !important;
+          color: #059669 !important;
+          border: 1px solid rgba(16, 185, 129, 0.4) !important;
         }
 
         .text-truncate-2 {
@@ -537,6 +574,37 @@ const Home = () => {
           -webkit-line-clamp: 2;
           -webkit-box-orient: vertical;
           overflow: hidden;
+        }
+
+        @keyframes waveHand {
+          0%, 100% { transform: rotate(0deg); }
+          20% { transform: rotate(-16deg); }
+          40% { transform: rotate(14deg); }
+          60% { transform: rotate(-12deg); }
+          80% { transform: rotate(8deg); }
+        }
+
+        @keyframes floatBadge1 {
+          0%, 100% { transform: translateY(0) rotate(-4deg); }
+          50% { transform: translateY(-7px) rotate(4deg); }
+        }
+
+        @keyframes floatBadge2 {
+          0%, 100% { transform: translateY(0) rotate(4deg); }
+          50% { transform: translateY(-8px) rotate(-4deg); }
+        }
+
+        .avatar-waving-arm {
+          transform-origin: 26px 74px;
+          animation: waveHand 2.2s ease-in-out infinite;
+        }
+
+        .floating-tech-badge-1 {
+          animation: floatBadge1 3.5s ease-in-out infinite;
+        }
+
+        .floating-tech-badge-2 {
+          animation: floatBadge2 4s ease-in-out infinite;
         }
 
         /* Marquee styles */
@@ -565,7 +633,7 @@ const Home = () => {
       `}</style>
 
       {/* Full-width Welcoming Section */}
-      <div className="welcome-banner py-5 mb-4 position-relative overflow-hidden">
+      <div className="welcome-banner py-4 py-md-5 mb-4 position-relative overflow-hidden">
         <div className="container position-relative" style={{ zIndex: 2 }}>
           <div className="row align-items-center g-4">
             <div className="col-md-8 text-center text-md-start">
@@ -589,38 +657,124 @@ const Home = () => {
             </div>
             
             <div className="col-md-4 d-flex justify-content-center">
-              {/* Waving Animated Character SVG with ambient backdrop */}
-              <div className="position-relative d-flex align-items-center justify-content-center">
+              {/* Modern Tech Developer Mascot with Ambient Backdrop */}
+              <div className="position-relative d-flex align-items-center justify-content-center" style={{ width: '180px', height: '170px' }}>
+                {/* Ambient Soft Glow that blends seamlessly in dark & light mode */}
                 <div className="position-absolute rounded-circle" style={{
-                  width: '160px',
-                  height: '160px',
-                  background: 'radial-gradient(circle, rgba(250, 204, 21, 0.25) 0%, rgba(250, 204, 21, 0) 70%)',
-                  filter: 'blur(10px)',
+                  width: '210px',
+                  height: '210px',
+                  background: 'radial-gradient(circle, rgba(250, 204, 21, 0.18) 0%, rgba(250, 204, 21, 0.04) 50%, transparent 75%)',
+                  filter: 'blur(20px)',
                   zIndex: 0
                 }} />
-                <svg width="150" height="150" viewBox="0 0 120 120" style={{ position: 'relative', zIndex: 1 }}>
-                  <circle cx="60" cy="60" r="50" fill="var(--primary-color)" fillOpacity="0.15" />
-                  <circle cx="60" cy="50" r="23" fill="#fce0d6" stroke="var(--dark-color)" strokeWidth="2.5" />
-                  <path d="M37 42 C35 30, 85 30, 83 42 C78 28, 42 28, 37 42 Z" fill="var(--dark-color)" stroke="var(--dark-color)" strokeWidth="2" />
-                  <path d="M37 42 Q30 32, 45 32 Q60 26, 75 32 Q90 32, 83 42" fill="var(--dark-color)" stroke="var(--dark-color)" strokeWidth="2" />
-                  <circle cx="50" cy="48" r="8" fill="none" stroke="var(--dark-color)" strokeWidth="2" />
-                  <circle cx="70" cy="48" r="8" fill="none" stroke="var(--dark-color)" strokeWidth="2" />
-                  <line x1="58" y1="48" x2="62" y2="48" stroke="var(--dark-color)" strokeWidth="2" />
-                  <line x1="42" y1="48" x2="35" y2="46" stroke="var(--dark-color)" strokeWidth="2" />
-                  <line x1="78" y1="48" x2="85" y2="46" stroke="var(--dark-color)" strokeWidth="2" />
-                  <circle cx="50" cy="48" r="2" fill="var(--dark-color)" />
-                  <circle cx="70" cy="48" r="2" fill="var(--dark-color)" />
-                  <path d="M55 59 Q60 64, 65 59" fill="none" stroke="var(--dark-color)" strokeWidth="2" strokeLinecap="round" />
-                  <path d="M30 100 C30 83, 90 83, 90 100 Z" fill="var(--dark-color)" stroke="var(--dark-color)" strokeWidth="2.5" />
-                  <path d="M48 83 L48 88 L72 88 L72 83 Z" fill="#fce0d6" />
-                  <path d="M48 83 C52 87, 68 87, 72 83" fill="none" stroke="var(--dark-color)" strokeWidth="2" />
-                  <g className="waving-arm">
-                    <path d="M22 83 C20 75, 30 73, 33 80 Z" fill="var(--dark-color)" />
-                    <path d="M23 80 L14 55 C13 53, 20 50, 22 55 L29 77 Z" fill="#fce0d6" stroke="var(--dark-color)" strokeWidth="2" />
-                    <path d="M14 55 C9 53, 6 44, 11 41 C15 39, 20 46, 21 51 Z" fill="#fce0d6" stroke="var(--dark-color)" strokeWidth="2" />
-                    <path d="M9 44 C7 39, 11 36, 14 40" fill="none" stroke="var(--dark-color)" strokeWidth="1.5" />
-                    <path d="M12 43 C11 37, 15 35, 17 39" fill="none" stroke="var(--dark-color)" strokeWidth="1.5" />
-                    <path d="M14 44 C14 39, 18 37, 19 42" fill="none" stroke="var(--dark-color)" strokeWidth="1.5" />
+
+                {/* Floating Tech Badges */}
+                <div className="position-absolute floating-tech-badge-1" style={{ top: '6px', left: '-10px', zIndex: 3 }}>
+                  <span className="badge rounded-pill shadow-sm" style={{ 
+                    background: 'rgba(250, 204, 21, 0.18)', 
+                    color: '#facc15', 
+                    border: '1px solid rgba(250, 204, 21, 0.4)',
+                    backdropFilter: 'blur(6px)',
+                    fontSize: '11px',
+                    fontWeight: 700
+                  }}>
+                    &lt;/&gt;
+                  </span>
+                </div>
+
+                <div className="position-absolute floating-tech-badge-2" style={{ top: '22px', right: '-12px', zIndex: 3 }}>
+                  <span className="badge rounded-pill shadow-sm" style={{ 
+                    background: 'rgba(16, 185, 129, 0.18)', 
+                    color: '#10b981', 
+                    border: '1px solid rgba(16, 185, 129, 0.4)',
+                    backdropFilter: 'blur(6px)',
+                    fontSize: '11px',
+                    fontWeight: 700
+                  }}>
+                    &#123; AI &#125;
+                  </span>
+                </div>
+
+                {/* SVG Character */}
+                <svg width="155" height="155" viewBox="0 0 130 130" style={{ position: 'relative', zIndex: 2 }}>
+                  <defs>
+                    <linearGradient id="hoodieGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                      <stop offset="0%" stopColor="#1e293b" />
+                      <stop offset="100%" stopColor="#0f172a" />
+                    </linearGradient>
+                    <linearGradient id="hairGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                      <stop offset="0%" stopColor="#334155" />
+                      <stop offset="100%" stopColor="#0f172a" />
+                    </linearGradient>
+                    <linearGradient id="goldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                      <stop offset="0%" stopColor="#fde047" />
+                      <stop offset="100%" stopColor="#eab308" />
+                    </linearGradient>
+                    <radialGradient id="faceGrad" cx="50%" cy="50%" r="50%">
+                      <stop offset="0%" stopColor="#ffedd5" />
+                      <stop offset="100%" stopColor="#fed7aa" />
+                    </radialGradient>
+                  </defs>
+
+                  {/* Tech Aura Ring behind head */}
+                  <circle cx="65" cy="58" r="48" fill="url(#goldGrad)" opacity="0.12" />
+                  <circle cx="65" cy="58" r="44" fill="none" stroke="url(#goldGrad)" strokeWidth="1.2" strokeDasharray="4 3" opacity="0.4" />
+
+                  {/* Hoodie Body (Dark obsidian jacket with gold zipper & accents in both modes) */}
+                  <path d="M30 114 C30 92, 44 88, 65 88 C86 88, 100 92, 100 114 Z" fill="url(#hoodieGrad)" stroke="#334155" strokeWidth="1.5" />
+                  
+                  {/* Hoodie Collar & Gold Zipper */}
+                  <path d="M52 88 L65 106 L78 88" fill="none" stroke="#475569" strokeWidth="2" />
+                  <line x1="65" y1="106" x2="65" y2="114" stroke="url(#goldGrad)" strokeWidth="2.5" strokeLinecap="round" />
+                  
+                  {/* NextGen Brand Badge on Hoodie */}
+                  <circle cx="78" cy="99" r="4" fill="url(#goldGrad)" />
+                  <path d="M76 100 L78 97 L80 100" stroke="#0f172a" strokeWidth="1" fill="none" strokeLinecap="round" />
+
+                  {/* Neck */}
+                  <path d="M56 80 L56 90 C56 93, 74 93, 74 90 L74 80 Z" fill="#fbcfe8" />
+
+                  {/* Head / Face */}
+                  <circle cx="65" cy="56" r="23" fill="url(#faceGrad)" stroke="#fed7aa" strokeWidth="1" />
+
+                  {/* Rosy Cheeks */}
+                  <circle cx="51" cy="62" r="3.5" fill="#fca5a5" opacity="0.6" />
+                  <circle cx="79" cy="62" r="3.5" fill="#fca5a5" opacity="0.6" />
+
+                  {/* Eyes (Friendly dark expressive eyes with catchlights) */}
+                  <circle cx="54" cy="54" r="3" fill="#0f172a" />
+                  <circle cx="55" cy="53" r="1" fill="#ffffff" />
+                  <circle cx="76" cy="54" r="3" fill="#0f172a" />
+                  <circle cx="77" cy="53" r="1" fill="#ffffff" />
+
+                  {/* Smile */}
+                  <path d="M60 63 Q65 68, 70 63" fill="none" stroke="#0f172a" strokeWidth="2" strokeLinecap="round" />
+
+                  {/* Stylish Gold NextGen Glasses */}
+                  <circle cx="54" cy="54" r="8.5" fill="none" stroke="url(#goldGrad)" strokeWidth="2" />
+                  <circle cx="76" cy="54" r="8.5" fill="none" stroke="url(#goldGrad)" strokeWidth="2" />
+                  <line x1="62.5" y1="54" x2="67.5" y2="54" stroke="url(#goldGrad)" strokeWidth="2" />
+                  <line x1="45.5" y1="53" x2="42" y2="52" stroke="url(#goldGrad)" strokeWidth="1.5" />
+                  <line x1="84.5" y1="53" x2="88" y2="52" stroke="url(#goldGrad)" strokeWidth="1.5" />
+
+                  {/* Sleek Hair (Styled modern cut with gold streak) */}
+                  <path d="M42 48 C40 32, 54 28, 65 28 C78 28, 90 33, 88 48 C85 36, 75 33, 65 33 C55 33, 44 38, 42 48 Z" fill="url(#hairGrad)" />
+                  <path d="M42 46 C44 39, 50 36, 56 36 C52 40, 48 44, 46 48 Z" fill="url(#goldGrad)" opacity="0.9" />
+
+                  {/* Left Waving Arm (Cuff + Hand with realistic keyframe wave) */}
+                  <g className="avatar-waving-arm">
+                    <path d="M26 82 C22 74, 30 70, 34 76 Z" fill="url(#hoodieGrad)" />
+                    {/* Gold Sleeve Cuff */}
+                    <path d="M20 66 L25 68 L23 71 L18 69 Z" fill="url(#goldGrad)" />
+                    {/* Arm */}
+                    <path d="M30 76 L20 63 C18 60, 24 57, 26 60 L33 73 Z" fill="url(#faceGrad)" />
+                    {/* Hand Palm & Fingers */}
+                    <circle cx="18" cy="57" r="5" fill="url(#faceGrad)" />
+                    {/* Waving Fingers */}
+                    <path d="M14 55 C12 51, 15 48, 17 52" stroke="#fed7aa" strokeWidth="2.5" strokeLinecap="round" />
+                    <path d="M17 53 C16 48, 19 46, 21 50" stroke="#fed7aa" strokeWidth="2.5" strokeLinecap="round" />
+                    <path d="M20 54 C20 49, 23 48, 24 52" stroke="#fed7aa" strokeWidth="2.5" strokeLinecap="round" />
+                    <path d="M14 58 C11 58, 11 61, 14 61" stroke="#fed7aa" strokeWidth="2.5" strokeLinecap="round" />
                   </g>
                 </svg>
               </div>
@@ -630,7 +784,7 @@ const Home = () => {
       </div>
 
       {/* Container for main content */}
-      <div className="container py-3 mb-5 pb-5">
+      <div className="container py-2 mb-5 pb-5" style={{ paddingBottom: '110px' }}>
         
         {/* Class Boxes Grid: Yesterday's, Today's & Upcoming Classes in Attractive Square Boxes */}
         <div className="mb-5">
@@ -690,9 +844,8 @@ const Home = () => {
                   </div>
 
                   <button 
-                    className="btn btn-outline-dark btn-sm rounded-pill w-100 fw-semibold d-flex align-items-center justify-content-center gap-1.5 py-2 mt-2 shadow-sm"
+                    className="btn class-box-btn-watch btn-sm rounded-pill w-100 fw-semibold d-flex align-items-center justify-content-center gap-1.5 py-2 mt-2 shadow-sm"
                     onClick={() => handleOpenClass(yesterdayClass)}
-                    style={{ borderColor: 'var(--card-border)' }}
                   >
                     <i className="bi bi-play-fill fs-6 text-emerald"></i>
                     <span>Watch Recording</span>
