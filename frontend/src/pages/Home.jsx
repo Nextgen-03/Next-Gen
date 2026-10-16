@@ -576,12 +576,27 @@ const Home = () => {
           overflow: hidden;
         }
 
-        @keyframes waveHand {
+        @keyframes robotWave {
           0%, 100% { transform: rotate(0deg); }
-          20% { transform: rotate(-16deg); }
-          40% { transform: rotate(14deg); }
-          60% { transform: rotate(-12deg); }
+          20% { transform: rotate(-18deg); }
+          40% { transform: rotate(12deg); }
+          60% { transform: rotate(-14deg); }
           80% { transform: rotate(8deg); }
+        }
+
+        @keyframes botFloat {
+          0%, 100% { transform: translateY(0); }
+          50% { transform: translateY(-7px); }
+        }
+
+        @keyframes eyeBlink {
+          0%, 90%, 100% { opacity: 1; transform: scaleY(1); }
+          95% { opacity: 0.15; transform: scaleY(0.1); }
+        }
+
+        @keyframes antennaPulse {
+          0%, 100% { transform: scale(1); opacity: 0.7; }
+          50% { transform: scale(1.6); opacity: 0; }
         }
 
         @keyframes floatBadge1 {
@@ -594,9 +609,23 @@ const Home = () => {
           50% { transform: translateY(-8px) rotate(-4deg); }
         }
 
-        .avatar-waving-arm {
-          transform-origin: 26px 74px;
-          animation: waveHand 2.2s ease-in-out infinite;
+        .robot-waving-arm {
+          transform-origin: 32px 100px;
+          animation: robotWave 2.4s ease-in-out infinite;
+        }
+
+        .bot-floating-container {
+          animation: botFloat 3.8s ease-in-out infinite;
+        }
+
+        .bot-eye {
+          transform-origin: 70px 58px;
+          animation: eyeBlink 4s ease-in-out infinite;
+        }
+
+        .antenna-pulse {
+          transform-origin: 70px 22px;
+          animation: antennaPulse 2s ease-out infinite;
         }
 
         .floating-tech-badge-1 {
@@ -648,7 +677,7 @@ const Home = () => {
                 <span>AI-Powered Learning Workspace</span>
               </div>
 
-              <h1 className="display-5 fw-extrabold mb-2 text-dark" style={{ fontWeight: 800 }}>
+              <h1 className="display-5 fw-extrabold mb-2" style={{ fontWeight: 800, color: 'var(--text-primary)' }}>
                 Welcome Back, {user ? user.name : 'NextGenian'}! 👋
               </h1>
               <p className="lead text-secondary mb-0" style={{ fontSize: '1.05rem', maxWidth: '580px', fontWeight: 500, lineHeight: 1.6 }}>
@@ -657,23 +686,26 @@ const Home = () => {
             </div>
             
             <div className="col-md-4 d-flex justify-content-center">
-              {/* Modern Tech Developer Mascot with Ambient Backdrop */}
-              <div className="position-relative d-flex align-items-center justify-content-center" style={{ width: '180px', height: '170px' }}>
+              {/* NextGen AI Cyber Bot Mascot */}
+              <div className="position-relative d-flex align-items-center justify-content-center bot-floating-container" style={{ width: '190px', height: '175px' }}>
                 {/* Ambient Soft Glow that blends seamlessly in dark & light mode */}
-                <div className="position-absolute rounded-circle" style={{
-                  width: '210px',
-                  height: '210px',
-                  background: 'radial-gradient(circle, rgba(250, 204, 21, 0.18) 0%, rgba(250, 204, 21, 0.04) 50%, transparent 75%)',
-                  filter: 'blur(20px)',
-                  zIndex: 0
-                }} />
+                <div 
+                  className="position-absolute rounded-circle" 
+                  style={{
+                    width: '220px',
+                    height: '220px',
+                    background: 'radial-gradient(circle, rgba(250, 204, 21, 0.2) 0%, rgba(250, 204, 21, 0.04) 50%, transparent 75%)',
+                    filter: 'blur(22px)',
+                    zIndex: 0
+                  }} 
+                />
 
                 {/* Floating Tech Badges */}
-                <div className="position-absolute floating-tech-badge-1" style={{ top: '6px', left: '-10px', zIndex: 3 }}>
+                <div className="position-absolute floating-tech-badge-1" style={{ top: '6px', left: '-12px', zIndex: 3 }}>
                   <span className="badge rounded-pill shadow-sm" style={{ 
                     background: 'rgba(250, 204, 21, 0.18)', 
                     color: '#facc15', 
-                    border: '1px solid rgba(250, 204, 21, 0.4)',
+                    border: '1px solid rgba(250, 204, 21, 0.45)',
                     backdropFilter: 'blur(6px)',
                     fontSize: '11px',
                     fontWeight: 700
@@ -686,7 +718,7 @@ const Home = () => {
                   <span className="badge rounded-pill shadow-sm" style={{ 
                     background: 'rgba(16, 185, 129, 0.18)', 
                     color: '#10b981', 
-                    border: '1px solid rgba(16, 185, 129, 0.4)',
+                    border: '1px solid rgba(16, 185, 129, 0.45)',
                     backdropFilter: 'blur(6px)',
                     fontSize: '11px',
                     fontWeight: 700
@@ -695,86 +727,99 @@ const Home = () => {
                   </span>
                 </div>
 
-                {/* SVG Character */}
-                <svg width="155" height="155" viewBox="0 0 130 130" style={{ position: 'relative', zIndex: 2 }}>
+                {/* Cyber Bot SVG */}
+                <svg width="160" height="160" viewBox="0 0 140 140" style={{ position: 'relative', zIndex: 2 }}>
                   <defs>
-                    <linearGradient id="hoodieGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <linearGradient id="botGoldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                      <stop offset="0%" stopColor="#fde047" />
+                      <stop offset="50%" stopColor="#eab308" />
+                      <stop offset="100%" stopColor="#ca8a04" />
+                    </linearGradient>
+                    <linearGradient id="botCyanGlow" x1="0%" y1="0%" x2="100%" y2="100%">
+                      <stop offset="0%" stopColor="#38bdf8" />
+                      <stop offset="100%" stopColor="#0284c7" />
+                    </linearGradient>
+                    <linearGradient id="botChromeGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                      <stop offset="0%" stopColor="#ffffff" />
+                      <stop offset="55%" stopColor="#f1f5f9" />
+                      <stop offset="100%" stopColor="#cbd5e1" />
+                    </linearGradient>
+                    <linearGradient id="botVisorGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                      <stop offset="0%" stopColor="#18181b" />
+                      <stop offset="100%" stopColor="#09090b" />
+                    </linearGradient>
+                    <linearGradient id="botHoodieGrad" x1="0%" y1="0%" x2="100%" y2="100%">
                       <stop offset="0%" stopColor="#1e293b" />
                       <stop offset="100%" stopColor="#0f172a" />
                     </linearGradient>
-                    <linearGradient id="hairGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                      <stop offset="0%" stopColor="#334155" />
-                      <stop offset="100%" stopColor="#0f172a" />
+                    <linearGradient id="botJointGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                      <stop offset="0%" stopColor="#64748b" />
+                      <stop offset="100%" stopColor="#334155" />
                     </linearGradient>
-                    <linearGradient id="goldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                      <stop offset="0%" stopColor="#fde047" />
-                      <stop offset="100%" stopColor="#eab308" />
-                    </linearGradient>
-                    <radialGradient id="faceGrad" cx="50%" cy="50%" r="50%">
-                      <stop offset="0%" stopColor="#ffedd5" />
-                      <stop offset="100%" stopColor="#fed7aa" />
-                    </radialGradient>
                   </defs>
 
-                  {/* Tech Aura Ring behind head */}
-                  <circle cx="65" cy="58" r="48" fill="url(#goldGrad)" opacity="0.12" />
-                  <circle cx="65" cy="58" r="44" fill="none" stroke="url(#goldGrad)" strokeWidth="1.2" strokeDasharray="4 3" opacity="0.4" />
+                  {/* Tech Aura Ring behind bot */}
+                  <circle cx="70" cy="70" r="56" fill="url(#botGoldGrad)" opacity="0.1" />
+                  <circle cx="70" cy="70" r="52" fill="none" stroke="url(#botGoldGrad)" strokeWidth="1.2" strokeDasharray="4 3" opacity="0.35" />
 
-                  {/* Hoodie Body (Dark obsidian jacket with gold zipper & accents in both modes) */}
-                  <path d="M30 114 C30 92, 44 88, 65 88 C86 88, 100 92, 100 114 Z" fill="url(#hoodieGrad)" stroke="#334155" strokeWidth="1.5" />
+                  {/* Body / Dark Obsidian Tech Hoodie */}
+                  <path d="M36 126 C36 102, 50 96, 70 96 C90 96, 104 102, 104 126 Z" fill="url(#botHoodieGrad)" stroke="#334155" strokeWidth="1.5" />
                   
-                  {/* Hoodie Collar & Gold Zipper */}
-                  <path d="M52 88 L65 106 L78 88" fill="none" stroke="#475569" strokeWidth="2" />
-                  <line x1="65" y1="106" x2="65" y2="114" stroke="url(#goldGrad)" strokeWidth="2.5" strokeLinecap="round" />
+                  {/* Collar V-neck & Gold Zipper */}
+                  <path d="M57 96 L70 114 L83 96" fill="none" stroke="#475569" strokeWidth="2" />
+                  <line x1="70" y1="114" x2="70" y2="126" stroke="url(#botGoldGrad)" strokeWidth="2.5" strokeLinecap="round" />
                   
-                  {/* NextGen Brand Badge on Hoodie */}
-                  <circle cx="78" cy="99" r="4" fill="url(#goldGrad)" />
-                  <path d="M76 100 L78 97 L80 100" stroke="#0f172a" strokeWidth="1" fill="none" strokeLinecap="round" />
+                  {/* NextGen Brand Chevron Badge on Chest */}
+                  <circle cx="84" cy="108" r="4.5" fill="url(#botGoldGrad)" />
+                  <path d="M82 109 L84 106 L86 109" stroke="#0f172a" strokeWidth="1.2" fill="none" strokeLinecap="round" />
 
-                  {/* Neck */}
-                  <path d="M56 80 L56 90 C56 93, 74 93, 74 90 L74 80 Z" fill="#fbcfe8" />
+                  {/* Neck Joint */}
+                  <rect x="62" y="88" width="16" height="10" rx="3" fill="url(#botJointGrad)" stroke="#1e293b" strokeWidth="1" />
+                  <line x1="62" y1="93" x2="78" y2="93" stroke="url(#botGoldGrad)" strokeWidth="1.5" />
 
-                  {/* Head / Face */}
-                  <circle cx="65" cy="56" r="23" fill="url(#faceGrad)" stroke="#fed7aa" strokeWidth="1" />
+                  {/* Antenna */}
+                  <line x1="70" y1="36" x2="70" y2="24" stroke="url(#botJointGrad)" strokeWidth="2.5" strokeLinecap="round" />
+                  <circle cx="70" cy="22" r="3.5" fill="url(#botGoldGrad)" />
+                  <circle cx="70" cy="22" r="7" fill="none" stroke="url(#botGoldGrad)" strokeWidth="1" opacity="0.6" className="antenna-pulse" />
 
-                  {/* Rosy Cheeks */}
-                  <circle cx="51" cy="62" r="3.5" fill="#fca5a5" opacity="0.6" />
-                  <circle cx="79" cy="62" r="3.5" fill="#fca5a5" opacity="0.6" />
+                  {/* Head / Capsule Shape */}
+                  <rect x="40" y="36" width="60" height="52" rx="26" fill="url(#botChromeGrad)" stroke="#94a3b8" strokeWidth="1.5" />
 
-                  {/* Eyes (Friendly dark expressive eyes with catchlights) */}
-                  <circle cx="54" cy="54" r="3" fill="#0f172a" />
-                  <circle cx="55" cy="53" r="1" fill="#ffffff" />
-                  <circle cx="76" cy="54" r="3" fill="#0f172a" />
-                  <circle cx="77" cy="53" r="1" fill="#ffffff" />
+                  {/* Side Ear Sensors / Audio Pods */}
+                  <rect x="34" y="52" width="8" height="20" rx="4" fill="url(#botJointGrad)" stroke="#1e293b" strokeWidth="1" />
+                  <rect x="35" y="56" width="3" height="12" rx="1.5" fill="url(#botCyanGlow)" />
+                  <rect x="98" y="52" width="8" height="20" rx="4" fill="url(#botJointGrad)" stroke="#1e293b" strokeWidth="1" />
+                  <rect x="102" y="56" width="3" height="12" rx="1.5" fill="url(#botCyanGlow)" />
 
-                  {/* Smile */}
-                  <path d="M60 63 Q65 68, 70 63" fill="none" stroke="#0f172a" strokeWidth="2" strokeLinecap="round" />
+                  {/* Visor Screen */}
+                  <rect x="46" y="44" width="48" height="34" rx="17" fill="url(#botVisorGrad)" stroke="#334155" strokeWidth="1" />
+                  {/* Visor Glass Reflection */}
+                  <path d="M52 48 Q70 42, 88 48 Q70 45, 52 48 Z" fill="#ffffff" opacity="0.25" />
 
-                  {/* Stylish Gold NextGen Glasses */}
-                  <circle cx="54" cy="54" r="8.5" fill="none" stroke="url(#goldGrad)" strokeWidth="2" />
-                  <circle cx="76" cy="54" r="8.5" fill="none" stroke="url(#goldGrad)" strokeWidth="2" />
-                  <line x1="62.5" y1="54" x2="67.5" y2="54" stroke="url(#goldGrad)" strokeWidth="2" />
-                  <line x1="45.5" y1="53" x2="42" y2="52" stroke="url(#goldGrad)" strokeWidth="1.5" />
-                  <line x1="84.5" y1="53" x2="88" y2="52" stroke="url(#goldGrad)" strokeWidth="1.5" />
+                  {/* Expressive Digital Cyan LED Eyes */}
+                  <path d="M56 60 Q62 53, 68 60" fill="none" stroke="url(#botCyanGlow)" strokeWidth="2.8" strokeLinecap="round" className="bot-eye" />
+                  <path d="M72 60 Q78 53, 84 60" fill="none" stroke="url(#botCyanGlow)" strokeWidth="2.8" strokeLinecap="round" className="bot-eye" />
+                  {/* Digital Smile */}
+                  <path d="M66 68 Q70 71, 74 68" fill="none" stroke="url(#botCyanGlow)" strokeWidth="1.5" strokeLinecap="round" opacity="0.8" />
 
-                  {/* Sleek Hair (Styled modern cut with gold streak) */}
-                  <path d="M42 48 C40 32, 54 28, 65 28 C78 28, 90 33, 88 48 C85 36, 75 33, 65 33 C55 33, 44 38, 42 48 Z" fill="url(#hairGrad)" />
-                  <path d="M42 46 C44 39, 50 36, 56 36 C52 40, 48 44, 46 48 Z" fill="url(#goldGrad)" opacity="0.9" />
-
-                  {/* Left Waving Arm (Cuff + Hand with realistic keyframe wave) */}
-                  <g className="avatar-waving-arm">
-                    <path d="M26 82 C22 74, 30 70, 34 76 Z" fill="url(#hoodieGrad)" />
-                    {/* Gold Sleeve Cuff */}
-                    <path d="M20 66 L25 68 L23 71 L18 69 Z" fill="url(#goldGrad)" />
-                    {/* Arm */}
-                    <path d="M30 76 L20 63 C18 60, 24 57, 26 60 L33 73 Z" fill="url(#faceGrad)" />
-                    {/* Hand Palm & Fingers */}
-                    <circle cx="18" cy="57" r="5" fill="url(#faceGrad)" />
-                    {/* Waving Fingers */}
-                    <path d="M14 55 C12 51, 15 48, 17 52" stroke="#fed7aa" strokeWidth="2.5" strokeLinecap="round" />
-                    <path d="M17 53 C16 48, 19 46, 21 50" stroke="#fed7aa" strokeWidth="2.5" strokeLinecap="round" />
-                    <path d="M20 54 C20 49, 23 48, 24 52" stroke="#fed7aa" strokeWidth="2.5" strokeLinecap="round" />
-                    <path d="M14 58 C11 58, 11 61, 14 61" stroke="#fed7aa" strokeWidth="2.5" strokeLinecap="round" />
+                  {/* Articulated Waving Arm */}
+                  <g className="robot-waving-arm">
+                    {/* Shoulder */}
+                    <circle cx="32" cy="100" r="5" fill="url(#botJointGrad)" />
+                    {/* Upper Arm */}
+                    <path d="M32 100 L22 84" stroke="url(#botHoodieGrad)" strokeWidth="8" strokeLinecap="round" />
+                    {/* Elbow Joint */}
+                    <circle cx="22" cy="84" r="4.5" fill="url(#botJointGrad)" />
+                    {/* Forearm Cuff (Gold) */}
+                    <line x1="18" y1="74" x2="24" y2="72" stroke="url(#botGoldGrad)" strokeWidth="2" strokeLinecap="round" />
+                    {/* Forearm */}
+                    <path d="M22 84 L17 64" stroke="url(#botChromeGrad)" strokeWidth="7" strokeLinecap="round" />
+                    {/* Robotic Hand */}
+                    <circle cx="16" cy="58" r="4.5" fill="url(#botChromeGrad)" stroke="#94a3b8" strokeWidth="0.8" />
+                    {/* Rounded Digits Waving */}
+                    <path d="M12 55 C10 50, 13 47, 15 51" stroke="url(#botCyanGlow)" strokeWidth="2" strokeLinecap="round" />
+                    <path d="M15 53 C14 47, 18 45, 19 49" stroke="url(#botCyanGlow)" strokeWidth="2" strokeLinecap="round" />
+                    <path d="M18 54 C18 48, 22 47, 22 51" stroke="url(#botCyanGlow)" strokeWidth="2" strokeLinecap="round" />
                   </g>
                 </svg>
               </div>
@@ -1034,7 +1079,7 @@ const Home = () => {
           
           <div className="row g-4">
             {courses.length === 0 ? (
-              <div className="text-center py-5 w-100">
+              <div className="text-center py-5 w-100" style={{ minHeight: '240px', paddingBottom: '90px' }}>
                 <div className="spinner-border text-primary mb-3" role="status"></div>
                 <p className="text-muted small">Loading learning tracks...</p>
               </div>

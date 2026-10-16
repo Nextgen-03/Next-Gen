@@ -1718,6 +1718,51 @@ app.get('/api/auth/profile', verifyToken, async (req, res) => {
   }
 });
 
+// Update Profile (name, email, password)
+app.put('/api/auth/profile', verifyToken, async (req, res) => {
+  try {
+    const { name, email, newPassword } = req.body;
+    const userId = req.user.id;
+
+    if (!name || !name.trim()) {
+      return res.status(400).json({ message: "Name is required" });
+    }
+    if (!email || !email.trim()) {
+      return res.status(400).json({ message: "Email is required" });
+    }
+
+    // Check if email is already taken by another user
+    const checkEmail = await pool.query("SELECT id FROM users WHERE email = $1 AND id != $2", [email.trim().toLowerCase(), userId]);
+    if (checkEmail.rows.length > 0) {
+      return res.status(400).json({ message: "Email is already taken by another account" });
+    }
+
+    let updatedUser;
+    if (newPassword && newPassword.trim().length > 0) {
+      if (newPassword.trim().length < 6) {
+        return res.status(400).json({ message: "New password must be at least 6 characters" });
+      }
+      const hashedPassword = await bcrypt.hash(newPassword.trim(), 10);
+      const result = await pool.query(
+        "UPDATE users SET name = $1, email = $2, password = $3 WHERE id = $4 RETURNING id, name, email, role, rank, course_id, fee_status, is_paused, created_at",
+        [name.trim(), email.trim().toLowerCase(), hashedPassword, userId]
+      );
+      updatedUser = result.rows[0];
+    } else {
+      const result = await pool.query(
+        "UPDATE users SET name = $1, email = $2 WHERE id = $3 RETURNING id, name, email, role, rank, course_id, fee_status, is_paused, created_at",
+        [name.trim(), email.trim().toLowerCase(), userId]
+      );
+      updatedUser = result.rows[0];
+    }
+
+    res.json({ message: "Profile updated successfully!", user: updatedUser });
+  } catch (error) {
+    console.error("Profile update error:", error);
+    res.status(500).json({ message: "Internal server error" });
+  }
+});
+
 // ----------------- COURSE ROUTES -----------------
 
 // Fetch All Courses

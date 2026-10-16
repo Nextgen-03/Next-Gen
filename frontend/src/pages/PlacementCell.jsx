@@ -330,7 +330,7 @@ const PlacementCell = () => {
   };
 
   return (
-    <div className="container py-5 mt-4">
+    <div className="container py-5 mt-4" style={{ paddingBottom: '120px' }}>
       <div className="placement-container">
         
         {/* Header Block with Yellow theme banner */}

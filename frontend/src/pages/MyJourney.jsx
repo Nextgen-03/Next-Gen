@@ -466,9 +466,6 @@ const MyJourney = () => {
                         <h5 className="fw-bold mb-0 fs-5" style={{ color: cycleGroup.accentColor }}>
                           {cycleGroup.goalTitle}
                         </h5>
-                        <span className="text-secondary small fw-medium" style={{ fontSize: '0.86rem' }}>
-                          {cycleGroup.datesText}
-                        </span>
                       </div>
                       {/* Top right horizontal accent bar matching screenshot */}
                       <div 
