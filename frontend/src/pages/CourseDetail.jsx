@@ -401,14 +401,15 @@ const CourseDetail = () => {
   const { activeMod: currentModule, activeTopics: currentModuleTopics, activeItem: selectedItem } = resolveActiveContent();
   const lessonDetails = getLessonContent(selectedItem);
 
-  // Sub-modules / Headings accordion expansion state in sidebar
+  // Sub-modules / Headings accordion expansion state in sidebar (one at a time)
   const [expandedSubModules, setExpandedSubModules] = useState({});
 
   const toggleSubModule = (subId) => {
-    setExpandedSubModules(prev => ({
-      ...prev,
-      [subId]: !prev[subId]
-    }));
+    setExpandedSubModules(prev => {
+      const isCurrentlyOpen = !!prev[subId];
+      // Accordion behavior: only one expands at a time
+      return isCurrentlyOpen ? {} : { [subId]: true };
+    });
   };
 
   const getSubModuleDurationText = (topics) => {
@@ -435,7 +436,7 @@ const CourseDetail = () => {
     return `${totalMins} mins`;
   };
 
-  // Auto-expand the sub-module containing the active selectedItem
+  // Auto-expand the sub-module containing the active selectedItem (one at a time)
   useEffect(() => {
     if (!currentModule || !selectedItem) return;
     const subMods = currentModule.sub_modules && currentModule.sub_modules.length > 0 
@@ -445,10 +446,7 @@ const CourseDetail = () => {
     for (const sub of subMods) {
       const topics = getUnifiedTopics(sub);
       if (topics.some(t => isTopicMatch(t, selectedItem.id))) {
-        setExpandedSubModules(prev => ({
-          ...prev,
-          [sub.id]: true
-        }));
+        setExpandedSubModules({ [sub.id]: true });
         break;
       }
     }
@@ -1799,89 +1797,106 @@ def __run_custom(code_str, stdin_val):
                           </div>
                         </div>
 
-                        <i className={`bi ${isExpanded ? 'bi-chevron-down text-dark' : 'bi-chevron-right text-secondary'} fs-6 flex-shrink-0 transition-all`}></i>
+                        <i 
+                          className="bi bi-chevron-down fs-6 flex-shrink-0"
+                          style={{
+                            color: isExpanded ? '#0f172a' : '#94a3b8',
+                            transform: isExpanded ? 'rotate(0deg)' : 'rotate(-90deg)',
+                            transition: 'transform 0.3s cubic-bezier(0.4, 0, 0.2, 1), color 0.2s ease'
+                          }}
+                        ></i>
                       </div>
 
-                      {/* Timeline Sessions when Expanded */}
-                      {isExpanded && (
-                        <div className="submodule-timeline-container px-2 py-2.5 position-relative" style={{ backgroundColor: '#0c162b' }}>
-                          <div className="sidebar-timeline-line"></div>
-                          <div className="d-flex flex-column gap-1 position-relative" style={{ zIndex: 2 }}>
-                            {subTopics.map((topic, index) => {
-                              const isActive = selectedItem && isTopicMatch(selectedItem, topic.id);
-                              const completed = isTopicCompleted(topic);
-                              const isItemLocked = currentModule?.is_locked || subMod.is_locked;
+                      {/* Timeline Sessions with Smooth CSS Grid Transition */}
+                      <div 
+                        className="submodule-accordion-wrapper"
+                        style={{
+                          display: 'grid',
+                          gridTemplateRows: isExpanded ? '1fr' : '0fr',
+                          transition: 'grid-template-rows 0.35s cubic-bezier(0.4, 0, 0.2, 1)',
+                          overflow: 'hidden'
+                        }}
+                      >
+                        <div style={{ minHeight: 0 }}>
+                          <div className="submodule-timeline-container px-2 py-2.5 position-relative" style={{ backgroundColor: '#0c162b' }}>
+                            <div className="sidebar-timeline-line"></div>
+                            <div className="d-flex flex-column gap-1 position-relative" style={{ zIndex: 2 }}>
+                              {subTopics.map((topic, index) => {
+                                const isActive = selectedItem && isTopicMatch(selectedItem, topic.id);
+                                const completed = isTopicCompleted(topic);
+                                const isItemLocked = currentModule?.is_locked || subMod.is_locked;
 
-                              // Duration formatting: e.g. "25 mins"
-                              const rawDuration = topic.duration ? String(topic.duration).replace(/mins?/i, '').trim() : '';
-                              const displayDuration = rawDuration ? `${rawDuration} mins` : (
-                                topic.topicType === 'live' || topic.type === 'video' ? '45 mins' :
-                                topic.topicType === 'material' ? '10 mins' :
-                                topic.topicType === 'assessment' ? '20 mins' : '10 mins'
-                              );
+                                // Duration formatting: e.g. "25 mins"
+                                const rawDuration = topic.duration ? String(topic.duration).replace(/mins?/i, '').trim() : '';
+                                const displayDuration = rawDuration ? `${rawDuration} mins` : (
+                                  topic.topicType === 'live' || topic.type === 'video' ? '45 mins' :
+                                  topic.topicType === 'material' ? '10 mins' :
+                                  topic.topicType === 'assessment' ? '20 mins' : '10 mins'
+                                );
 
-                              return (
-                                <div 
-                                  key={topic.id || index}
-                                  className={`player-sidebar-item d-flex align-items-center justify-content-between ${isActive ? 'active' : ''}`}
-                                  onClick={() => {
-                                    if (isItemLocked) {
-                                      alert("This module is currently locked by the instructor.");
-                                      return;
-                                    }
-                                    navigate(`/course-detail/${courseId}/${moduleId}/${topic.id}`);
-                                    setIsSidebarOpen(false);
-                                  }}
-                                  style={{
-                                    cursor: isItemLocked ? 'not-allowed' : 'pointer',
-                                    opacity: isItemLocked ? 0.65 : 1
-                                  }}
-                                >
-                                  <div className="d-flex align-items-center gap-3 text-truncate">
-                                    {/* Timeline Node Check Indicator */}
-                                    <div className="flex-shrink-0 d-flex align-items-center justify-content-center" style={{ width: '18px', height: '18px', zIndex: 3 }}>
-                                      {completed ? (
-                                        <i className="bi bi-check-circle-fill text-success" style={{ fontSize: '16px', lineHeight: '1' }}></i>
-                                      ) : isActive ? (
-                                        <div className="rounded-circle d-flex align-items-center justify-content-center" style={{ width: '14px', height: '14px', backgroundColor: '#facc15', boxShadow: '0 0 0 2px rgba(250, 204, 21, 0.4)' }}>
-                                          <div className="rounded-circle" style={{ width: '5px', height: '5px', backgroundColor: '#0f172a' }}></div>
+                                return (
+                                  <div 
+                                    key={topic.id || index}
+                                    className={`player-sidebar-item d-flex align-items-center justify-content-between ${isActive ? 'active' : ''}`}
+                                    onClick={() => {
+                                      if (isItemLocked) {
+                                        alert("This module is currently locked by the instructor.");
+                                        return;
+                                      }
+                                      navigate(`/course-detail/${courseId}/${moduleId}/${topic.id}`);
+                                      setIsSidebarOpen(false);
+                                    }}
+                                    style={{
+                                      cursor: isItemLocked ? 'not-allowed' : 'pointer',
+                                      opacity: isItemLocked ? 0.65 : 1
+                                    }}
+                                  >
+                                    <div className="d-flex align-items-center gap-3 text-truncate">
+                                      {/* Timeline Node Check Indicator */}
+                                      <div className="flex-shrink-0 d-flex align-items-center justify-content-center" style={{ width: '18px', height: '18px', zIndex: 3 }}>
+                                        {completed ? (
+                                          <i className="bi bi-check-circle-fill text-success" style={{ fontSize: '16px', lineHeight: '1' }}></i>
+                                        ) : isActive ? (
+                                          <div className="rounded-circle d-flex align-items-center justify-content-center" style={{ width: '14px', height: '14px', backgroundColor: '#facc15', boxShadow: '0 0 0 2px rgba(250, 204, 21, 0.4)' }}>
+                                            <div className="rounded-circle" style={{ width: '5px', height: '5px', backgroundColor: '#0f172a' }}></div>
+                                          </div>
+                                        ) : (
+                                          <div className="rounded-circle" style={{ width: '10px', height: '10px', border: '2px solid #334155', backgroundColor: '#0f1a30' }}></div>
+                                        )}
+                                      </div>
+
+                                      <div className="text-truncate">
+                                        <div className={`topic-item-title text-truncate ${isActive ? 'text-white fw-bold' : 'fw-medium'}`} style={{ fontSize: '0.85rem', color: isActive ? '#ffffff' : '#cbd5e1' }}>
+                                          {topic.title}
                                         </div>
+                                        <div className="d-flex align-items-center gap-1.5" style={{ fontSize: '0.72rem', color: '#64748b' }}>
+                                          <i className="bi bi-clock opacity-75" style={{ fontSize: '0.7rem' }}></i>
+                                          <span>{displayDuration}</span>
+                                        </div>
+                                      </div>
+                                    </div>
+
+                                    {/* Right Side Type Icon */}
+                                    <div className="flex-shrink-0 ms-2 topic-type-icon" style={{ color: isActive ? '#ffffff' : '#64748b' }}>
+                                      {topic.topicType === 'live' || topic.type === 'video' ? (
+                                        <i className="bi bi-camera-video fs-6"></i>
+                                      ) : topic.topicType === 'material' ? (
+                                        <i className="bi bi-book fs-6"></i>
+                                      ) : topic.topicType === 'assessment' ? (
+                                        <i className="bi bi-pencil-square fs-6"></i>
+                                      ) : topic.topicType === 'coding_practice' ? (
+                                        <i className="bi bi-pencil-square fs-6"></i>
                                       ) : (
-                                        <div className="rounded-circle" style={{ width: '10px', height: '10px', border: '2px solid #334155', backgroundColor: '#0f1a30' }}></div>
+                                        <i className="bi bi-play-circle fs-6"></i>
                                       )}
                                     </div>
-
-                                    <div className="text-truncate">
-                                      <div className={`topic-item-title text-truncate ${isActive ? 'text-white fw-bold' : 'fw-medium'}`} style={{ fontSize: '0.85rem', color: isActive ? '#ffffff' : '#cbd5e1' }}>
-                                        {topic.title}
-                                      </div>
-                                      <div className="d-flex align-items-center gap-1.5" style={{ fontSize: '0.72rem', color: '#64748b' }}>
-                                        <i className="bi bi-clock opacity-75" style={{ fontSize: '0.7rem' }}></i>
-                                        <span>{displayDuration}</span>
-                                      </div>
-                                    </div>
                                   </div>
-
-                                  {/* Right Side Type Icon */}
-                                  <div className="flex-shrink-0 ms-2 topic-type-icon" style={{ color: isActive ? '#ffffff' : '#64748b' }}>
-                                    {topic.topicType === 'live' || topic.type === 'video' ? (
-                                      <i className="bi bi-camera-video fs-6"></i>
-                                    ) : topic.topicType === 'material' ? (
-                                      <i className="bi bi-book fs-6"></i>
-                                    ) : topic.topicType === 'assessment' ? (
-                                      <i className="bi bi-pencil-square fs-6"></i>
-                                    ) : topic.topicType === 'coding_practice' ? (
-                                      <i className="bi bi-pencil-square fs-6"></i>
-                                    ) : (
-                                      <i className="bi bi-play-circle fs-6"></i>
-                                    )}
-                                  </div>
-                                </div>
-                              );
-                            })}
+                                );
+                              })}
+                            </div>
                           </div>
                         </div>
-                      )}
+                      </div>
                     </div>
                   );
                 })}

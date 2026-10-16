@@ -536,24 +536,31 @@ const Playground = () => {
   
   const consoleLogsEndRef = useRef(null);
 
-  // Sync Monaco Editor theme dynamically with CSS variables theme (vs-dark / light)
+  // Sync Monaco Editor theme dynamically with CSS variables theme (vs-dark / vs)
   const [editorTheme, setEditorTheme] = useState(() => {
-    const cur = document.documentElement.getAttribute('data-theme') || 'light';
-    return cur === 'dark' ? 'vs-dark' : 'light';
+    const cur = document.documentElement.getAttribute('data-theme') || localStorage.getItem('theme') || 'light';
+    return cur === 'dark' ? 'vs-dark' : 'vs';
   });
 
   useEffect(() => {
-    const observer = new MutationObserver(() => {
-      const cur = document.documentElement.getAttribute('data-theme') || 'light';
-      setEditorTheme(cur === 'dark' ? 'vs-dark' : 'light');
-    });
+    const syncEditorTheme = () => {
+      const cur = document.documentElement.getAttribute('data-theme') || localStorage.getItem('theme') || 'light';
+      setEditorTheme(cur === 'dark' ? 'vs-dark' : 'vs');
+    };
 
+    const observer = new MutationObserver(syncEditorTheme);
     observer.observe(document.documentElement, {
       attributes: true,
       attributeFilter: ['data-theme']
     });
 
-    return () => observer.disconnect();
+    window.addEventListener('storage', syncEditorTheme);
+    syncEditorTheme();
+
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('storage', syncEditorTheme);
+    };
   }, []);
 
   // Parse shareable code parameter on mount or load default
@@ -1018,33 +1025,33 @@ const Playground = () => {
               </div>
 
               <div className="card-body p-3.5 overflow-auto flex-grow-1" style={{ maxHeight: '720px' }}>
-                <h5 className="fw-bold mb-3 text-dark d-flex align-items-center gap-2" style={{ fontSize: '1.05rem' }}>
+                <h5 className="fw-bold mb-3 d-flex align-items-center gap-2" style={{ fontSize: '1.05rem', color: 'var(--text-primary)' }}>
                   <i className="bi bi-patch-question-fill text-primary"></i> {activeQuestion.title}
                 </h5>
 
                 {activeQuestion.module_title && (
                   <div className="mb-3">
-                    <span className="badge bg-secondary bg-opacity-15 text-secondary font-monospace" style={{ fontSize: '0.74rem' }}>
+                    <span className="badge font-monospace px-2.5 py-1 rounded-pill" style={{ fontSize: '0.74rem', backgroundColor: 'rgba(234, 179, 8, 0.14)', color: 'var(--bs-warning-text-emphasis, #d97706)', border: '1px solid rgba(234, 179, 8, 0.3)' }}>
                       Topic: {activeQuestion.module_title}
                     </span>
                   </div>
                 )}
 
                 <div 
-                  className="problem-description-content text-secondary small mb-3"
-                  style={{ lineHeight: '1.6', fontSize: '0.86rem' }}
+                  className="problem-description-content small mb-3"
+                  style={{ lineHeight: '1.6', fontSize: '0.86rem', color: 'var(--text-secondary)' }}
                   dangerouslySetInnerHTML={{ __html: activeQuestion.description }}
                 />
 
                 {activeQuestion.reference_image && (
-                  <div className="mt-3 p-3 rounded-3 border bg-light shadow-xs">
+                  <div className="mt-3 p-3 rounded-3 border shadow-xs" style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--card-border)' }}>
                     <div className="d-flex justify-content-between align-items-center mb-2">
-                      <span className="fw-bold small text-dark d-flex align-items-center">
+                      <span className="fw-bold small d-flex align-items-center" style={{ color: 'var(--text-primary)' }}>
                         <i className="bi bi-image-fill text-primary me-1.5 fs-6"></i>Target Design Mockup
                       </span>
                       <span className="badge bg-primary-subtle text-primary fw-bold" style={{ fontSize: '9px' }}>Reference Design</span>
                     </div>
-                    <div className="text-center overflow-hidden rounded border bg-white p-2">
+                    <div className="text-center overflow-hidden rounded border p-2" style={{ backgroundColor: 'var(--bg-color)', borderColor: 'var(--card-border)' }}>
                       <a href={activeQuestion.reference_image} target="_blank" rel="noreferrer" title="Click to view full resolution mockup in new tab">
                         <img 
                           src={activeQuestion.reference_image} 
@@ -1059,24 +1066,24 @@ const Playground = () => {
 
                 {activeQuestion.input_format && (
                   <div className="mt-3">
-                    <strong className="text-dark small d-block mb-1 font-monospace" style={{ fontSize: '0.76rem' }}>Input Format:</strong>
-                    <div className="bg-light p-2 rounded border small text-secondary font-monospace" style={{ fontSize: '0.78rem' }}>
+                    <strong className="small d-block mb-1 font-monospace" style={{ fontSize: '0.76rem', color: 'var(--text-primary)' }}>Input Format:</strong>
+                    <div className="p-2 rounded border small font-monospace" style={{ backgroundColor: 'var(--bg-color)', borderColor: 'var(--card-border)', color: 'var(--text-secondary)', fontSize: '0.78rem' }}>
                       {activeQuestion.input_format}
                     </div>
                   </div>
                 )}
                 {activeQuestion.output_format && (
                   <div className="mt-3">
-                    <strong className="text-dark small d-block mb-1 font-monospace" style={{ fontSize: '0.76rem' }}>Output Format:</strong>
-                    <div className="bg-light p-2 rounded border small text-secondary font-monospace" style={{ fontSize: '0.78rem' }}>
+                    <strong className="small d-block mb-1 font-monospace" style={{ fontSize: '0.76rem', color: 'var(--text-primary)' }}>Output Format:</strong>
+                    <div className="p-2 rounded border small font-monospace" style={{ backgroundColor: 'var(--bg-color)', borderColor: 'var(--card-border)', color: 'var(--text-secondary)', fontSize: '0.78rem' }}>
                       {activeQuestion.output_format}
                     </div>
                   </div>
                 )}
                 {activeQuestion.constraints && (
                   <div className="mt-3">
-                    <strong className="text-dark small d-block mb-1 font-monospace" style={{ fontSize: '0.76rem' }}>Constraints:</strong>
-                    <div className="bg-light p-2 rounded border small text-secondary font-monospace" style={{ fontSize: '0.78rem' }}>
+                    <strong className="small d-block mb-1 font-monospace" style={{ fontSize: '0.76rem', color: 'var(--text-primary)' }}>Constraints:</strong>
+                    <div className="p-2 rounded border small font-monospace" style={{ backgroundColor: 'var(--bg-color)', borderColor: 'var(--card-border)', color: 'var(--text-secondary)', fontSize: '0.78rem' }}>
                       {activeQuestion.constraints}
                     </div>
                   </div>
@@ -1086,26 +1093,26 @@ const Playground = () => {
                   const parsedExamples = typeof activeQuestion.examples === 'string' ? JSON.parse(activeQuestion.examples) : (activeQuestion.examples || []);
                   if (parsedExamples.length === 0) return null;
                   return (
-                    <div className="mt-4 border-top pt-3">
-                      <strong className="text-dark small d-block mb-2.5 font-monospace" style={{ fontSize: '0.8rem' }}>Example Cases:</strong>
+                    <div className="mt-4 border-top pt-3" style={{ borderColor: 'var(--card-border)' }}>
+                      <strong className="small d-block mb-2.5 font-monospace" style={{ fontSize: '0.8rem', color: 'var(--text-primary)' }}>Example Cases:</strong>
                       <div className="d-flex flex-column gap-3">
                         {parsedExamples.map((ex, exIdx) => (
-                          <div key={exIdx} className="bg-light p-3 rounded border small text-secondary">
+                          <div key={exIdx} className="p-3 rounded border small" style={{ backgroundColor: 'var(--bg-color)', borderColor: 'var(--card-border)', color: 'var(--text-secondary)' }}>
                             <div className="mb-2">
-                              <span className="fw-bold text-dark font-monospace" style={{ fontSize: '0.74rem' }}>Example {exIdx + 1}:</span>
+                              <span className="fw-bold font-monospace" style={{ fontSize: '0.74rem', color: 'var(--text-primary)' }}>Example {exIdx + 1}:</span>
                             </div>
-                            <div className="font-monospace text-dark" style={{ fontSize: '0.74rem', lineHeight: '1.6' }}>
+                            <div className="font-monospace" style={{ fontSize: '0.74rem', lineHeight: '1.6', color: 'var(--text-primary)' }}>
                               <div className="mb-2">
-                                <strong className="d-block text-secondary small mb-1">Input:</strong>
-                                <pre className="m-0 p-2 bg-white rounded border font-monospace text-dark" style={{ whiteSpace: 'pre-wrap', fontSize: '0.76rem' }}>{ex.input || '(empty)'}</pre>
+                                <strong className="d-block small mb-1" style={{ color: 'var(--text-muted)' }}>Input:</strong>
+                                <pre className="m-0 p-2 rounded border font-monospace" style={{ backgroundColor: 'var(--bg-card)', color: 'var(--text-primary)', borderColor: 'var(--card-border)', whiteSpace: 'pre-wrap', fontSize: '0.76rem' }}>{ex.input || '(empty)'}</pre>
                               </div>
                               <div className="mb-2">
-                                <strong className="d-block text-secondary small mb-1">Output:</strong>
-                                <pre className="m-0 p-2 bg-white rounded border font-monospace text-dark" style={{ whiteSpace: 'pre-wrap', fontSize: '0.76rem' }}>{ex.output}</pre>
+                                <strong className="d-block small mb-1" style={{ color: 'var(--text-muted)' }}>Output:</strong>
+                                <pre className="m-0 p-2 rounded border font-monospace" style={{ backgroundColor: 'var(--bg-card)', color: 'var(--text-primary)', borderColor: 'var(--card-border)', whiteSpace: 'pre-wrap', fontSize: '0.76rem' }}>{ex.output}</pre>
                               </div>
                               {ex.explanation && (
-                                <div className="mt-2 text-secondary">
-                                  <strong>Explanation:</strong> <span style={{ whiteSpace: 'pre-wrap' }}>{ex.explanation}</span>
+                                <div className="mt-2" style={{ color: 'var(--text-secondary)' }}>
+                                  <strong style={{ color: 'var(--text-primary)' }}>Explanation:</strong> <span style={{ whiteSpace: 'pre-wrap' }}>{ex.explanation}</span>
                                 </div>
                               )}
                             </div>
@@ -1261,7 +1268,7 @@ const Playground = () => {
               </div>
 
               {/* Test Results / Preview Section Below Editor */}
-              <div className="bg-light p-3 border-top" style={{ minHeight: '220px', maxHeight: '300px', overflowY: 'auto' }}>
+              <div className="p-3 border-top" style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--card-border)', minHeight: '180px', maxHeight: '250px', overflowY: 'auto' }}>
                 {submissionSuccess && testResults && testResults.passed === testResults.total && (
                   <div className="alert alert-success border-0 shadow-sm rounded-3 p-3 mb-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
                     <div className="d-flex align-items-center gap-2.5">
@@ -1270,7 +1277,7 @@ const Playground = () => {
                       </div>
                       <div>
                         <h6 className="fw-bold text-success mb-0">🎉 Outstanding Solution Submitted!</h6>
-                        <span className="text-secondary small">All test cases passed cleanly. Your solution has been saved.</span>
+                        <span className="small" style={{ color: 'var(--text-secondary)' }}>All test cases passed cleanly. Your solution has been saved.</span>
                       </div>
                     </div>
                     {getSiblingQuestion('next') && (
@@ -1287,7 +1294,7 @@ const Playground = () => {
                 {testResults ? (
                   <div>
                     <div className="d-flex align-items-center justify-content-between mb-2">
-                      <span className="fw-bold small text-dark"><i className="bi bi-shield-check me-1.5 text-warning"></i> Test Case Execution Results</span>
+                      <span className="fw-bold small" style={{ color: 'var(--text-primary)' }}><i className="bi bi-shield-check me-1.5 text-warning"></i> Test Case Execution Results</span>
                       <span className={`badge ${testResults.passed === testResults.total ? 'bg-success' : 'bg-danger'}`}>
                         Passed: {testResults.passed} / {testResults.total}
                       </span>
@@ -1307,8 +1314,8 @@ const Playground = () => {
                     </div>
                   </div>
                 ) : (
-                  <div className="text-center py-4 text-muted small">
-                    <i className="bi bi-info-circle me-1.5"></i> Click <strong>Submit Solution</strong> or <strong>Run Test Cases</strong> to evaluate your solution.
+                  <div className="text-center py-4 small" style={{ color: 'var(--text-muted)' }}>
+                    <i className="bi bi-info-circle me-1.5"></i> Click <strong style={{ color: 'var(--text-primary)' }}>Submit Solution</strong> or <strong style={{ color: 'var(--text-primary)' }}>Run Test Cases</strong> to evaluate your solution.
                   </div>
                 )}
               </div>
@@ -1331,10 +1338,10 @@ const Playground = () => {
                   value={selectedLanguage} 
                   onChange={(e) => handleLanguageChange(e.target.value)}
                   className="form-select form-select-sm border rounded-pill px-2.5 py-1 font-monospace fw-bold shadow-none"
-                  style={{ width: '150px', fontSize: '0.8rem', cursor: 'pointer', backgroundColor: 'var(--bg-card)', color: 'var(--text-primary)', borderColor: 'var(--card-border)' }}
+                  style={{ width: '115px', fontSize: '0.8rem', cursor: 'pointer', backgroundColor: 'var(--bg-card)', color: 'var(--text-primary)', borderColor: 'var(--card-border)' }}
                   aria-label="Select Programming Language"
                 >
-                  <option value="web">HTML / CSS / JS</option>
+                  <option value="web">Web</option>
                   <option value="python">Python 3</option>
                   <option value="java">Java 15</option>
                 </select>
@@ -1959,54 +1966,55 @@ const Playground = () => {
         </div>
 
         {/* Filter & Search Bar */}
-        <div className="p-3 border-bottom bg-light bg-opacity-50">
+        <div className="p-3 border-bottom" style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--card-border)' }}>
           {/* Language Filter Tabs */}
           <div className="d-flex gap-1.5 mb-3 overflow-auto pb-1 scrollbar-none">
             <button
               onClick={() => { setQuestionFilterLang('all'); fetchPlaygroundQuestions('all'); }}
-              className={`btn btn-sm rounded-pill px-3 fw-bold text-nowrap transition-all ${questionFilterLang === 'all' ? 'btn-dark shadow-2xs' : 'btn-outline-secondary bg-white text-dark'}`}
-              style={{ fontSize: '0.8rem' }}
+              className="btn btn-sm rounded-pill px-3 fw-bold text-nowrap transition-all border shadow-2xs"
+              style={{ fontSize: '0.8rem', backgroundColor: questionFilterLang === 'all' ? 'var(--primary-color)' : 'var(--bg-color)', color: questionFilterLang === 'all' ? 'var(--primary-contrast)' : 'var(--text-primary)', borderColor: questionFilterLang === 'all' ? 'var(--primary-color)' : 'var(--card-border)' }}
             >
               All Languages
             </button>
             <button
               onClick={() => { setQuestionFilterLang('python'); fetchPlaygroundQuestions('python'); }}
-              className={`btn btn-sm rounded-pill px-3 fw-bold text-nowrap transition-all ${questionFilterLang === 'python' ? 'btn-dark shadow-2xs' : 'btn-outline-secondary bg-white text-dark'}`}
-              style={{ fontSize: '0.8rem' }}
+              className="btn btn-sm rounded-pill px-3 fw-bold text-nowrap transition-all border shadow-2xs"
+              style={{ fontSize: '0.8rem', backgroundColor: questionFilterLang === 'python' ? 'var(--primary-color)' : 'var(--bg-color)', color: questionFilterLang === 'python' ? 'var(--primary-contrast)' : 'var(--text-primary)', borderColor: questionFilterLang === 'python' ? 'var(--primary-color)' : 'var(--card-border)' }}
             >
               Python
             </button>
             <button
               onClick={() => { setQuestionFilterLang('javascript'); fetchPlaygroundQuestions('javascript'); }}
-              className={`btn btn-sm rounded-pill px-3 fw-bold text-nowrap transition-all ${questionFilterLang === 'javascript' ? 'btn-dark shadow-2xs' : 'btn-outline-secondary bg-white text-dark'}`}
-              style={{ fontSize: '0.8rem' }}
+              className="btn btn-sm rounded-pill px-3 fw-bold text-nowrap transition-all border shadow-2xs"
+              style={{ fontSize: '0.8rem', backgroundColor: questionFilterLang === 'javascript' ? 'var(--primary-color)' : 'var(--bg-color)', color: questionFilterLang === 'javascript' ? 'var(--primary-contrast)' : 'var(--text-primary)', borderColor: questionFilterLang === 'javascript' ? 'var(--primary-color)' : 'var(--card-border)' }}
             >
               JavaScript
             </button>
             <button
               onClick={() => { setQuestionFilterLang('web'); fetchPlaygroundQuestions('web'); }}
-              className={`btn btn-sm rounded-pill px-3 fw-bold text-nowrap transition-all ${questionFilterLang === 'web' ? 'btn-dark shadow-2xs' : 'btn-outline-secondary bg-white text-dark'}`}
-              style={{ fontSize: '0.8rem' }}
+              className="btn btn-sm rounded-pill px-3 fw-bold text-nowrap transition-all border shadow-2xs"
+              style={{ fontSize: '0.8rem', backgroundColor: questionFilterLang === 'web' ? 'var(--primary-color)' : 'var(--bg-color)', color: questionFilterLang === 'web' ? 'var(--primary-contrast)' : 'var(--text-primary)', borderColor: questionFilterLang === 'web' ? 'var(--primary-color)' : 'var(--card-border)' }}
             >
-              Web (HTML/CSS/JS)
+              Web
             </button>
           </div>
 
           {/* Search Bar */}
-          <div className="input-group input-group-sm shadow-2xs rounded-pill overflow-hidden border">
-            <span className="input-group-text bg-white border-0 ps-3"><i className="bi bi-search text-muted"></i></span>
+          <div className="input-group input-group-sm shadow-2xs rounded-pill overflow-hidden border" style={{ borderColor: 'var(--card-border)', backgroundColor: 'var(--bg-card)' }}>
+            <span className="input-group-text border-0 ps-3" style={{ backgroundColor: 'var(--bg-card)', color: 'var(--text-muted)' }}><i className="bi bi-search"></i></span>
             <input
               type="text"
               value={questionSearchQuery}
               onChange={(e) => setQuestionSearchQuery(e.target.value)}
-              className="form-control form-control-sm border-0 bg-white ps-1 shadow-none"
+              className="form-control form-control-sm border-0 ps-1 shadow-none"
               placeholder="Search practice questions by title or topic..."
-              style={{ fontSize: '0.85rem' }}
+              style={{ fontSize: '0.85rem', backgroundColor: 'var(--bg-card)', color: 'var(--text-primary)' }}
             />
             {questionSearchQuery && (
               <button 
                 onClick={() => setQuestionSearchQuery('')}
-                className="btn btn-sm bg-white border-0 text-muted px-2"
+                className="btn btn-sm border-0 px-2"
+                style={{ backgroundColor: 'var(--bg-card)', color: 'var(--text-muted)' }}
                 title="Clear search"
               >
                 ✕
@@ -2096,8 +2104,8 @@ const Playground = () => {
                         {/* Module Sub-title Badge */}
                         {q.module_title && (
                           <span 
-                            className="badge bg-light text-dark border font-monospace text-truncate px-2 py-1"
-                            style={{ maxWidth: '170px', fontSize: '0.68rem', backgroundColor: '#f1f5f9', color: '#475569' }}
+                            className="badge border font-monospace text-truncate px-2 py-1"
+                            style={{ maxWidth: '170px', fontSize: '0.68rem', backgroundColor: 'var(--bg-color)', color: 'var(--text-muted)', borderColor: 'var(--card-border)' }}
                             title={q.module_title}
                           >
                             {q.module_title}
@@ -2106,28 +2114,28 @@ const Playground = () => {
                       </div>
 
                       {/* Question Title */}
-                      <h6 className="fw-bold mb-1 text-dark fs-6" style={{ lineHeight: '1.4' }}>
+                      <h6 className="fw-bold mb-1 fs-6" style={{ lineHeight: '1.4', color: 'var(--text-primary)' }}>
                         {q.title}
                       </h6>
 
                       {/* Topic Subtitle */}
                       {q.practice_title && (
-                        <p className="small text-muted mb-2 d-flex align-items-center gap-1" style={{ fontSize: '0.78rem' }}>
-                          <i className="bi bi-tag-fill text-secondary opacity-50" style={{ fontSize: '0.72rem' }}></i>
+                        <p className="small mb-2 d-flex align-items-center gap-1" style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
+                          <i className="bi bi-tag-fill opacity-50" style={{ fontSize: '0.72rem', color: 'var(--primary-color)' }}></i>
                           Topic: {q.practice_title}
                         </p>
                       )}
                     </div>
 
                     {/* Bottom Action Footer */}
-                    <div className="pt-2 border-top border-light mt-2 d-flex justify-content-between align-items-center">
+                    <div className="pt-2 border-top mt-2 d-flex justify-content-between align-items-center" style={{ borderColor: 'var(--card-border)' }}>
                       <span className="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25 rounded-pill px-2.5 py-1 small fw-semibold" style={{ fontSize: '0.72rem' }}>
                         <i className="bi bi-check-circle-fill me-1"></i> Interactive Practice
                       </span>
                       
                       <button
                         onClick={() => handleSelectQuestion(q)}
-                        className="btn btn-sm btn-primary text-dark fw-bold rounded-pill px-3 shadow-2xs d-inline-flex align-items-center gap-1.5 hover-shadow"
+                        className="btn btn-sm btn-warning text-dark fw-bold rounded-pill px-3 shadow-2xs d-inline-flex align-items-center gap-1.5 hover-shadow"
                         style={{ fontSize: '0.8rem' }}
                       >
                         Start Practice <i className="bi bi-arrow-right-short fs-6"></i>
