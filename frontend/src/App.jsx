@@ -101,7 +101,7 @@ function App() {
     <Router>
       <ScrollToTop />
       <Routes>
-        <Route path="/login" element={<Login />} />
+        <Route path="/login" element={<Login theme={theme} toggleTheme={toggleTheme} />} />
 
         {/* Protected Portal Routes */}
         <Route element={<ProtectedLayout theme={theme} toggleTheme={toggleTheme} />}>
@@ -114,9 +114,9 @@ function App() {
         </Route>
 
         {/* Protected Fullscreen CourseDetail Routes */}
-        <Route path="/course-detail/:courseId" element={<ProtectedElement element={<CourseDetail />} />} />
-        <Route path="/course-detail/:courseId/:moduleId" element={<ProtectedElement element={<CourseDetail />} />} />
-        <Route path="/course-detail/:courseId/:moduleId/:topicId" element={<ProtectedElement element={<CourseDetail />} />} />
+        <Route path="/course-detail/:courseId" element={<ProtectedElement element={<CourseDetail theme={theme} toggleTheme={toggleTheme} />} />} />
+        <Route path="/course-detail/:courseId/:moduleId" element={<ProtectedElement element={<CourseDetail theme={theme} toggleTheme={toggleTheme} />} />} />
+        <Route path="/course-detail/:courseId/:moduleId/:topicId" element={<ProtectedElement element={<CourseDetail theme={theme} toggleTheme={toggleTheme} />} />} />
 
         {/* Catch-all redirect to Portal */}
         <Route path="*" element={<Navigate to="/" replace />} />

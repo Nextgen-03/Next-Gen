@@ -4,7 +4,24 @@ import axios from 'axios';
 import loginIllustration from '../assets/login_illustration.png';
 import NextGenLogo from '../components/NextGenLogo';
 
-const Login = () => {
+const Login = ({ theme: propTheme, toggleTheme: propToggleTheme }) => {
+  const [localTheme, setLocalTheme] = useState(() => {
+    return document.documentElement.getAttribute('data-theme') || localStorage.getItem('theme') || 'light';
+  });
+
+  const activeTheme = propTheme || localTheme;
+
+  const handleToggleTheme = () => {
+    if (propToggleTheme) {
+      propToggleTheme();
+    } else {
+      const next = activeTheme === 'light' ? 'dark' : 'light';
+      document.documentElement.setAttribute('data-theme', next);
+      localStorage.setItem('theme', next);
+      setLocalTheme(next);
+    }
+  };
+
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -121,7 +138,30 @@ const Login = () => {
   };
 
   return (
-    <div className="container py-5 mt-4 min-vh-100 d-flex align-items-center justify-content-center">
+    <div className="container py-5 mt-4 min-vh-100 d-flex align-items-center justify-content-center position-relative">
+      {/* Floating Theme Toggle in Login */}
+      <div className="position-fixed top-0 end-0 p-3 p-md-4" style={{ zIndex: 1050 }}>
+        <button 
+          type="button"
+          onClick={handleToggleTheme} 
+          className="theme-toggle-btn shadow-sm"
+          title={activeTheme === 'light' ? 'Switch to Dark Mode' : 'Switch to Light Mode'}
+          aria-label="Toggle theme"
+          style={{
+            backgroundColor: activeTheme === 'light' ? '#0f172a' : '#18181b',
+            borderColor: activeTheme === 'light' ? '#334155' : 'rgba(255,255,255,0.2)',
+            boxShadow: '0 4px 12px rgba(0,0,0,0.15)',
+            cursor: 'pointer'
+          }}
+        >
+          {activeTheme === 'light' ? (
+            <i className="bi bi-moon-stars-fill fs-6 text-light"></i>
+          ) : (
+            <i className="bi bi-sun-fill fs-6 text-warning"></i>
+          )}
+        </button>
+      </div>
+
       <div className="card shadow-lg border-0 rounded-4 overflow-hidden w-100" style={{ maxWidth: '1100px', background: 'var(--bg-card)' }}>
         <div className="row g-0">
           

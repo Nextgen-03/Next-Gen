@@ -578,6 +578,76 @@ footer .form-control::placeholder {
   color: var(--dock-active-color) !important;
 }
 
+/* Highlighted Placement Pill in Bottom Dock */
+.nav-dock-pill.placement-highlight-pill {
+  background: rgba(250, 204, 21, 0.16);
+  border: 1.5px solid rgba(250, 204, 21, 0.45);
+  color: #854d0e;
+  box-shadow: 0 2px 10px rgba(250, 204, 21, 0.2);
+}
+
+[data-theme='dark'] .nav-dock-pill.placement-highlight-pill {
+  background: rgba(250, 204, 21, 0.15);
+  border: 1.5px solid rgba(250, 204, 21, 0.38);
+  color: #facc15;
+  box-shadow: 0 2px 12px rgba(250, 204, 21, 0.22);
+}
+
+.nav-dock-pill.placement-highlight-pill i {
+  color: #854d0e;
+}
+
+[data-theme='dark'] .nav-dock-pill.placement-highlight-pill i {
+  color: #facc15;
+}
+
+.nav-dock-pill.placement-highlight-pill:hover {
+  background: rgba(250, 204, 21, 0.26);
+  border-color: rgba(250, 204, 21, 0.7);
+  transform: translateY(-2px);
+  box-shadow: 0 4px 14px rgba(250, 204, 21, 0.3);
+}
+
+.nav-dock-pill.placement-highlight-pill.active {
+  background: var(--dock-active-bg) !important;
+  border-color: #facc15 !important;
+  color: var(--dock-active-color) !important;
+  box-shadow: 0 4px 16px rgba(250, 204, 21, 0.4) !important;
+}
+
+.nav-dock-pill.placement-highlight-pill.active i {
+  color: var(--dock-active-color) !important;
+}
+
+.dock-pill-badge {
+  position: absolute;
+  top: -7px;
+  right: 14px;
+  background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+  color: #ffffff;
+  font-size: 8.5px;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  padding: 1px 6px;
+  border-radius: 9999px;
+  box-shadow: 0 2px 6px rgba(239, 68, 68, 0.45);
+  line-height: 1.2;
+  animation: badgePulse 2s infinite ease-in-out;
+  pointer-events: none;
+}
+
+@keyframes badgePulse {
+  0%, 100% {
+    transform: scale(1);
+    box-shadow: 0 2px 6px rgba(239, 68, 68, 0.45);
+  }
+  50% {
+    transform: scale(1.08);
+    box-shadow: 0 3px 10px rgba(239, 68, 68, 0.7);
+  }
+}
+
 /* Legacy support */
 .nav-dock-link {
   color: var(--text-muted);
@@ -679,6 +749,168 @@ footer .form-control::placeholder {
 /* Navbar brand logo color fix for dark mode */
 .navbar-brand {
   color: var(--text-primary) !important;
+}
+
+/* Coding Practice & Problem Description Dark Mode Styles */
+.problem-description-card {
+  background-color: var(--bg-card) !important;
+  border-color: var(--card-border) !important;
+}
+
+.problem-description-body {
+  color: var(--text-primary) !important;
+}
+
+.problem-desc-html {
+  color: var(--text-primary) !important;
+}
+
+[data-theme='dark'] .problem-desc-html,
+[data-theme='dark'] .problem-desc-html *,
+[data-theme='dark'] .problem-description-body,
+[data-theme='dark'] .problem-description-body *:not(.badge):not(.btn) {
+  color: var(--text-primary) !important;
+}
+
+[data-theme='dark'] .problem-desc-html pre,
+[data-theme='dark'] .problem-desc-html code,
+[data-theme='dark'] .problem-description-body pre,
+[data-theme='dark'] .problem-description-body code {
+  background-color: #121215 !important;
+  color: #facc15 !important;
+  border-color: rgba(255, 255, 255, 0.12) !important;
+}
+
+[data-theme='dark'] .problem-example-box {
+  background-color: var(--bg-color) !important;
+  border-color: var(--card-border) !important;
+  color: var(--text-secondary) !important;
+}
+
+[data-theme='dark'] .problem-example-pre {
+  background-color: #18181b !important;
+  border-color: var(--card-border) !important;
+  color: var(--text-primary) !important;
+}
+
+[data-theme='dark'] .cheat-sheet-content,
+[data-theme='dark'] .cheat-sheet-content * {
+  color: var(--text-primary) !important;
+}
+
+/* Important Note & Alerts in Problem Description (Dark Mode) */
+[data-theme='dark'] .problem-desc-html .alert,
+[data-theme='dark'] .problem-description-body .alert,
+[data-theme='dark'] .problem-desc-html .alert-info,
+[data-theme='dark'] .problem-description-body .alert-info,
+[data-theme='dark'] .alert.alert-info,
+[data-theme='dark'] .alert-info {
+  background-color: rgba(14, 165, 233, 0.14) !important;
+  border-color: rgba(14, 165, 233, 0.45) !important;
+  color: #f0f9ff !important;
+}
+
+[data-theme='dark'] .problem-desc-html .alert *,
+[data-theme='dark'] .problem-description-body .alert *,
+[data-theme='dark'] .problem-desc-html .alert strong,
+[data-theme='dark'] .problem-description-body .alert strong,
+[data-theme='dark'] .problem-desc-html .alert span,
+[data-theme='dark'] .problem-description-body .alert span,
+[data-theme='dark'] .problem-desc-html .alert p,
+[data-theme='dark'] .problem-description-body .alert p,
+[data-theme='dark'] .problem-desc-html .alert div,
+[data-theme='dark'] .problem-description-body .alert div {
+  color: #f0f9ff !important;
+}
+
+[data-theme='dark'] .problem-desc-html .alert .text-dark,
+[data-theme='dark'] .problem-description-body .alert .text-dark,
+[data-theme='dark'] .problem-desc-html .alert strong,
+[data-theme='dark'] .problem-description-body .alert strong {
+  color: #ffffff !important;
+  font-weight: 700 !important;
+}
+
+[data-theme='dark'] .problem-desc-html .alert .text-secondary,
+[data-theme='dark'] .problem-description-body .alert .text-secondary {
+  color: #e0f2fe !important;
+}
+
+[data-theme='dark'] .problem-desc-html .alert i.text-info,
+[data-theme='dark'] .problem-description-body .alert i.text-info {
+  color: #38bdf8 !important;
+}
+
+/* Cards & Specification Tables in Problem Description (Dark Mode) */
+[data-theme='dark'] .problem-desc-html .card,
+[data-theme='dark'] .problem-description-body .card {
+  background-color: #121215 !important;
+  border: 1px solid rgba(255, 255, 255, 0.1) !important;
+}
+
+[data-theme='dark'] .problem-desc-html .card-header,
+[data-theme='dark'] .problem-desc-html .card-header.bg-light,
+[data-theme='dark'] .problem-description-body .card-header,
+[data-theme='dark'] .problem-description-body .card-header.bg-light {
+  background-color: #18181b !important;
+  border-color: rgba(255, 255, 255, 0.1) !important;
+  color: var(--text-primary) !important;
+}
+
+[data-theme='dark'] .problem-desc-html .card-body,
+[data-theme='dark'] .problem-description-body .card-body {
+  background-color: #121215 !important;
+}
+
+[data-theme='dark'] .problem-desc-html table,
+[data-theme='dark'] .problem-desc-html .table,
+[data-theme='dark'] .problem-description-body table,
+[data-theme='dark'] .problem-description-body .table {
+  --bs-table-bg: transparent !important;
+  --bs-table-color: var(--text-primary) !important;
+  background-color: transparent !important;
+  color: var(--text-primary) !important;
+  border-color: rgba(255, 255, 255, 0.1) !important;
+}
+
+[data-theme='dark'] .problem-desc-html .table-light,
+[data-theme='dark'] .problem-desc-html thead.table-light,
+[data-theme='dark'] .problem-desc-html thead.table-light th,
+[data-theme='dark'] .problem-desc-html thead th,
+[data-theme='dark'] .problem-description-body .table-light,
+[data-theme='dark'] .problem-description-body thead.table-light,
+[data-theme='dark'] .problem-description-body thead.table-light th {
+  background-color: #18181b !important;
+  color: #facc15 !important;
+  border-color: rgba(255, 255, 255, 0.15) !important;
+  font-weight: 700 !important;
+}
+
+[data-theme='dark'] .problem-desc-html table td,
+[data-theme='dark'] .problem-desc-html table th,
+[data-theme='dark'] .problem-description-body table td,
+[data-theme='dark'] .problem-description-body table th {
+  border-color: rgba(255, 255, 255, 0.08) !important;
+  color: var(--text-primary) !important;
+}
+
+[data-theme='dark'] .problem-desc-html .table-hover>tbody>tr:hover>*,
+[data-theme='dark'] .problem-description-body .table-hover>tbody>tr:hover>* {
+  --bs-table-bg-state: rgba(255, 255, 255, 0.04) !important;
+  background-color: rgba(255, 255, 255, 0.04) !important;
+  color: var(--text-primary) !important;
+}
+
+[data-theme='dark'] .problem-desc-html td.text-secondary,
+[data-theme='dark'] .problem-desc-html .text-secondary {
+  color: #cbd5e1 !important;
+}
+
+[data-theme='dark'] .problem-desc-html .badge.bg-light,
+[data-theme='dark'] .problem-description-body .badge.bg-light {
+  background-color: #27272a !important;
+  color: #facc15 !important;
+  border-color: rgba(255, 255, 255, 0.15) !important;
 }
 
 

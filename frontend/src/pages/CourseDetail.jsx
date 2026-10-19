@@ -59,10 +59,27 @@ const getLessonContent = (item) => {
   }
 };
 
-const CourseDetail = () => {
+const CourseDetail = ({ theme: propTheme, toggleTheme: propToggleTheme }) => {
   const apiUrl = (import.meta.env.VITE_API_URL || 'https://next-gen-3v3l.onrender.com').replace(/\/+$/, '');
   const { courseId, moduleId, topicId } = useParams();
   const navigate = useNavigate();
+
+  const [localTheme, setLocalTheme] = useState(() => {
+    return document.documentElement.getAttribute('data-theme') || localStorage.getItem('theme') || 'light';
+  });
+
+  const activeTheme = propTheme || localTheme;
+
+  const handleToggleTheme = () => {
+    if (propToggleTheme) {
+      propToggleTheme();
+    } else {
+      const next = activeTheme === 'light' ? 'dark' : 'light';
+      document.documentElement.setAttribute('data-theme', next);
+      localStorage.setItem('theme', next);
+      setLocalTheme(next);
+    }
+  };
 
   const [editorTheme, setEditorTheme] = useState(() => {
     const cur = document.documentElement.getAttribute('data-theme') || 'light';
@@ -74,9 +91,14 @@ const CourseDetail = () => {
   const [isFullscreenResponsiveModal, setIsFullscreenResponsiveModal] = useState(false);
 
   useEffect(() => {
+    const cur = document.documentElement.getAttribute('data-theme') || 'light';
+    setLocalTheme(cur);
+    setEditorTheme(cur === 'dark' ? 'vs-dark' : 'light');
+
     const observer = new MutationObserver(() => {
-      const cur = document.documentElement.getAttribute('data-theme') || 'light';
-      setEditorTheme(cur === 'dark' ? 'vs-dark' : 'light');
+      const updated = document.documentElement.getAttribute('data-theme') || 'light';
+      setLocalTheme(updated);
+      setEditorTheme(updated === 'dark' ? 'vs-dark' : 'light');
     });
 
     observer.observe(document.documentElement, {
@@ -85,7 +107,7 @@ const CourseDetail = () => {
     });
 
     return () => observer.disconnect();
-  }, []);
+  }, [propTheme]);
 
   // Compile Unified Topics List following Class Video -> Cheat Sheet -> Assessment -> Coding Practice flow
   const getUnifiedTopics = (mod) => {
@@ -1738,9 +1760,9 @@ def __run_custom(code_str, stdin_val):
         </button>
 
         {/* Module Details Header */}
-        <div className="p-3 border-bottom border-secondary border-opacity-25" style={{ backgroundColor: '#0b1325' }}>
+        <div className="p-3 border-bottom border-secondary border-opacity-25" style={{ backgroundColor: '#000000' }}>
           <div className="d-flex align-items-center justify-content-between mb-1.5">
-            <span className="badge px-2.5 py-1 rounded-pill font-monospace fw-bold" style={{ backgroundColor: '#1e293b', color: '#94a3b8', fontSize: '0.68rem' }}>
+            <span className="badge px-2.5 py-1 rounded-pill font-monospace fw-bold" style={{ backgroundColor: '#18181b', color: '#a1a1aa', border: '1px solid rgba(255, 255, 255, 0.1)', fontSize: '0.68rem' }}>
               Goal {modules.findIndex(m => m.id === currentModule?.id) + 1 || 1}
             </span>
             <div className="d-flex align-items-center gap-1.5">
@@ -1818,7 +1840,7 @@ def __run_custom(code_str, stdin_val):
                         }}
                       >
                         <div style={{ minHeight: 0 }}>
-                          <div className="submodule-timeline-container px-2 py-2.5 position-relative" style={{ backgroundColor: '#0c162b' }}>
+                          <div className="submodule-timeline-container px-2 py-2.5 position-relative" style={{ backgroundColor: '#000000' }}>
                             <div className="sidebar-timeline-line"></div>
                             <div className="d-flex flex-column gap-1 position-relative" style={{ zIndex: 2 }}>
                               {subTopics.map((topic, index) => {
@@ -1861,7 +1883,7 @@ def __run_custom(code_str, stdin_val):
                                             <div className="rounded-circle" style={{ width: '5px', height: '5px', backgroundColor: '#0f172a' }}></div>
                                           </div>
                                         ) : (
-                                          <div className="rounded-circle" style={{ width: '10px', height: '10px', border: '2px solid #334155', backgroundColor: '#0f1a30' }}></div>
+                                          <div className="rounded-circle" style={{ width: '10px', height: '10px', border: '2px solid #3f3f46', backgroundColor: '#18181b' }}></div>
                                         )}
                                       </div>
 
@@ -1953,29 +1975,51 @@ def __run_custom(code_str, stdin_val):
             </div>
           </div>
           
-          {/* Interactive toggle status check */}
-          {selectedItem.topicType === 'assessment' ? (
-            isTopicCompleted(selectedItem) ? (
-              <div 
-                className="badge bg-success text-white fw-bold px-3 py-2 rounded-pill"
-                style={{ fontSize: '0.78rem' }}
-              >
-                <i className="bi bi-check-circle-fill me-1"></i> Completed
-              </div>
-            ) : null
-          ) : (
+          {/* Header Action Controls: Theme Toggle & Topic Completion */}
+          <div className="d-flex align-items-center gap-2">
             <button 
-              className={`btn btn-sm ${isTopicCompleted(selectedItem) ? 'btn-success' : 'btn-outline-dark'} fw-bold px-3 py-1`}
-              style={{ fontSize: '0.8rem' }}
-              onClick={() => toggleTopicCompletion(selectedItem)}
+              type="button"
+              onClick={handleToggleTheme} 
+              className="theme-toggle-btn"
+              title={activeTheme === 'light' ? 'Switch to Dark Mode' : 'Switch to Light Mode'}
+              aria-label="Toggle theme"
+              style={{
+                backgroundColor: activeTheme === 'light' ? '#0f172a' : '#18181b',
+                borderColor: activeTheme === 'light' ? '#334155' : 'rgba(255,255,255,0.2)',
+                boxShadow: '0 2px 8px rgba(0,0,0,0.12)',
+                cursor: 'pointer'
+              }}
             >
-              {isTopicCompleted(selectedItem) ? (
-                <>Completed <i className="bi bi-check-circle-fill ms-1"></i></>
+              {activeTheme === 'light' ? (
+                <i className="bi bi-moon-stars-fill fs-6 text-light"></i>
               ) : (
-                <>Mark Complete <i className="bi bi-circle ms-1"></i></>
+                <i className="bi bi-sun-fill fs-6 text-warning"></i>
               )}
             </button>
-          )}
+
+            {selectedItem.topicType === 'assessment' ? (
+              isTopicCompleted(selectedItem) ? (
+                <div 
+                  className="badge bg-success text-white fw-bold px-3 py-2 rounded-pill"
+                  style={{ fontSize: '0.78rem' }}
+                >
+                  <i className="bi bi-check-circle-fill me-1"></i> Completed
+                </div>
+              ) : null
+            ) : (
+              <button 
+                className={`btn btn-sm ${isTopicCompleted(selectedItem) ? 'btn-success' : 'btn-outline-dark'} fw-bold px-3 py-1`}
+                style={{ fontSize: '0.8rem' }}
+                onClick={() => toggleTopicCompletion(selectedItem)}
+              >
+                {isTopicCompleted(selectedItem) ? (
+                  <>Completed <i className="bi bi-check-circle-fill ms-1"></i></>
+                ) : (
+                  <>Mark Complete <i className="bi bi-circle ms-1"></i></>
+                )}
+              </button>
+            )}
+          </div>
         </div>
 
         {/* Module Lock Warning Banner if Locked */}
@@ -2302,7 +2346,7 @@ def __run_custom(code_str, stdin_val):
           {selectedItem.topicType === 'material' && (
             <div className="d-flex flex-column gap-3 mb-4">
               <div className="bg-white p-4 rounded-4 border-0 shadow-sm" style={{ minHeight: '350px', boxShadow: '0 8px 30px rgba(0, 0, 0, 0.035)' }}>
-                <div className="cheat-sheet-content" style={{ fontSize: '1.05rem', lineHeight: '1.7', color: '#2d3748' }}>
+                <div className="cheat-sheet-content" style={{ fontSize: '1.05rem', lineHeight: '1.7', color: 'var(--text-primary)' }}>
                   {selectedItem.content ? (
                     <div dangerouslySetInnerHTML={{ __html: selectedItem.content }} />
                   ) : selectedItem.url ? (
@@ -2737,32 +2781,33 @@ def __run_custom(code_str, stdin_val):
                         return (
                           <div
                             key={q.id || idx}
-                            className="card border rounded-3 p-3.5 bg-white cursor-pointer"
+                            className="card border rounded-3 p-3.5 cursor-pointer"
                             style={{
                               cursor: 'pointer',
                               transition: 'all 0.25s ease',
-                              borderColor: '#e2e8f0',
-                              boxShadow: '0 4px 16px rgba(0, 0, 0, 0.06), 0 1px 4px rgba(0, 0, 0, 0.04)'
+                              backgroundColor: 'var(--bg-card)',
+                              borderColor: 'var(--card-border)',
+                              boxShadow: '0 4px 16px var(--shadow-color)'
                             }}
                             onClick={() => {
                               setActiveQuestionIdx(idx);
                               setSelectedCodingQuestion(q);
                             }}
                             onMouseEnter={(e) => {
-                              e.currentTarget.style.borderColor = '#818cf8';
-                              e.currentTarget.style.boxShadow = '0 8px 24px rgba(99, 102, 241, 0.16), 0 2px 6px rgba(0, 0, 0, 0.04)';
+                              e.currentTarget.style.borderColor = 'var(--primary-color)';
+                              e.currentTarget.style.boxShadow = '0 8px 24px rgba(250, 204, 21, 0.2)';
                               e.currentTarget.style.transform = 'translateY(-2px)';
                             }}
                             onMouseLeave={(e) => {
-                              e.currentTarget.style.borderColor = '#e2e8f0';
-                              e.currentTarget.style.boxShadow = '0 4px 16px rgba(0, 0, 0, 0.06), 0 1px 4px rgba(0, 0, 0, 0.04)';
+                              e.currentTarget.style.borderColor = 'var(--card-border)';
+                              e.currentTarget.style.boxShadow = '0 4px 16px var(--shadow-color)';
                               e.currentTarget.style.transform = 'translateY(0)';
                             }}
                           >
                             <div className="d-flex align-items-center justify-content-between flex-wrap gap-3">
                               {/* Title */}
                               <div style={{ flex: '1 1 200px', minWidth: '180px' }}>
-                                <span className="fw-bold text-dark fs-6 d-block" style={{ color: '#1e293b' }}>
+                                <span className="fw-bold text-dark fs-6 d-block">
                                   {q.title}
                                 </span>
                               </div>
@@ -2781,7 +2826,7 @@ def __run_custom(code_str, stdin_val):
                                   {attemptDenominator !== '-' && <sup className="text-secondary fw-semibold ms-0.5" style={{ fontSize: '0.72rem' }}>/{attemptDenominator}</sup>}
                                 </div>
                                 <div style={{ width: '54px', height: '2.5px', background: '#7c3aed', borderRadius: '2px', margin: '2px 0 4px 0' }}></div>
-                                <span className="badge rounded-1 px-2 py-0.5" style={{ background: '#f1f5f9', color: '#475569', fontSize: '0.72rem', fontWeight: '500' }}>
+                                <span className="badge rounded-1 px-2 py-0.5" style={{ background: 'var(--bg-color)', color: 'var(--text-secondary)', border: '1px solid var(--card-border)', fontSize: '0.72rem', fontWeight: '500' }}>
                                   Latest Attempt : {attemptBadgeText}
                                 </span>
                               </div>
@@ -2793,7 +2838,7 @@ def __run_custom(code_str, stdin_val):
                                   {scoreDenominator !== '-' && <sup className="text-secondary fw-semibold ms-0.5" style={{ fontSize: '0.72rem' }}>/{scoreDenominator}</sup>}
                                 </div>
                                 <div style={{ width: '54px', height: '2.5px', background: '#7c3aed', borderRadius: '2px', margin: '2px 0 4px 0' }}></div>
-                                <span className="badge rounded-1 px-2 py-0.5" style={{ background: '#f1f5f9', color: '#475569', fontSize: '0.72rem', fontWeight: '500' }}>
+                                <span className="badge rounded-1 px-2 py-0.5" style={{ background: 'var(--bg-color)', color: 'var(--text-secondary)', border: '1px solid var(--card-border)', fontSize: '0.72rem', fontWeight: '500' }}>
                                   Latest Score : {scoreBadgeText}
                                 </span>
                               </div>
@@ -2855,7 +2900,7 @@ def __run_custom(code_str, stdin_val):
                       <div className="row g-4" style={{ minHeight: '740px' }}>
                         {/* Left Pane: Full-Height Problem Description */}
                         <div className="col-lg-6 col-12 d-flex flex-column">
-                          <div className="card shadow-sm border border-secondary border-opacity-10 rounded-3 h-100 d-flex flex-column" style={{ backgroundColor: 'var(--card-bg, #ffffff)' }}>
+                          <div className="card shadow-sm border border-secondary border-opacity-10 rounded-3 h-100 d-flex flex-column problem-description-card" style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--card-border)' }}>
                             <div className="card-header bg-dark text-white py-2.5 px-3 rounded-top-3 d-flex justify-content-between align-items-center">
                               <span className="fw-bold small d-flex align-items-center">
                                 <i className="bi bi-file-earmark-text me-2 text-info"></i>Problem Description
@@ -2864,20 +2909,20 @@ def __run_custom(code_str, stdin_val):
                                 Question {activeQuestionIdx + 1}
                               </span>
                             </div>
-                            <div className="card-body p-3 overflow-auto flex-grow-1" style={{ maxHeight: '680px' }}>
+                            <div className="card-body p-3 overflow-auto flex-grow-1 problem-description-body" style={{ maxHeight: '680px', color: 'var(--text-primary)' }}>
                               <h5 className="fw-bold mb-3 text-dark">{q.title}</h5>
-                              <div className="text-secondary small mb-0" style={{ lineHeight: '1.6', fontSize: '0.86rem' }} dangerouslySetInnerHTML={{ __html: q.description }} />
+                              <div className="text-secondary small mb-0 problem-desc-html" style={{ lineHeight: '1.6', fontSize: '0.86rem', color: 'inherit' }} dangerouslySetInnerHTML={{ __html: q.description }} />
 
                               {/* Target Design Reference Mockup Image */}
                               {q.reference_image && (
-                                <div className="mt-3 p-3 rounded-3 border bg-light shadow-xs">
+                                <div className="mt-3 p-3 rounded-3 border bg-light shadow-xs" style={{ backgroundColor: 'var(--bg-color)', borderColor: 'var(--card-border)' }}>
                                   <div className="d-flex justify-content-between align-items-center mb-2">
                                     <span className="fw-bold small text-dark d-flex align-items-center">
                                       <i className="bi bi-image-fill text-primary me-1.5 fs-6"></i>Target Design Mockup
                                     </span>
                                     <span className="badge bg-primary-subtle text-primary fw-bold" style={{ fontSize: '9px' }}>Reference Design</span>
                                   </div>
-                                  <div className="text-center overflow-hidden rounded border bg-white p-2">
+                                  <div className="text-center overflow-hidden rounded border p-2" style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--card-border)' }}>
                                     <a href={q.reference_image} target="_blank" rel="noreferrer" title="Click to view full resolution mockup in new tab">
                                       <img 
                                         src={q.reference_image} 
@@ -2897,7 +2942,7 @@ def __run_custom(code_str, stdin_val):
                               {q.input_format && (
                                 <div className="mt-4">
                                   <strong className="text-dark small d-block mb-1 font-monospace" style={{ fontSize: '0.76rem' }}>Input Format:</strong>
-                                  <div className="bg-light p-2 rounded border small text-secondary font-monospace" style={{ fontSize: '0.78rem' }}>
+                                  <div className="p-2 rounded border small font-monospace problem-example-box" style={{ fontSize: '0.78rem', backgroundColor: 'var(--bg-color)', borderColor: 'var(--card-border)', color: 'var(--text-secondary)' }}>
                                     {q.input_format}
                                   </div>
                                 </div>
@@ -2905,7 +2950,7 @@ def __run_custom(code_str, stdin_val):
                               {q.output_format && (
                                 <div className="mt-3">
                                   <strong className="text-dark small d-block mb-1 font-monospace" style={{ fontSize: '0.76rem' }}>Output Format:</strong>
-                                  <div className="bg-light p-2 rounded border small text-secondary font-monospace" style={{ fontSize: '0.78rem' }}>
+                                  <div className="p-2 rounded border small font-monospace problem-example-box" style={{ fontSize: '0.78rem', backgroundColor: 'var(--bg-color)', borderColor: 'var(--card-border)', color: 'var(--text-secondary)' }}>
                                     {q.output_format}
                                   </div>
                                 </div>
@@ -2913,7 +2958,7 @@ def __run_custom(code_str, stdin_val):
                               {q.constraints && (
                                 <div className="mt-3">
                                   <strong className="text-dark small d-block mb-1 font-monospace" style={{ fontSize: '0.76rem' }}>Constraints:</strong>
-                                  <div className="bg-light p-2 rounded border small text-secondary font-monospace" style={{ fontSize: '0.78rem' }}>
+                                  <div className="p-2 rounded border small font-monospace problem-example-box" style={{ fontSize: '0.78rem', backgroundColor: 'var(--bg-color)', borderColor: 'var(--card-border)', color: 'var(--text-secondary)' }}>
                                     {q.constraints}
                                   </div>
                                 </div>
@@ -2924,22 +2969,22 @@ def __run_custom(code_str, stdin_val):
                                 const parsedExamples = typeof q.examples === 'string' ? JSON.parse(q.examples) : (q.examples || []);
                                 if (parsedExamples.length === 0) return null;
                                 return (
-                                  <div className="mt-4 border-top pt-3">
+                                  <div className="mt-4 border-top pt-3" style={{ borderColor: 'var(--card-border)' }}>
                                     <strong className="text-dark small d-block mb-2.5 font-monospace" style={{ fontSize: '0.8rem' }}>Example Cases:</strong>
                                     <div className="d-flex flex-column gap-3">
                                       {parsedExamples.map((ex, exIdx) => (
-                                        <div key={exIdx} className="bg-light p-3 rounded border small text-secondary">
+                                        <div key={exIdx} className="p-3 rounded border small problem-example-box" style={{ backgroundColor: 'var(--bg-color)', borderColor: 'var(--card-border)', color: 'var(--text-secondary)' }}>
                                           <div className="mb-2">
                                             <span className="fw-bold text-dark font-monospace" style={{ fontSize: '0.74rem' }}>Example {exIdx + 1}:</span>
                                           </div>
                                           <div className="font-monospace text-dark" style={{ fontSize: '0.74rem', lineHeight: '1.6' }}>
                                             <div className="mb-2">
                                               <strong className="d-block text-secondary small mb-1">Input:</strong>
-                                              <pre className="m-0 p-2 bg-white rounded border font-monospace text-dark" style={{ whiteSpace: 'pre-wrap', fontSize: '0.76rem' }}>{ex.input || '(empty)'}</pre>
+                                              <pre className="m-0 p-2 rounded border font-monospace problem-example-pre" style={{ whiteSpace: 'pre-wrap', fontSize: '0.76rem', backgroundColor: 'var(--bg-card)', borderColor: 'var(--card-border)', color: 'var(--text-primary)' }}>{ex.input || '(empty)'}</pre>
                                             </div>
                                             <div className="mb-2">
                                               <strong className="d-block text-secondary small mb-1">Output:</strong>
-                                              <pre className="m-0 p-2 bg-white rounded border font-monospace text-dark" style={{ whiteSpace: 'pre-wrap', fontSize: '0.76rem' }}>{ex.output}</pre>
+                                              <pre className="m-0 p-2 rounded border font-monospace problem-example-pre" style={{ whiteSpace: 'pre-wrap', fontSize: '0.76rem', backgroundColor: 'var(--bg-card)', borderColor: 'var(--card-border)', color: 'var(--text-primary)' }}>{ex.output}</pre>
                                             </div>
                                             {ex.explanation && (
                                               <div className="mt-2 text-secondary">
@@ -3647,21 +3692,22 @@ const styleRules = (
       width: 100vw;
       height: 100vh;
       z-index: 2000; /* overlay above navbar */
-      background-color: #0f172a;
+      background-color: #09090b;
       font-size: 0.92rem;
     }
     .player-sidebar {
-      background: #101c36 !important;
-      border-right: 1px solid #1e293b !important;
+      background: #000000 !important;
+      border-right: 1px solid rgba(255, 255, 255, 0.08) !important;
     }
     .player-back-btn {
-      background: #0b1325;
+      background: #09090b;
       border: none;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
       font-size: 0.8rem;
       transition: background 0.2s, color 0.2s;
     }
     .player-back-btn:hover {
-      background-color: #17274a;
+      background-color: #18181b;
       color: #ffffff !important;
     }
     .submodule-heading-bar {
@@ -3688,14 +3734,14 @@ const styleRules = (
       width: 5px;
     }
     .player-sidebar ::-webkit-scrollbar-track {
-      background: #101c36;
+      background: #000000;
     }
     .player-sidebar ::-webkit-scrollbar-thumb {
-      background: #1e293b;
+      background: #27272a;
       border-radius: 4px;
     }
     .player-sidebar ::-webkit-scrollbar-thumb:hover {
-      background: #334155;
+      background: #3f3f46;
     }
     .player-sidebar-item {
       transition: all 0.2s ease;
@@ -3836,6 +3882,166 @@ const styleRules = (
       animation: scaleUp 0.25s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
     }
 
+    /* Problem Description Dark Mode & Visibility Rules */
+    .problem-description-card {
+      background-color: var(--bg-card) !important;
+      border-color: var(--card-border) !important;
+    }
+    .problem-description-body {
+      color: var(--text-primary) !important;
+    }
+    .problem-desc-html {
+      color: var(--text-primary) !important;
+    }
+    [data-theme='dark'] .problem-desc-html,
+    [data-theme='dark'] .problem-desc-html *,
+    [data-theme='dark'] .problem-description-body,
+    [data-theme='dark'] .problem-description-body p,
+    [data-theme='dark'] .problem-description-body span,
+    [data-theme='dark'] .problem-description-body div,
+    [data-theme='dark'] .problem-description-body li,
+    [data-theme='dark'] .problem-description-body strong,
+    [data-theme='dark'] .problem-description-body b,
+    [data-theme='dark'] .problem-description-body h1,
+    [data-theme='dark'] .problem-description-body h2,
+    [data-theme='dark'] .problem-description-body h3,
+    [data-theme='dark'] .problem-description-body h4,
+    [data-theme='dark'] .problem-description-body h5,
+    [data-theme='dark'] .problem-description-body h6,
+    [data-theme='dark'] .problem-description-body label {
+      color: var(--text-primary) !important;
+    }
+    [data-theme='dark'] .problem-desc-html pre,
+    [data-theme='dark'] .problem-desc-html code,
+    [data-theme='dark'] .problem-description-body pre,
+    [data-theme='dark'] .problem-description-body code {
+      background-color: #121215 !important;
+      color: #facc15 !important;
+      border-color: rgba(255, 255, 255, 0.12) !important;
+    }
+    [data-theme='dark'] .problem-example-box {
+      background-color: var(--bg-color) !important;
+      border-color: var(--card-border) !important;
+      color: var(--text-secondary) !important;
+    }
+    [data-theme='dark'] .problem-example-pre {
+      background-color: #18181b !important;
+      border-color: var(--card-border) !important;
+      color: var(--text-primary) !important;
+    }
+
+    /* Important Note & Alerts in Problem Description (Dark Mode) */
+    [data-theme='dark'] .problem-desc-html .alert,
+    [data-theme='dark'] .problem-description-body .alert,
+    [data-theme='dark'] .problem-desc-html .alert-info,
+    [data-theme='dark'] .problem-description-body .alert-info,
+    [data-theme='dark'] .alert.alert-info,
+    [data-theme='dark'] .alert-info {
+      background-color: rgba(14, 165, 233, 0.14) !important;
+      border-color: rgba(14, 165, 233, 0.45) !important;
+      color: #f0f9ff !important;
+    }
+    [data-theme='dark'] .problem-desc-html .alert *,
+    [data-theme='dark'] .problem-description-body .alert *,
+    [data-theme='dark'] .problem-desc-html .alert strong,
+    [data-theme='dark'] .problem-description-body .alert strong,
+    [data-theme='dark'] .problem-desc-html .alert span,
+    [data-theme='dark'] .problem-description-body .alert span,
+    [data-theme='dark'] .problem-desc-html .alert p,
+    [data-theme='dark'] .problem-description-body .alert p,
+    [data-theme='dark'] .problem-desc-html .alert div,
+    [data-theme='dark'] .problem-description-body .alert div {
+      color: #f0f9ff !important;
+    }
+    [data-theme='dark'] .problem-desc-html .alert .text-dark,
+    [data-theme='dark'] .problem-description-body .alert .text-dark,
+    [data-theme='dark'] .problem-desc-html .alert strong,
+    [data-theme='dark'] .problem-description-body .alert strong {
+      color: #ffffff !important;
+      font-weight: 700 !important;
+    }
+    [data-theme='dark'] .problem-desc-html .alert .text-secondary,
+    [data-theme='dark'] .problem-description-body .alert .text-secondary {
+      color: #e0f2fe !important;
+    }
+    [data-theme='dark'] .problem-desc-html .alert i.text-info,
+    [data-theme='dark'] .problem-description-body .alert i.text-info {
+      color: #38bdf8 !important;
+    }
+
+    [data-theme='dark'] .problem-desc-html .alert-warning {
+      background-color: rgba(234, 179, 8, 0.14) !important;
+      border-color: rgba(234, 179, 8, 0.45) !important;
+      color: #fef9c3 !important;
+    }
+    [data-theme='dark'] .problem-desc-html .alert-warning * {
+      color: #fef9c3 !important;
+    }
+
+    /* Cards & Specification Tables in Problem Description (Dark Mode) */
+    [data-theme='dark'] .problem-desc-html .card,
+    [data-theme='dark'] .problem-description-body .card {
+      background-color: #121215 !important;
+      border: 1px solid rgba(255, 255, 255, 0.1) !important;
+    }
+    [data-theme='dark'] .problem-desc-html .card-header,
+    [data-theme='dark'] .problem-desc-html .card-header.bg-light,
+    [data-theme='dark'] .problem-description-body .card-header,
+    [data-theme='dark'] .problem-description-body .card-header.bg-light {
+      background-color: #18181b !important;
+      border-color: rgba(255, 255, 255, 0.1) !important;
+      color: var(--text-primary) !important;
+    }
+    [data-theme='dark'] .problem-desc-html .card-body,
+    [data-theme='dark'] .problem-description-body .card-body {
+      background-color: #121215 !important;
+    }
+    [data-theme='dark'] .problem-desc-html table,
+    [data-theme='dark'] .problem-desc-html .table,
+    [data-theme='dark'] .problem-description-body table,
+    [data-theme='dark'] .problem-description-body .table {
+      --bs-table-bg: transparent !important;
+      --bs-table-color: var(--text-primary) !important;
+      background-color: transparent !important;
+      color: var(--text-primary) !important;
+      border-color: rgba(255, 255, 255, 0.1) !important;
+    }
+    [data-theme='dark'] .problem-desc-html .table-light,
+    [data-theme='dark'] .problem-desc-html thead.table-light,
+    [data-theme='dark'] .problem-desc-html thead.table-light th,
+    [data-theme='dark'] .problem-desc-html thead th,
+    [data-theme='dark'] .problem-description-body .table-light,
+    [data-theme='dark'] .problem-description-body thead.table-light,
+    [data-theme='dark'] .problem-description-body thead.table-light th {
+      background-color: #18181b !important;
+      color: #facc15 !important;
+      border-color: rgba(255, 255, 255, 0.15) !important;
+      font-weight: 700 !important;
+    }
+    [data-theme='dark'] .problem-desc-html table td,
+    [data-theme='dark'] .problem-desc-html table th,
+    [data-theme='dark'] .problem-description-body table td,
+    [data-theme='dark'] .problem-description-body table th {
+      border-color: rgba(255, 255, 255, 0.08) !important;
+      color: var(--text-primary) !important;
+    }
+    [data-theme='dark'] .problem-desc-html .table-hover>tbody>tr:hover>*,
+    [data-theme='dark'] .problem-description-body .table-hover>tbody>tr:hover>* {
+      --bs-table-bg-state: rgba(255, 255, 255, 0.04) !important;
+      background-color: rgba(255, 255, 255, 0.04) !important;
+      color: var(--text-primary) !important;
+    }
+    [data-theme='dark'] .problem-desc-html td.text-secondary,
+    [data-theme='dark'] .problem-desc-html .text-secondary {
+      color: #cbd5e1 !important;
+    }
+    [data-theme='dark'] .problem-desc-html .badge.bg-light,
+    [data-theme='dark'] .problem-description-body .badge.bg-light {
+      background-color: #27272a !important;
+      color: #facc15 !important;
+      border-color: rgba(255, 255, 255, 0.15) !important;
+    }
+
     @media (max-width: 767.98px) {
       .player-sidebar {
         position: fixed;
@@ -3846,6 +4052,7 @@ const styleRules = (
         z-index: 2100;
         transition: left 0.3s cubic-bezier(0.16, 1, 0.3, 1);
         box-shadow: 5px 0 25px rgba(0,0,0,0.5);
+        background-color: #000000 !important;
       }
       .player-sidebar.sidebar-open {
         left: 0;

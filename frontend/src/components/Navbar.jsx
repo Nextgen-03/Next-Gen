@@ -251,7 +251,8 @@ const Navbar = ({ theme, toggleTheme }) => {
             <span>Playground</span>
           </NavLink>
 
-          <NavLink className="nav-dock-pill" to="/placement">
+          <NavLink className="nav-dock-pill placement-highlight-pill" to="/placement">
+            <span className="dock-pill-badge">Hiring</span>
             <i className="bi bi-briefcase-fill"></i>
             <span>Placements</span>
           </NavLink>
