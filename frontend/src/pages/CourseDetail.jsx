@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import Editor from '@monaco-editor/react';
+import { formatCheatSheetContent } from '../utils/cheatSheetFormatter';
 
 // Helper to provide detailed educational mock content for selected lessons
 const getLessonContent = (item) => {
@@ -2114,9 +2115,11 @@ def __run_custom(code_str, stdin_val):
                       </button>
                     </div>
                     <div className="p-4 border rounded bg-white" style={{ minHeight: '200px', lineHeight: '1.6' }}>
-                      <pre className="mb-0 text-secondary" style={{ whiteSpace: 'pre-wrap', fontFamily: 'inherit', fontSize: '0.9rem' }}>
-                        {selectedItem.cheatsheet_content || "Study guide notes are loading..."}
-                      </pre>
+                      <div 
+                        className="cheat-sheet-content text-secondary" 
+                        style={{ fontSize: '0.95rem', lineHeight: '1.7', color: 'var(--text-primary)' }}
+                        dangerouslySetInnerHTML={{ __html: formatCheatSheetContent(selectedItem.cheatsheet_content || "Study guide notes are loading...") }}
+                      />
                     </div>
                   </div>
                 )}
@@ -2348,7 +2351,7 @@ def __run_custom(code_str, stdin_val):
               <div className="bg-white p-4 rounded-4 border-0 shadow-sm" style={{ minHeight: '350px', boxShadow: '0 8px 30px rgba(0, 0, 0, 0.035)' }}>
                 <div className="cheat-sheet-content" style={{ fontSize: '1.05rem', lineHeight: '1.7', color: 'var(--text-primary)' }}>
                   {selectedItem.content ? (
-                    <div dangerouslySetInnerHTML={{ __html: selectedItem.content }} />
+                    <div dangerouslySetInnerHTML={{ __html: formatCheatSheetContent(selectedItem.content) }} />
                   ) : selectedItem.url ? (
                     <div className="text-center py-4">
                       <p className="text-muted">This cheat sheet is uploaded as a file.</p>
@@ -2447,34 +2450,35 @@ def __run_custom(code_str, stdin_val):
 
           {/* D. QUIZ ASSESSMENTS INLINE SIMULATOR */}
           {selectedItem.topicType === 'assessment' && (
-            <div className="bg-white p-4 rounded mb-3 border shadow-sm mx-auto" style={{ maxWidth: '900px' }}>
-              <h6 className="fw-bold text-dark mb-3"><i className="bi bi-clipboard-check me-2"></i>Assessment Quiz Simulator</h6>
+            <div className="p-4 rounded mb-3 border shadow-sm mx-auto" style={{ maxWidth: '900px', backgroundColor: 'var(--bg-card)', borderColor: 'var(--card-border)' }}>
+              <h6 className="fw-bold mb-3" style={{ color: 'var(--text-primary)' }}><i className="bi bi-clipboard-check me-2"></i>Assessment Quiz Simulator</h6>
               
               {!activeQuiz ? (
-                <div className="p-4 bg-light rounded border">
+                <div className="p-4 rounded border" style={{ backgroundColor: 'var(--bg-color)', borderColor: 'var(--card-border)' }}>
                   <div className="row g-4 align-items-center">
                     {/* Left Column: Start Simulator Action */}
                     <div className="col-lg-6 border-end border-secondary border-opacity-15 pe-lg-4 text-center">
-                      <div className="bg-warning bg-opacity-10 text-warning-emphasis rounded-circle p-3 d-inline-flex align-items-center justify-content-center mb-3" style={{ width: '60px', height: '60px' }}>
+                      <div className="rounded-circle p-3 d-inline-flex align-items-center justify-content-center mb-3" style={{ width: '60px', height: '60px', backgroundColor: 'rgba(234, 179, 8, 0.15)', color: '#eab308' }}>
                         <i className="bi bi-question-diamond-fill fs-3"></i>
                       </div>
-                      <h5 className="fw-bold text-dark mb-1">{selectedItem.title}</h5>
-                      <span className="badge bg-secondary-subtle text-secondary mb-3 px-2 py-1" style={{ fontSize: '10px' }}>MCQ ASSESSMENT CHECKPOINT</span>
+                      <h5 className="fw-bold mb-1" style={{ color: 'var(--text-primary)' }}>{selectedItem.title}</h5>
+                      <span className="badge mb-3 px-2.5 py-1 rounded-pill fw-semibold" style={{ fontSize: '10px', backgroundColor: 'rgba(234, 179, 8, 0.15)', color: '#eab308', border: '1px solid rgba(234, 179, 8, 0.45)' }}>MCQ ASSESSMENT CHECKPOINT</span>
                       
                       <div className="d-flex justify-content-center gap-4 mb-4">
                         <div className="text-center">
                           <span className="small text-muted d-block" style={{ fontSize: '11px' }}>Questions</span>
-                          <span className="fw-bold text-dark fs-6">{selectedItem.questions} MCQs</span>
+                          <span className="fw-bold fs-6" style={{ color: 'var(--text-primary)' }}>{selectedItem.questions} MCQs</span>
                         </div>
-                        <div className="border-start" style={{ height: '35px' }}></div>
+                        <div className="border-start" style={{ height: '35px', borderColor: 'var(--card-border)' }}></div>
                         <div className="text-center">
                           <span className="small text-muted d-block" style={{ fontSize: '11px' }}>Time Limit</span>
-                          <span className="fw-bold text-dark fs-6">{selectedItem.duration} Mins</span>
+                          <span className="fw-bold fs-6" style={{ color: 'var(--text-primary)' }}>{selectedItem.duration} Mins</span>
                         </div>
                       </div>
 
                       <button 
-                        className="btn btn-sm btn-dark w-100 py-2.5 fw-bold rounded-3 shadow-sm d-flex align-items-center justify-content-center gap-2"
+                        className="btn btn-sm w-100 py-2.5 fw-bold rounded-3 shadow-sm d-flex align-items-center justify-content-center gap-2"
+                        style={{ backgroundColor: '#eab308', borderColor: '#eab308', color: '#000000', fontWeight: '700' }}
                         onClick={() => startQuiz(selectedItem)}
                       >
                         Start Assessment Simulator <i className="bi bi-arrow-right-circle fs-6"></i>
@@ -2483,34 +2487,34 @@ def __run_custom(code_str, stdin_val):
 
                     {/* Right Column: Simulator Guidelines */}
                     <div className="col-lg-6 ps-lg-4">
-                      <h6 className="fw-bold text-dark mb-3 d-flex align-items-center gap-1.5" style={{ fontSize: '0.86rem' }}>
-                        <i className="bi bi-shield-exclamation text-warning-emphasis"></i> Simulator Guidelines & Rules
+                      <h6 className="fw-bold mb-3 d-flex align-items-center gap-1.5" style={{ fontSize: '0.86rem', color: 'var(--text-primary)' }}>
+                        <i className="bi bi-shield-exclamation text-warning"></i> Simulator Guidelines & Rules
                       </h6>
                       <ul className="list-unstyled mb-0 d-flex flex-column gap-3 small text-secondary">
                         <li className="d-flex align-items-start gap-2.5">
-                          <div className="bg-light-subtle rounded p-1 border">
+                          <div className="rounded p-1 border" style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--card-border)' }}>
                             <i className="bi bi-clock-history text-secondary fs-6"></i>
                           </div>
                           <div>
-                            <strong className="text-dark d-block">Automatic Submission</strong>
+                            <strong className="d-block" style={{ color: 'var(--text-primary)' }}>Automatic Submission</strong>
                             If the timer runs out, your active selections will be submitted automatically.
                           </div>
                         </li>
                         <li className="d-flex align-items-start gap-2.5">
-                          <div className="bg-light-subtle rounded p-1 border">
+                          <div className="rounded p-1 border" style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--card-border)' }}>
                             <i className="bi bi-check2-circle text-success fs-6"></i>
                           </div>
                           <div>
-                            <strong className="text-dark d-block">Passing Score</strong>
+                            <strong className="d-block" style={{ color: 'var(--text-primary)' }}>Passing Score</strong>
                             Aim for at least 70% correct answers to pass the module checkpoint.
                           </div>
                         </li>
                         <li className="d-flex align-items-start gap-2.5">
-                          <div className="bg-light-subtle rounded p-1 border">
+                          <div className="rounded p-1 border" style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--card-border)' }}>
                             <i className="bi bi-arrow-repeat text-info fs-6"></i>
                           </div>
                           <div>
-                            <strong className="text-dark d-block">Retake Policy</strong>
+                            <strong className="d-block" style={{ color: 'var(--text-primary)' }}>Retake Policy</strong>
                             You can retake this simulator as many times as needed to master the concepts.
                           </div>
                         </li>
@@ -2534,11 +2538,11 @@ def __run_custom(code_str, stdin_val):
                       ) : (
                         <div>
                           {/* Top bar with progress and timer */}
-                          <div className="d-flex justify-content-between align-items-center mb-3 bg-light p-2.5 rounded border">
+                          <div className="d-flex justify-content-between align-items-center mb-3 p-2.5 rounded border" style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--card-border)' }}>
                             <span className="small fw-semibold text-secondary">
                               Question {currentQuizQuestionIdx + 1} of {quizQuestions.length}
                             </span>
-                            <div className={`d-flex align-items-center gap-1.5 fw-bold small ${quizTimeLeft < 60 ? 'text-danger text-blink' : 'text-dark'}`}>
+                            <div className={`d-flex align-items-center gap-1.5 fw-bold small ${quizTimeLeft < 60 ? 'text-danger text-blink' : ''}`} style={{ color: quizTimeLeft < 60 ? undefined : 'var(--text-primary)' }}>
                               <i className="bi bi-stopwatch-fill fs-6"></i>
                               <span>{formatTime(quizTimeLeft)}</span>
                             </div>
@@ -2552,36 +2556,61 @@ def __run_custom(code_str, stdin_val):
                             const selectedOpt = quizAnswers[currentQuizQuestionIdx];
                             
                             return (
-                              <div className="card border p-3.5 mb-3 bg-light shadow-none">
-                                <h6 className="fw-bold text-dark mb-3">Q{currentQuizQuestionIdx + 1}. {q.question}</h6>
+                              <div className="card border p-3.5 mb-3 shadow-none" style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--card-border)' }}>
+                                <h6 className="fw-bold mb-3" style={{ color: 'var(--text-primary)' }}>Q{currentQuizQuestionIdx + 1}. {q.question}</h6>
                                 <div className="d-flex flex-column gap-2 mb-3">
                                   {opts.map((opt, optIdx) => {
                                     const isCorrect = q.correct_option === optIdx;
                                     const isSelected = selectedOpt === optIdx;
                                     
-                                    let btnClass = 'bg-white text-secondary';
+                                    let optStyle = {
+                                      backgroundColor: 'var(--bg-color)',
+                                      borderColor: 'var(--card-border)',
+                                      color: 'var(--text-primary)'
+                                    };
                                     let icon = <i className="bi bi-circle text-muted me-2"></i>;
                                     
                                     if (isChecked) {
                                       if (isCorrect) {
-                                        btnClass = 'bg-success bg-opacity-10 border-success text-success fw-bold';
+                                        optStyle = {
+                                          backgroundColor: 'rgba(34, 197, 94, 0.15)',
+                                          borderColor: '#22c55e',
+                                          color: '#22c55e',
+                                          fontWeight: 'bold'
+                                        };
                                         icon = <i className="bi bi-check-circle-fill text-success me-2"></i>;
                                       } else if (isSelected) {
-                                        btnClass = 'bg-danger bg-opacity-10 border-danger text-danger fw-bold';
+                                        optStyle = {
+                                          backgroundColor: 'rgba(239, 68, 68, 0.15)',
+                                          borderColor: '#ef4444',
+                                          color: '#ef4444',
+                                          fontWeight: 'bold'
+                                        };
                                         icon = <i className="bi bi-x-circle-fill text-danger me-2"></i>;
                                       } else {
-                                        btnClass = 'bg-white text-secondary opacity-60';
+                                        optStyle = {
+                                          backgroundColor: 'var(--bg-color)',
+                                          borderColor: 'var(--card-border)',
+                                          color: 'var(--text-muted)',
+                                          opacity: 0.6
+                                        };
                                       }
                                     } else if (isSelected) {
-                                      btnClass = 'border-primary text-primary fw-bold';
-                                      icon = <i className="bi bi-record-circle-fill text-primary me-2"></i>;
+                                      optStyle = {
+                                        backgroundColor: 'rgba(234, 179, 8, 0.12)',
+                                        borderColor: '#eab308',
+                                        color: '#eab308',
+                                        fontWeight: 'bold'
+                                      };
+                                      icon = <i className="bi bi-record-circle-fill text-warning me-2"></i>;
                                     }
                                     
                                     return (
                                       <button
                                         key={optIdx}
                                         type="button"
-                                        className={`btn btn-sm text-start py-2.5 px-3 border ${btnClass}`}
+                                        className="btn btn-sm text-start py-2.5 px-3 border transition-all"
+                                        style={optStyle}
                                         disabled={isChecked}
                                         onClick={() => {
                                           setQuizAnswers(prev => ({
@@ -2599,19 +2628,20 @@ def __run_custom(code_str, stdin_val):
 
                                 {/* Explanation below options */}
                                 {isChecked && q.explanation && (
-                                  <div className="p-3 bg-white rounded border-start border-3 border-info small text-secondary mb-3 text-start">
+                                  <div className="p-3 rounded border-start border-3 border-info small mb-3 text-start" style={{ backgroundColor: 'var(--bg-color)', borderColor: 'var(--card-border)', color: 'var(--text-secondary)' }}>
                                     <strong className="text-info d-block mb-1"><i className="bi bi-info-circle-fill me-1"></i>Explanation:</strong>
                                     {q.explanation}
                                   </div>
                                 )}
 
                                 {/* Action Buttons */}
-                                <div className="d-flex justify-content-between align-items-center mt-3 pt-3 border-top">
+                                <div className="d-flex justify-content-between align-items-center mt-3 pt-3 border-top" style={{ borderColor: 'var(--card-border)' }}>
                                   <div>
                                     {!isChecked ? (
                                       <button
                                         type="button"
-                                        className="btn btn-dark btn-sm fw-bold px-4"
+                                        className="btn btn-sm fw-bold px-4"
+                                        style={{ backgroundColor: '#eab308', borderColor: '#eab308', color: '#000000', fontWeight: '700' }}
                                         disabled={selectedOpt === undefined}
                                         onClick={() => {
                                           setQuizCheckedQuestions(prev => ({
@@ -2674,30 +2704,30 @@ def __run_custom(code_str, stdin_val):
                   ) : (
                     <div className="text-center py-4">
                       <i className="bi bi-check-circle-fill text-success display-6 mb-2 d-block"></i>
-                      <h6 className="fw-bold text-dark">Test Completed!</h6>
+                      <h6 className="fw-bold" style={{ color: 'var(--text-primary)' }}>Test Completed!</h6>
                       <div className="row g-2 justify-content-center my-3" style={{ maxWidth: '300px', margin: '0 auto' }}>
                         <div className="col-6">
-                          <div className="bg-light p-2 border rounded">
+                          <div className="p-2 border rounded" style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--card-border)' }}>
                             <div className="text-muted small" style={{ fontSize: '0.65rem' }}>Your Score</div>
                             <div className="fw-bold text-success" style={{ fontSize: '1.1rem' }}>{quizScore}%</div>
                           </div>
                         </div>
                         <div className="col-6">
-                          <div className="bg-light p-2 border rounded">
+                          <div className="p-2 border rounded" style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--card-border)' }}>
                             <div className="text-muted small" style={{ fontSize: '0.65rem' }}>New Leaderboard</div>
-                            <div className="fw-bold text-dark" style={{ fontSize: '1.1rem' }}>#{userRank}</div>
+                            <div className="fw-bold" style={{ fontSize: '1.1rem', color: 'var(--text-primary)' }}>#{userRank}</div>
                           </div>
                         </div>
                       </div>
 
-                      <div className="text-start mt-4 border-top pt-4" style={{ maxHeight: '400px', overflowY: 'auto', paddingRight: '6px' }}>
-                        <h6 className="fw-bold text-dark mb-3">Answer Key & Explanations Review:</h6>
+                      <div className="text-start mt-4 border-top pt-4" style={{ maxHeight: '400px', overflowY: 'auto', paddingRight: '6px', borderColor: 'var(--card-border)' }}>
+                        <h6 className="fw-bold mb-3" style={{ color: 'var(--text-primary)' }}>Answer Key & Explanations Review:</h6>
                         {quizQuestions.map((q, idx) => {
                           const isCorrect = quizAnswers[idx] === q.correct_option;
                           const opts = Array.isArray(q.options) ? q.options : (typeof q.options === 'string' ? JSON.parse(q.options) : []);
                           return (
                             <div key={idx} className={`p-3 rounded border mb-2.5 ${isCorrect ? 'bg-success bg-opacity-10 border-success' : 'bg-danger bg-opacity-10 border-danger'}`}>
-                              <h6 className="fw-bold text-dark small mb-1.5">Q{idx + 1}. {q.question}</h6>
+                              <h6 className="fw-bold small mb-1.5" style={{ color: 'var(--text-primary)' }}>Q{idx + 1}. {q.question}</h6>
                               <div className="small text-secondary mb-2">
                                 Your answer: <strong className={isCorrect ? 'text-success' : 'text-danger'}>{opts[quizAnswers[idx]] || 'Unanswered'}</strong>
                                 {!isCorrect && (
@@ -2705,7 +2735,7 @@ def __run_custom(code_str, stdin_val):
                                 )}
                               </div>
                               {q.explanation && (
-                                <div className="p-2.5 bg-white bg-opacity-70 rounded border-start border-3 border-info small text-secondary mt-1">
+                                <div className="p-2.5 rounded border-start border-3 border-info small text-secondary mt-1" style={{ backgroundColor: 'var(--bg-card)' }}>
                                   <strong className="text-info"><i className="bi bi-info-circle-fill me-1"></i>Explanation:</strong> {q.explanation}
                                 </div>
                               )}
@@ -3597,18 +3627,18 @@ def __run_custom(code_str, stdin_val):
           }}
         >
           <div className="modal-dialog modal-dialog-centered">
-            <div className="modal-content border-0 shadow-lg text-center p-4 rounded-4" style={{ borderTop: '6px solid #facc15' }}>
+            <div className="modal-content shadow-lg text-center p-4 rounded-4" style={{ borderTop: '6px solid #facc15', backgroundColor: 'var(--bg-card)', borderColor: 'var(--card-border)', color: 'var(--text-primary)' }}>
               <div className="mb-3">
                 <i className="bi bi-exclamation-triangle-fill text-warning display-4"></i>
               </div>
-              <h4 className="fw-bold text-dark mb-2">Attendance Check-in!</h4>
+              <h4 className="fw-bold mb-2" style={{ color: 'var(--text-primary)' }}>Attendance Check-in!</h4>
               <p className="text-secondary small mb-4">
                 Please verify your attendance inside the lecture. You have 15 minutes to click the confirmation button, or you will be marked absent.
               </p>
               
               <div 
-                className="fs-2 fw-bold text-danger mb-4 font-monospace py-2 bg-light rounded-3 border"
-                style={{ letterSpacing: '1px' }}
+                className="fs-2 fw-bold text-danger mb-4 font-monospace py-2 rounded-3 border"
+                style={{ letterSpacing: '1px', backgroundColor: 'var(--bg-color)', borderColor: 'var(--card-border)' }}
               >
                 {(() => {
                   const m = Math.floor(secondsRemaining / 60).toString().padStart(2, '0');
@@ -3633,44 +3663,48 @@ def __run_custom(code_str, stdin_val):
       {customAlert.show && (
         <div 
           className="position-fixed top-0 start-0 w-100 h-100 d-flex align-items-center justify-content-center" 
-          style={{ zIndex: 9999, backgroundColor: 'rgba(15, 23, 42, 0.6)', backdropFilter: 'blur(8px)', transition: 'all 0.3s ease' }}
+          style={{ zIndex: 9999, backgroundColor: 'rgba(15, 23, 42, 0.65)', backdropFilter: 'blur(8px)', transition: 'all 0.3s ease' }}
         >
           <div 
-            className="card border-0 shadow-lg text-center px-4 py-4 animate-scale-up" 
+            className="card shadow-2xl text-center px-4 py-4 animate-scale-up" 
             style={{ 
               maxWidth: '420px', 
+              width: '90%',
               borderRadius: '16px', 
-              backgroundColor: '#ffffff', 
-              boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)' 
+              backgroundColor: 'var(--bg-card, #1e293b)', 
+              borderColor: 'var(--card-border, rgba(255, 255, 255, 0.12))',
+              borderWidth: '1px',
+              borderStyle: 'solid',
+              boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.6)' 
             }}
           >
             <div className="mb-3">
               {customAlert.type === 'success' ? (
                 <div 
                   className="d-inline-flex align-items-center justify-content-center bg-success bg-opacity-10 text-success rounded-circle" 
-                  style={{ width: '60px', height: '60px' }}
+                  style={{ width: '60px', height: '60px', border: '1px solid rgba(34, 197, 94, 0.3)' }}
                 >
                   <i className="bi bi-check-circle-fill fs-2"></i>
                 </div>
               ) : (
                 <div 
                   className="d-inline-flex align-items-center justify-content-center bg-danger bg-opacity-10 text-danger rounded-circle" 
-                  style={{ width: '60px', height: '60px' }}
+                  style={{ width: '60px', height: '60px', border: '1px solid rgba(239, 68, 68, 0.3)' }}
                 >
                   <i className="bi bi-exclamation-triangle-fill fs-2"></i>
                 </div>
               )}
             </div>
-            <h5 className="fw-bold text-dark mb-2">
+            <h5 className="fw-bold mb-2" style={{ color: 'var(--text-primary)' }}>
               {customAlert.type === 'success' ? 'Notification' : 'Oops!'}
             </h5>
-            <p className="text-secondary mb-4 px-2" style={{ fontSize: '0.92rem', lineHeight: '1.5' }}>
+            <p className="mb-4 px-2" style={{ color: 'var(--text-secondary)', fontSize: '0.92rem', lineHeight: '1.5' }}>
               {customAlert.message}
             </p>
             <button 
               type="button" 
-              className="btn btn-dark w-100 py-2 fw-bold" 
-              style={{ borderRadius: '10px', transition: 'all 0.2s' }}
+              className="btn w-100 py-2.5 fw-bold" 
+              style={{ borderRadius: '10px', transition: 'all 0.2s', backgroundColor: '#eab308', borderColor: '#eab308', color: '#000000', fontWeight: '700' }}
               onClick={closeAlert}
             >
               Confirm

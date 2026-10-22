@@ -17,8 +17,52 @@ const CourseWorkspace = () => {
   const [modules, setModules] = useState([]);
   const [newModuleTitle, setNewModuleTitle] = useState('');
   const [newModuleCycle, setNewModuleCycle] = useState('Growth Cycle 1');
-  const [newParentModuleId, setNewParentModuleId] = useState('');
   const [openModules, setOpenModules] = useState({});
+
+  // Edit Module & Sub-Module Titles State
+  const [editingModuleId, setEditingModuleId] = useState(null);
+  const [editingModuleTitle, setEditingModuleTitle] = useState('');
+  const [isSavingModuleTitle, setIsSavingModuleTitle] = useState(false);
+
+  const handleStartEditModule = (mod) => {
+    setEditingModuleId(mod.id);
+    setEditingModuleTitle(mod.title);
+  };
+
+  const handleCancelEditModule = () => {
+    setEditingModuleId(null);
+    setEditingModuleTitle('');
+  };
+
+  const handleSaveModuleTitle = async (modId) => {
+    if (!editingModuleTitle.trim()) return;
+    setIsSavingModuleTitle(true);
+    try {
+      await axios.put(`${API_URL}/api/modules/${modId}`, { title: editingModuleTitle.trim() }, getAuthHeaders());
+      
+      setModules(prev => prev.map(m => {
+        if (m.id === modId) {
+          return { ...m, title: editingModuleTitle.trim() };
+        }
+        if (m.sub_modules && m.sub_modules.length > 0) {
+          const updatedSubs = m.sub_modules.map(sm => 
+            sm.id === modId ? { ...sm, title: editingModuleTitle.trim() } : sm
+          );
+          return { ...m, sub_modules: updatedSubs };
+        }
+        return m;
+      }));
+
+      showMsg('Title updated successfully!');
+      setEditingModuleId(null);
+      setEditingModuleTitle('');
+    } catch (err) {
+      console.error("Save title error:", err);
+      showMsg('Failed to update title', 'danger');
+    } finally {
+      setIsSavingModuleTitle(false);
+    }
+  };
 
   const toggleModuleOpen = (modId) => {
     setOpenModules(prev => ({
@@ -312,13 +356,35 @@ const CourseWorkspace = () => {
     }
   };
 
-  if (!course) {
+  if (loading && !course) {
     return (
       <div className="text-center py-5">
         <div className="spinner-border text-primary" role="status">
           <span className="visually-hidden">Loading Course Workspace...</span>
         </div>
-        <p className="mt-2 text-muted small">Loading Course Workspace...</p>
+        <p className="mt-2 text-muted small fw-semibold">Loading Course Workspace...</p>
+      </div>
+    );
+  }
+
+  if (!course) {
+    return (
+      <div className="card border-0 shadow-sm rounded-4 p-5 text-center my-4 bg-white">
+        <div className="text-warning mb-3">
+          <i className="bi bi-exclamation-triangle-fill display-3"></i>
+        </div>
+        <h4 className="fw-bold text-dark">Course Not Found</h4>
+        <p className="text-muted small mb-4">
+          Unable to load course track #{courseId}. The track might have been removed or the server could not be reached.
+        </p>
+        <div className="d-flex justify-content-center gap-2">
+          <button type="button" className="btn btn-primary btn-sm px-4 fw-bold" onClick={fetchCourseData}>
+            <i className="bi bi-arrow-clockwise me-1.5"></i> Retry
+          </button>
+          <Link to="/" className="btn btn-outline-secondary btn-sm px-4 fw-bold">
+            <i className="bi bi-house me-1.5"></i> Back to Dashboard
+          </Link>
+        </div>
       </div>
     );
   }
@@ -570,13 +636,62 @@ const CourseWorkspace = () => {
                           </button>
 
                           <span className="badge bg-secondary fw-semibold font-monospace" style={{ fontSize: '10px' }}>Module {idx + 1}</span>
-                          <h5 
-                            className="mb-0 fw-bold text-dark cursor-pointer" 
-                            onClick={() => toggleModuleOpen(mod.id)} 
-                            style={{ fontSize: '0.94rem', userSelect: 'none' }}
-                          >
-                            {mod.title}
-                          </h5>
+                          
+                          {editingModuleId === mod.id ? (
+                            <div className="d-flex align-items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
+                              <input 
+                                type="text" 
+                                className="form-control form-control-sm py-0.5 px-2 fw-bold" 
+                                style={{ fontSize: '0.94rem', width: '280px' }}
+                                value={editingModuleTitle} 
+                                onChange={(e) => setEditingModuleTitle(e.target.value)}
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter') handleSaveModuleTitle(mod.id);
+                                  if (e.key === 'Escape') handleCancelEditModule();
+                                }}
+                                autoFocus
+                              />
+                              <button 
+                                type="button" 
+                                className="btn btn-sm btn-success py-0.5 px-2"
+                                onClick={() => handleSaveModuleTitle(mod.id)}
+                                disabled={isSavingModuleTitle}
+                                title="Save Title"
+                              >
+                                <i className="bi bi-check-lg"></i>
+                              </button>
+                              <button 
+                                type="button" 
+                                className="btn btn-sm btn-outline-secondary py-0.5 px-2"
+                                onClick={handleCancelEditModule}
+                                title="Cancel"
+                              >
+                                <i className="bi bi-x-lg"></i>
+                              </button>
+                            </div>
+                          ) : (
+                            <div className="d-flex align-items-center gap-1.5">
+                              <h5 
+                                className="mb-0 fw-bold text-dark cursor-pointer" 
+                                onClick={() => toggleModuleOpen(mod.id)} 
+                                style={{ fontSize: '0.94rem', userSelect: 'none' }}
+                              >
+                                {mod.title}
+                              </h5>
+                              <button 
+                                type="button" 
+                                className="btn btn-sm btn-link text-secondary p-0 ms-1"
+                                style={{ fontSize: '0.85rem' }}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleStartEditModule(mod);
+                                }}
+                                title="Edit Module Name"
+                              >
+                                <i className="bi bi-pencil-square text-primary"></i>
+                              </button>
+                            </div>
+                          )}
                           {mod.is_locked && (
                             <span className="badge bg-danger text-white rounded-pill px-2 py-0.5 d-flex align-items-center gap-1 shadow-2xs" style={{ fontSize: '9px', fontWeight: 600 }}>
                               <i className="bi bi-lock-fill"></i> Locked
@@ -708,7 +823,53 @@ const CourseWorkspace = () => {
                                     <div className="d-flex justify-content-between align-items-center mb-2.5">
                                         <div className="d-flex align-items-center gap-2">
                                           <span className="badge bg-dark fw-semibold" style={{ fontSize: '10px' }}>Sub-Module {subIdx + 1}</span>
-                                          <h6 className="mb-0 fw-bold text-dark" style={{ fontSize: '0.9rem' }}>{subMod.title}</h6>
+                                          
+                                          {editingModuleId === subMod.id ? (
+                                            <div className="d-flex align-items-center gap-1.5">
+                                              <input 
+                                                type="text" 
+                                                className="form-control form-control-sm py-0.5 px-2 fw-bold" 
+                                                style={{ fontSize: '0.9rem', width: '260px' }}
+                                                value={editingModuleTitle} 
+                                                onChange={(e) => setEditingModuleTitle(e.target.value)}
+                                                onKeyDown={(e) => {
+                                                  if (e.key === 'Enter') handleSaveModuleTitle(subMod.id);
+                                                  if (e.key === 'Escape') handleCancelEditModule();
+                                                }}
+                                                autoFocus
+                                              />
+                                              <button 
+                                                type="button" 
+                                                className="btn btn-sm btn-success py-0.5 px-2"
+                                                onClick={() => handleSaveModuleTitle(subMod.id)}
+                                                disabled={isSavingModuleTitle}
+                                                title="Save Title"
+                                              >
+                                                <i className="bi bi-check-lg"></i>
+                                              </button>
+                                              <button 
+                                                type="button" 
+                                                className="btn btn-sm btn-outline-secondary py-0.5 px-2"
+                                                onClick={handleCancelEditModule}
+                                                title="Cancel"
+                                              >
+                                                <i className="bi bi-x-lg"></i>
+                                              </button>
+                                            </div>
+                                          ) : (
+                                            <div className="d-flex align-items-center gap-1.5">
+                                              <h6 className="mb-0 fw-bold text-dark" style={{ fontSize: '0.9rem' }}>{subMod.title}</h6>
+                                              <button 
+                                                type="button" 
+                                                className="btn btn-sm btn-link text-secondary p-0 ms-1"
+                                                style={{ fontSize: '0.82rem' }}
+                                                onClick={() => handleStartEditModule(subMod)}
+                                                title="Edit Sub-Module Name"
+                                              >
+                                                <i className="bi bi-pencil text-primary"></i>
+                                              </button>
+                                            </div>
+                                          )}
                                           {subMod.is_locked && (
                                             <span className="badge bg-danger text-white rounded-pill px-2 py-0.5 d-flex align-items-center gap-1 shadow-2xs" style={{ fontSize: '8.5px', fontWeight: 600 }}>
                                               <i className="bi bi-lock-fill"></i> Locked
@@ -815,7 +976,7 @@ const CourseWorkspace = () => {
                                       <div className="col-md-3 col-6">
                                         <Link 
                                           to={`/course/${courseId}/module/${subMod.id}/coding-labs`} 
-                                          className="btn btn-outline-dark btn-sm w-100 py-1.5 text-dark fw-semibold text-truncate d-flex align-items-center justify-content-center gap-1.5"
+                                          className="btn btn-outline-success btn-sm w-100 py-1.5 text-dark fw-semibold text-truncate d-flex align-items-center justify-content-center gap-1.5"
                                           style={{ fontSize: '0.78rem' }}
                                         >
                                           <i className="bi bi-code-slash text-success"></i> Coding Labs ({subMod.coding_practices?.length || 0})

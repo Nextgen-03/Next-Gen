@@ -464,21 +464,35 @@ const PlacementCell = () => {
                                   </span>
                                 )}
                                 {job.url && (
-                                  <span className="badge bg-warning-subtle text-warning-emphasis border border-warning border-opacity-25 rounded-pill px-2 py-0.5" style={{ fontSize: '9px', fontWeight: '600' }}>
+                                  <span 
+                                    className="badge rounded-pill px-2 py-0.5" 
+                                    style={{ 
+                                      fontSize: '9px', 
+                                      fontWeight: '600',
+                                      backgroundColor: 'rgba(234, 179, 8, 0.14)',
+                                      color: '#eab308',
+                                      border: '1px solid #eab308'
+                                    }}
+                                  >
                                     Live ↗
                                   </span>
                                 )}
-                                <span className={`badge rounded-pill px-2 py-0.5 ${
-                                  job.type === 'Internship' 
-                                    ? 'bg-info-subtle text-info border border-info border-opacity-25' 
-                                    : 'bg-primary-subtle text-primary border border-primary border-opacity-25'
-                                }`} style={{ fontSize: '9px', fontWeight: '600' }}>
+                                <span 
+                                  className="badge rounded-pill px-2 py-0.5" 
+                                  style={{ 
+                                    fontSize: '9px', 
+                                    fontWeight: '600',
+                                    backgroundColor: 'rgba(234, 179, 8, 0.14)',
+                                    color: '#eab308',
+                                    border: '1px solid #eab308'
+                                  }}
+                                >
                                   {job.type}
                                 </span>
                               </div>
                             </div>
 
-                            <h6 className="fw-bold mb-1 text-dark text-truncate-2" title={job.title}>
+                            <h6 className="fw-bold mb-1 text-truncate-2" style={{ color: 'var(--text-primary)' }} title={job.title}>
                               {job.title}
                             </h6>
                             <span className="small text-secondary fw-semibold d-block mb-3">{job.company}</span>
@@ -498,7 +512,7 @@ const PlacementCell = () => {
                           {job.keywords && job.keywords.length > 0 && (
                             <div className="d-flex gap-1 flex-wrap mt-2 pt-2 border-top border-secondary border-opacity-10">
                               {job.keywords.slice(0, 2).map((kw, idx) => (
-                                <span key={idx} className="badge bg-light text-secondary border border-secondary border-opacity-10 rounded-pill px-2 py-0.5" style={{ fontSize: '9px', fontWeight: '500' }}>
+                                <span key={idx} className="badge rounded-pill px-2 py-0.5 border" style={{ fontSize: '9px', fontWeight: '500', backgroundColor: 'var(--bg-color)', color: 'var(--text-secondary)', borderColor: 'var(--card-border)' }}>
                                   {kw}
                                 </span>
                               ))}
@@ -533,7 +547,7 @@ const PlacementCell = () => {
                       {selectedJob.logo}
                     </div>
                     <div>
-                      <h4 className="fw-bold text-dark mb-1">{selectedJob.title}</h4>
+                      <h4 className="fw-bold mb-1" style={{ color: 'var(--text-primary)' }}>{selectedJob.title}</h4>
                       <p className="text-muted small mb-0 fw-semibold">{selectedJob.company} • <i className="bi bi-geo-alt-fill text-danger"></i> {selectedJob.location}</p>
                     </div>
                   </div>
@@ -542,15 +556,15 @@ const PlacementCell = () => {
                     <span className="badge bg-success-subtle text-success border border-success border-opacity-25 rounded-pill px-3 py-2 fw-semibold" style={{ fontSize: '11px' }}>
                       <i className="bi bi-cash-coin me-1.5"></i><strong>Salary:</strong> {selectedJob.salary}
                     </span>
-                    <span className="badge bg-primary-subtle text-primary border border-primary border-opacity-25 rounded-pill px-3 py-2 fw-semibold" style={{ fontSize: '11px' }}>
+                    <span className="badge rounded-pill px-3 py-2 fw-semibold" style={{ fontSize: '11px', backgroundColor: 'rgba(234, 179, 8, 0.14)', color: '#eab308', border: '1px solid #eab308' }}>
                       <i className="bi bi-briefcase me-1.5"></i><strong>Type:</strong> {selectedJob.type}
                     </span>
                   </div>
 
-                  <h6 className="fw-bold text-dark mb-2">Job Description</h6>
+                  <h6 className="fw-bold mb-2" style={{ color: 'var(--text-primary)' }}>Job Description</h6>
                   <p className="text-secondary small leading-relaxed mb-4">{selectedJob.description}</p>
 
-                  <h6 className="fw-bold text-dark mb-2.5">Key Requirements & Technical Skills</h6>
+                  <h6 className="fw-bold mb-2.5" style={{ color: 'var(--text-primary)' }}>Key Requirements & Technical Skills</h6>
                   <ul className="list-unstyled text-secondary small mb-4">
                     {selectedJob.requirements.map((req, idx) => (
                       <li key={idx} className="mb-2.5 d-flex align-items-start gap-2">

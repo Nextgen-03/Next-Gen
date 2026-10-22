@@ -411,6 +411,11 @@ const Home = () => {
 
     const hasAccess = user.role === 'admin' || (user.course_id && parseInt(user.course_id) === course.id);
 
+    if (hasAccess) {
+      navigate(`/courses?courseId=${course.id}`);
+      return;
+    }
+
     setAccessModal({
       show: true,
       courseTitle: course.title,

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import axios from 'axios';
 
 // SVG Circular Progress Ring matching NxtWave styling
@@ -36,6 +36,8 @@ const CircularProgress = ({ percent }) => {
 
 const MyJourney = () => {
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const queryCourseId = searchParams.get('courseId');
   const apiUrl = (import.meta.env.VITE_API_URL || 'https://next-gen-3v3l.onrender.com').replace(/\/+$/, '');
 
   // Core States
@@ -105,22 +107,43 @@ const MyJourney = () => {
       setCourses(courseList);
       if (courseList.length > 0) {
         let chosenId = courseList[0].id.toString();
-        try {
-          const userStr = localStorage.getItem('user');
-          if (userStr) {
-            const user = JSON.parse(userStr);
-            if (user?.course_id) {
-              const matched = courseList.find(c => c.id === user.course_id);
-              if (matched) chosenId = matched.id.toString();
+        // 1. URL Query parameter takes top priority (e.g. /courses?courseId=2)
+        if (queryCourseId && courseList.some(c => c.id.toString() === queryCourseId.toString())) {
+          chosenId = queryCourseId.toString();
+        } else {
+          try {
+            const userStr = localStorage.getItem('user');
+            if (userStr) {
+              const user = JSON.parse(userStr);
+              if (user?.course_id) {
+                const matched = courseList.find(c => c.id === user.course_id);
+                if (matched) chosenId = matched.id.toString();
+              }
             }
-          }
-        } catch {}
+          } catch {}
+        }
         setSelectedCourseId(chosenId);
       }
     } catch (err) {
       setError('Could not load course list.');
     }
   };
+
+  const handleSelectCourse = (newId) => {
+    const idStr = newId.toString();
+    setSelectedCourseId(idStr);
+    setSearchParams({ courseId: idStr });
+  };
+
+  // Sync if query param changes dynamically
+  useEffect(() => {
+    if (queryCourseId && courses.length > 0) {
+      const match = courses.find(c => c.id.toString() === queryCourseId.toString());
+      if (match && selectedCourseId !== match.id.toString()) {
+        setSelectedCourseId(match.id.toString());
+      }
+    }
+  }, [queryCourseId, courses]);
 
   // Fetch course details, modules and progress
   const fetchCourseData = async (courseId) => {
@@ -362,7 +385,7 @@ const MyJourney = () => {
                 className="form-select form-select-sm fw-bold border-2 mt-1 rounded-2" 
                 style={{ borderColor: '#eab308', minWidth: '280px', height: '38px', fontSize: '0.88rem', backgroundColor: 'var(--bg-card)', color: 'var(--text-primary)' }}
                 value={selectedCourseId}
-                onChange={(e) => setSelectedCourseId(e.target.value)}
+                onChange={(e) => handleSelectCourse(e.target.value)}
               >
                 {courses.map(c => (
                   <option key={c.id} value={c.id}>{c.title}</option>
@@ -601,7 +624,7 @@ const MyJourney = () => {
               <select 
                 className="form-select w-auto fw-semibold px-4 py-2 rounded-pill shadow-xs"
                 value={selectedCourseId || ''}
-                onChange={(e) => setSelectedCourseId(Number(e.target.value))}
+                onChange={(e) => handleSelectCourse(e.target.value)}
                 style={{ 
                   backgroundColor: 'var(--bg-card)', 
                   color: 'var(--text-primary)', 

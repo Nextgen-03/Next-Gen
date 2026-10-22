@@ -1331,14 +1331,14 @@ const Playground = () => {
             <div className="d-flex align-items-center gap-2 flex-wrap">
               {/* Language Selector Dropdown */}
               <div className="d-flex align-items-center gap-1.5">
-                <span className="p-1 rounded-2 border d-inline-flex align-items-center justify-content-center" style={{ width: '28px', height: '28px', backgroundColor: 'var(--bg-card)', borderColor: 'var(--card-border)' }} title="NextGen IDE Workspace">
-                  <i className="bi bi-code-slash text-warning" style={{ fontSize: '0.85rem' }}></i>
+                <span className="p-1 rounded-2 border d-inline-flex align-items-center justify-content-center" style={{ width: '28px', height: '28px', backgroundColor: 'rgba(234, 179, 8, 0.12)', borderColor: '#eab308' }} title="NextGen IDE Workspace">
+                  <i className="bi bi-code-slash" style={{ fontSize: '0.85rem', color: '#eab308' }}></i>
                 </span>
                 <select 
                   value={selectedLanguage} 
                   onChange={(e) => handleLanguageChange(e.target.value)}
-                  className="form-select form-select-sm border rounded-pill px-2.5 py-1 font-monospace fw-bold shadow-none"
-                  style={{ width: '115px', fontSize: '0.8rem', cursor: 'pointer', backgroundColor: 'var(--bg-card)', color: 'var(--text-primary)', borderColor: 'var(--card-border)' }}
+                  className="form-select form-select-sm rounded-pill px-2.5 py-1 font-monospace fw-bold shadow-none"
+                  style={{ width: '115px', fontSize: '0.8rem', cursor: 'pointer', backgroundColor: 'var(--bg-card)', color: 'var(--text-primary)', border: '1.5px solid #eab308' }}
                   aria-label="Select Programming Language"
                 >
                   <option value="web">Web</option>

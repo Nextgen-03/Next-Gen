@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import axios from 'axios';
 import { API_URL } from '../config';
+import { formatCheatSheetContent } from '../utils/cheatSheetFormatter';
 
 const ModuleCheatSheets = () => {
   const { courseId, moduleId } = useParams();
@@ -143,9 +144,10 @@ const ModuleCheatSheets = () => {
   };
 
   const insertImage = () => {
-    const url = prompt("Enter Image Link/URL:");
-    if (url) {
-      insertFormat(`<img src="${url}" class="img-fluid rounded my-3 d-block mx-auto" alt="Image" style="max-height: 380px; object-fit: contain;" />\n`);
+    const url = prompt("Enter Image Link/URL (e.g. https://... or uploaded image link):");
+    if (url && url.trim()) {
+      const cleanUrl = url.trim();
+      insertFormat(`\n<div class="my-3 text-center"><img src="${cleanUrl}" class="img-fluid rounded shadow-sm border" alt="Cheat Sheet Visual" style="max-height: 480px; object-fit: contain;" /></div>\n`);
     }
   };
 
@@ -297,7 +299,7 @@ const ModuleCheatSheets = () => {
                     style={{ height: '493px', fontSize: '15px', lineHeight: '1.6' }}
                   >
                     {content ? (
-                      <div dangerouslySetInnerHTML={{ __html: content }} />
+                      <div dangerouslySetInnerHTML={{ __html: formatCheatSheetContent(content) }} />
                     ) : (
                       <span className="text-muted italic">Nothing to preview yet.</span>
                     )}
@@ -405,7 +407,7 @@ const ModuleCheatSheets = () => {
                 <div 
                   className="cheat-sheet-preview-body"
                   style={{ fontSize: '16px', lineHeight: '1.7', color: '#2d3748' }}
-                  dangerouslySetInnerHTML={{ __html: previewMaterial.content || '<p class="text-muted italic">No content available.</p>' }}
+                  dangerouslySetInnerHTML={{ __html: formatCheatSheetContent(previewMaterial.content || '<p class="text-muted italic">No content available.</p>') }}
                 />
               </div>
               <div className="modal-footer border-top py-2.5 px-4 d-flex justify-content-end">

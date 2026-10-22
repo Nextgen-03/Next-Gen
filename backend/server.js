@@ -464,13 +464,29 @@ const initDatabase = async () => {
         ALTER TABLE coding_practices ADD COLUMN IF NOT EXISTS live_class_id INTEGER REFERENCES live_classes(id) ON DELETE SET NULL;
       `);
 
+      // Create Platform Settings table for Mentor Connect & general platform settings
+      await pool.query(`
+        CREATE TABLE IF NOT EXISTS platform_settings (
+          key VARCHAR(100) PRIMARY KEY,
+          value TEXT,
+          updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        );
+        INSERT INTO platform_settings (key, value)
+        VALUES ('mentor_connect', '{"meeting_link":"https://meet.google.com/new","title":"Live 1-on-1 Mentor Connect","timing":"Daily 6:00 PM – 8:00 PM IST","is_active":true}')
+        ON CONFLICT (key) DO NOTHING;
+      `);
+
 
      console.log("✅ Database tables migration completed successfully");
 
-    // Run Data Seeding & Curriculum Linker
-    await seedInitialData();
-    await repairMismatchedAssessments();
-    await autoLinkCurriculumAssets();
+    // Start server listening as soon as migrations complete
+    startServer();
+
+    // Run Data Seeding & Curriculum Linker in background
+    seedInitialData()
+      .then(() => repairMismatchedAssessments())
+      .then(() => autoLinkCurriculumAssets())
+      .catch((err) => console.error("⚠️ Background initialization error:", err));
 
   } catch (error) {
     console.error("❌ Database migration/initialization error:", error);
@@ -1476,52 +1492,42 @@ const seedInitialData = async () => {
 
 const repairMismatchedAssessments = async () => {
   try {
-    const res = await pool.query(`
-      SELECT a.id, a.title, c.content as material_content, m.title as module_title
+    // Targeted check: only process assessments that actually have mismatched questions
+    const mismatchedCheck = await pool.query(`
+      SELECT DISTINCT a.id, a.title, m.title as module_title
       FROM assessments a
-      LEFT JOIN course_modules m ON a.module_id = m.id
-      LEFT JOIN course_materials c ON c.module_id = a.module_id
-      ORDER BY a.id DESC
+      JOIN course_modules m ON a.module_id = m.id
+      JOIN assessment_questions q ON q.assessment_id = a.id
+      WHERE (
+        (LOWER(m.title) LIKE '%css%' OR LOWER(a.title) LIKE '%css%')
+        AND (q.question LIKE '%Basic Structure of an HTML document%' OR q.question LIKE '%HTML5 element%' OR q.question LIKE '%DOCTYPE%')
+      ) OR (
+        (LOWER(m.title) LIKE '%python%' OR LOWER(a.title) LIKE '%python%')
+        AND (q.question LIKE '%Alan Turing%' OR q.question LIKE '%Narrow AI%')
+      )
     `);
-    
-    for (const row of res.rows) {
-      const qRes = await pool.query("SELECT * FROM assessment_questions WHERE assessment_id = $1", [row.id]);
-      if (qRes.rows.length === 0) continue;
 
+    if (mismatchedCheck.rows.length === 0) {
+      return; // All assessments are topic-accurate; skip cleanly
+    }
+
+    for (const row of mismatchedCheck.rows) {
+      console.log(`🔧 Auto-repairing mismatched questions for Assessment #${row.id} ("${row.title}")...`);
       const combinedTitle = `${row.title || ''} ${row.module_title || ''}`.toLowerCase();
       const isCssModule = combinedTitle.includes("css");
       const isJsModule = combinedTitle.includes("javascript") || combinedTitle.includes("js");
-      const isPythonModule = combinedTitle.includes("python");
-      const isAiModule = combinedTitle.includes("ai") || combinedTitle.includes("artificial intelligence");
+      const sampleText = row.title || (isCssModule ? "CSS cascading style stylesheet" : isJsModule ? "JavaScript" : "Python");
+      const correctQs = generateFallbackMCQs(sampleText);
 
-      const hasHtmlQuestions = qRes.rows.some(q => 
-        q.question.includes("Basic Structure of an HTML document") || q.question.includes("HTML5 element") || q.question.includes("DOCTYPE")
-      );
-
-      const hasAiQuestions = qRes.rows.some(q => 
-        q.question.includes("Alan Turing") || q.question.includes("Narrow AI") || q.question.includes("machine intelligence")
-      );
-
-      let needsRepair = false;
-      if (isCssModule && (hasHtmlQuestions || hasAiQuestions)) needsRepair = true;
-      if (isJsModule && (hasHtmlQuestions || hasAiQuestions)) needsRepair = true;
-      if (isPythonModule && (hasHtmlQuestions || hasAiQuestions)) needsRepair = true;
-
-      if (needsRepair) {
-        console.log(`🔧 Auto-repairing mismatched questions for Assessment #${row.id} ("${row.title}")...`);
-        const sampleText = row.material_content || row.title || (isCssModule ? "CSS cascading style stylesheet" : isJsModule ? "JavaScript" : "Python");
-        const correctQs = generateFallbackMCQs(sampleText);
-
-        await pool.query("DELETE FROM assessment_questions WHERE assessment_id = $1", [row.id]);
-        for (const q of correctQs) {
-          await pool.query(
-            `INSERT INTO assessment_questions (assessment_id, question, options, correct_option, explanation)
-             VALUES ($1, $2, $3, $4, $5)`,
-            [row.id, q.question, JSON.stringify(q.options), parseInt(q.correct_option), q.explanation || null]
-          );
-        }
-        console.log(`✅ Assessment #${row.id} repaired with ${correctQs.length} topic-accurate questions!`);
+      await pool.query("DELETE FROM assessment_questions WHERE assessment_id = $1", [row.id]);
+      for (const q of correctQs) {
+        await pool.query(
+          `INSERT INTO assessment_questions (assessment_id, question, options, correct_option, explanation)
+           VALUES ($1, $2, $3, $4, $5)`,
+          [row.id, q.question, JSON.stringify(q.options), parseInt(q.correct_option), q.explanation || null]
+        );
       }
+      console.log(`✅ Assessment #${row.id} repaired with ${correctQs.length} topic-accurate questions!`);
     }
   } catch (err) {
     console.error("❌ Assessment repair error:", err);
@@ -1763,6 +1769,66 @@ app.put('/api/auth/profile', verifyToken, async (req, res) => {
   }
 });
 
+// ----------------- MENTOR CONNECT ROUTES -----------------
+
+// Fetch Mentor Connect Settings (Public/Student/Admin)
+app.get('/api/mentor-connect', async (req, res) => {
+  try {
+    const result = await pool.query("SELECT value FROM platform_settings WHERE key = 'mentor_connect'");
+    if (result.rows.length > 0 && result.rows[0].value) {
+      try {
+        const config = JSON.parse(result.rows[0].value);
+        return res.json(config);
+      } catch (e) {
+        return res.json({
+          meeting_link: result.rows[0].value,
+          title: 'Live 1-on-1 Mentor Connect',
+          timing: 'Daily 6:00 PM – 8:00 PM IST',
+          is_active: true
+        });
+      }
+    }
+    res.json({
+      meeting_link: 'https://meet.google.com/new',
+      title: 'Live 1-on-1 Mentor Connect',
+      timing: 'Daily 6:00 PM – 8:00 PM IST',
+      is_active: true
+    });
+  } catch (error) {
+    console.error("Fetch mentor connect error:", error);
+    res.status(500).json({ message: "Internal server error" });
+  }
+});
+
+// Update Mentor Connect Settings (Admin only)
+app.put('/api/mentor-connect', verifyToken, verifyAdmin, async (req, res) => {
+  try {
+    const { meeting_link, title, timing, is_active } = req.body;
+    const value = JSON.stringify({
+      meeting_link: (meeting_link || '').trim() || 'https://meet.google.com/new',
+      title: (title || '').trim() || 'Live 1-on-1 Mentor Connect',
+      timing: (timing || '').trim() || 'Daily 6:00 PM – 8:00 PM IST',
+      is_active: is_active !== undefined ? is_active : true,
+      updated_at: new Date().toISOString()
+    });
+
+    await pool.query(
+      `INSERT INTO platform_settings (key, value, updated_at) 
+       VALUES ('mentor_connect', $1, CURRENT_TIMESTAMP)
+       ON CONFLICT (key) DO UPDATE SET value = $1, updated_at = CURRENT_TIMESTAMP`,
+      [value]
+    );
+
+    res.json({
+      message: "Mentor Connect meeting link and details updated successfully!",
+      settings: JSON.parse(value)
+    });
+  } catch (error) {
+    console.error("Update mentor connect error:", error);
+    res.status(500).json({ message: "Failed to update mentor connect settings" });
+  }
+});
+
 // ----------------- COURSE ROUTES -----------------
 
 // Fetch All Courses
@@ -1798,48 +1864,88 @@ app.get('/api/courses/:id', async (req, res) => {
       [courseId]
     );
 
-    // Build module details map
+    // Build module details map using efficient batch queries
+    const modIds = modulesResult.rows.map(m => m.id);
+    let itemsRows = [], liveClassesRows = [], materialsRows = [], assessmentsRows = [], subtopicsRows = [], codingPracticesRows = [];
+
+    if (modIds.length > 0) {
+      const [
+        itemsRes,
+        liveClassesRes,
+        materialsRes,
+        assessmentsRes,
+        subtopicsRes,
+        codingPracticesRes
+      ] = await Promise.all([
+        pool.query("SELECT * FROM course_items WHERE module_id = ANY($1) ORDER BY display_order ASC", [modIds]),
+        pool.query("SELECT * FROM live_classes WHERE module_id = ANY($1) ORDER BY id ASC", [modIds]),
+        pool.query("SELECT * FROM course_materials WHERE module_id = ANY($1) ORDER BY created_at DESC", [modIds]),
+        pool.query(`
+          SELECT a.*, COALESCE(q.cnt, 0)::int as actual_questions_count 
+          FROM assessments a 
+          LEFT JOIN (
+            SELECT assessment_id, COUNT(*) as cnt 
+            FROM assessment_questions 
+            GROUP BY assessment_id
+          ) q ON q.assessment_id = a.id 
+          WHERE a.module_id = ANY($1) 
+          ORDER BY a.id ASC
+        `, [modIds]),
+        pool.query("SELECT * FROM course_subtopics WHERE module_id = ANY($1) ORDER BY display_order ASC", [modIds]),
+        pool.query("SELECT * FROM coding_practices WHERE module_id = ANY($1) ORDER BY id ASC", [modIds])
+      ]);
+
+      itemsRows = itemsRes.rows;
+      liveClassesRows = liveClassesRes.rows;
+      materialsRows = materialsRes.rows;
+      assessmentsRows = assessmentsRes.rows;
+      subtopicsRows = subtopicsRes.rows;
+      codingPracticesRows = codingPracticesRes.rows;
+    }
+
+    // Group assets by module_id
+    const itemsByModule = new Map();
+    const liveClassesByModule = new Map();
+    const materialsByModule = new Map();
+    const assessmentsByModule = new Map();
+    const subtopicsByModule = new Map();
+    const codingPracticesByModule = new Map();
+
+    itemsRows.forEach(item => {
+      if (!itemsByModule.has(item.module_id)) itemsByModule.set(item.module_id, []);
+      itemsByModule.get(item.module_id).push(item);
+    });
+    liveClassesRows.forEach(lc => {
+      if (!liveClassesByModule.has(lc.module_id)) liveClassesByModule.set(lc.module_id, []);
+      liveClassesByModule.get(lc.module_id).push(lc);
+    });
+    materialsRows.forEach(mat => {
+      if (!materialsByModule.has(mat.module_id)) materialsByModule.set(mat.module_id, []);
+      materialsByModule.get(mat.module_id).push(mat);
+    });
+    assessmentsRows.forEach(ass => {
+      if (!assessmentsByModule.has(ass.module_id)) assessmentsByModule.set(ass.module_id, []);
+      assessmentsByModule.get(ass.module_id).push(ass);
+    });
+    subtopicsRows.forEach(sub => {
+      if (!subtopicsByModule.has(sub.module_id)) subtopicsByModule.set(sub.module_id, []);
+      subtopicsByModule.get(sub.module_id).push(sub);
+    });
+    codingPracticesRows.forEach(cp => {
+      if (!codingPracticesByModule.has(cp.module_id)) codingPracticesByModule.set(cp.module_id, []);
+      codingPracticesByModule.get(cp.module_id).push(cp);
+    });
+
     const allModulesMap = new Map();
     for (const mod of modulesResult.rows) {
-      const itemsResult = await pool.query(
-        "SELECT * FROM course_items WHERE module_id = $1 ORDER BY display_order ASC",
-        [mod.id]
-      );
-      
-      const liveClassesResult = await pool.query(
-        "SELECT * FROM live_classes WHERE module_id = $1 ORDER BY id ASC",
-        [mod.id]
-      );
- 
-      const materialsResult = await pool.query(
-        "SELECT * FROM course_materials WHERE module_id = $1 ORDER BY created_at DESC",
-        [mod.id]
-      );
- 
-      const assessmentsResult = await pool.query(
-        `SELECT a.*, (SELECT COUNT(*) FROM assessment_questions WHERE assessment_id = a.id) as actual_questions_count 
-         FROM assessments a WHERE a.module_id = $1 ORDER BY a.id ASC`,
-        [mod.id]
-      );
- 
-      const subtopicsResult = await pool.query(
-        "SELECT * FROM course_subtopics WHERE module_id = $1 ORDER BY display_order ASC",
-        [mod.id]
-      );
- 
-      const codingPracticesResult = await pool.query(
-        "SELECT * FROM coding_practices WHERE module_id = $1 ORDER BY id ASC",
-        [mod.id]
-      );
-
       allModulesMap.set(mod.id, {
         ...mod,
-        items: itemsResult.rows,
-        live_classes: liveClassesResult.rows,
-        materials: materialsResult.rows,
-        assessments: assessmentsResult.rows,
-        subtopics: subtopicsResult.rows,
-        coding_practices: codingPracticesResult.rows,
+        items: itemsByModule.get(mod.id) || [],
+        live_classes: liveClassesByModule.get(mod.id) || [],
+        materials: materialsByModule.get(mod.id) || [],
+        assessments: assessmentsByModule.get(mod.id) || [],
+        subtopics: subtopicsByModule.get(mod.id) || [],
+        coding_practices: codingPracticesByModule.get(mod.id) || [],
         sub_modules: []
       });
     }
@@ -6489,9 +6595,29 @@ io.on('connection', (socket) => {
   });
 });
 
-// Initialize database tables and seed data, then launch the HTTP/Socket.io server
-initDatabase().then(() => {
+let isListening = false;
+function startServer() {
+  if (isListening) return;
+  isListening = true;
   server.listen(PORT, () => {
     console.log(`🚀 NextGen Backend Server running at http://localhost:${PORT}`);
   });
+}
+
+server.on('error', (err) => {
+  if (err.code === 'EADDRINUSE') {
+    console.error(`\n❌ [PORT CONFLICT] Port ${PORT} is already in use by another process.`);
+    console.error(`💡 To resolve this on Windows PowerShell, run:`);
+    console.error(`   Stop-Process -Id (Get-NetTCPConnection -LocalPort ${PORT}).OwningProcess -Force\n`);
+  } else {
+    console.error('❌ Server startup error:', err);
+  }
+  process.exit(1);
+});
+
+// Initialize database tables and start server
+initDatabase().catch(err => {
+  console.error("❌ Database migration/initialization error:", err);
+  // Still attempt to bind server so health/status checks work
+  startServer();
 });

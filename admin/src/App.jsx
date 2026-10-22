@@ -30,6 +30,56 @@ const isTokenExpired = (token) => {
   }
 };
 
+class ErrorBoundary extends React.Component {
+  constructor(props) {
+    super(props);
+    this.state = { hasError: false, error: null };
+  }
+
+  static getDerivedStateFromError(error) {
+    return { hasError: true, error };
+  }
+
+  componentDidCatch(error, errorInfo) {
+    console.error("ErrorBoundary caught runtime error:", error, errorInfo);
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="container py-5 text-center my-4">
+          <div className="card shadow-sm border-0 rounded-4 p-5 mx-auto bg-white" style={{ maxWidth: '600px' }}>
+            <div className="text-warning mb-3">
+              <i className="bi bi-exclamation-triangle-fill display-3"></i>
+            </div>
+            <h4 className="fw-bold text-dark mb-2">Display Error in Course Workspace</h4>
+            <p className="text-muted small mb-4">
+              {this.state.error?.message || "An unexpected rendering error occurred. Please try reloading the page."}
+            </p>
+            <div className="d-flex justify-content-center gap-2">
+              <button 
+                type="button" 
+                className="btn btn-primary btn-sm px-4 fw-bold"
+                onClick={() => window.location.reload()}
+              >
+                <i className="bi bi-arrow-clockwise me-1.5"></i> Reload
+              </button>
+              <button 
+                type="button" 
+                className="btn btn-outline-secondary btn-sm px-4 fw-bold"
+                onClick={() => { window.location.href = '/'; }}
+              >
+                <i className="bi bi-house me-1.5"></i> Go to Dashboard
+              </button>
+            </div>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
 // Layout wrapper that guards access and limits layout rendering to authenticated admins
 const ProtectedLayout = () => {
   const token = localStorage.getItem('admin_token');
@@ -60,7 +110,9 @@ const ProtectedLayout = () => {
       <div className="main-content">
         <Navbar />
         <div className="container-fluid p-4">
-          <Outlet />
+          <ErrorBoundary>
+            <Outlet />
+          </ErrorBoundary>
         </div>
       </div>
     </div>
@@ -69,7 +121,8 @@ const ProtectedLayout = () => {
 
 function App() {
   return (
-    <Router>
+    <ErrorBoundary>
+      <Router>
       <Routes>
         <Route path="/login" element={<Login />} />
         
@@ -91,6 +144,7 @@ function App() {
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </Router>
+  </ErrorBoundary>
   );
 }
 

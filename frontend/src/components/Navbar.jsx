@@ -26,6 +26,24 @@ const Navbar = ({ theme, toggleTheme }) => {
   const [isSavingProfile, setIsSavingProfile] = useState(false);
   const [profileMsg, setProfileMsg] = useState({ text: '', type: '' });
 
+  // Mentor Connect modal state
+  const [isMentorModalOpen, setIsMentorModalOpen] = useState(false);
+  const [mentorConfig, setMentorConfig] = useState({
+    meeting_link: 'https://meet.google.com/new',
+    title: 'Live 1-on-1 Mentor Connect',
+    timing: 'Daily 6:00 PM – 8:00 PM IST',
+    is_active: true
+  });
+  const [isCopied, setIsCopied] = useState(false);
+
+  useEffect(() => {
+    axios.get(`${API_URL}/api/mentor-connect`)
+      .then(res => {
+        if (res.data) setMentorConfig(res.data);
+      })
+      .catch(err => console.warn('Could not load mentor connect config', err));
+  }, []);
+
   useEffect(() => {
     const handleAuthChange = () => {
       try {
@@ -134,9 +152,25 @@ const Navbar = ({ theme, toggleTheme }) => {
           </Link>
           
           <div className="d-flex align-items-center gap-2 gap-sm-3">
-            <a href="#contact" className="top-nav-link d-none d-sm-inline-block">
-              Contact Us
-            </a>
+            <button 
+              type="button"
+              onClick={() => {
+                axios.get(`${API_URL}/api/mentor-connect`).then(r => r.data && setMentorConfig(r.data)).catch(() => {});
+                setIsMentorModalOpen(true);
+              }}
+              className="btn btn-sm d-none d-sm-inline-flex align-items-center gap-1.5 rounded-pill px-3 py-1 fw-semibold shadow-2xs"
+              style={{ 
+                fontSize: '0.82rem', 
+                backgroundColor: 'rgba(234, 179, 8, 0.14)', 
+                color: '#eab308', 
+                border: '1.5px solid #eab308' 
+              }}
+              title="Connect with your NextGen mentor"
+            >
+              <i className="bi bi-camera-video-fill"></i>
+              <span>Mentor Connect</span>
+              <span className="rounded-circle" style={{ width: '6px', height: '6px', backgroundColor: '#22c55e', display: 'inline-block' }}></span>
+            </button>
             
             <button 
               onClick={toggleTheme} 
@@ -502,6 +536,127 @@ const Navbar = ({ theme, toggleTheme }) => {
                     </button>
                   </div>
                 </form>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Mentor Connect Live Meeting Modal */}
+      {isMentorModalOpen && (
+        <div 
+          className="modal fade show d-block" 
+          tabIndex="-1" 
+          style={{ backgroundColor: 'rgba(15, 23, 42, 0.65)', backdropFilter: 'blur(8px)', zIndex: 9999 }}
+        >
+          <div className="modal-dialog modal-dialog-centered" style={{ maxWidth: '480px' }}>
+            <div className="modal-content border-0 shadow-2xl rounded-4 overflow-hidden" style={{ background: 'var(--bg-card)', borderColor: 'var(--card-border)' }}>
+              
+              {/* Premium Top Bar */}
+              <div 
+                className="w-100" 
+                style={{ 
+                  height: '6px', 
+                  background: 'linear-gradient(90deg, #facc15 0%, #eab308 100%)' 
+                }}
+              />
+
+              <div className="modal-body p-4 text-center">
+                {/* Close Button */}
+                <div className="d-flex justify-content-end mb-2">
+                  <button 
+                    type="button" 
+                    className="btn-close" 
+                    onClick={() => {
+                      setIsMentorModalOpen(false);
+                      setIsCopied(false);
+                    }}
+                    aria-label="Close"
+                  ></button>
+                </div>
+
+                {/* Live Mentor Icon */}
+                <div className="mb-3 d-flex justify-content-center">
+                  <div 
+                    className="rounded-circle d-flex align-items-center justify-content-center shadow-sm"
+                    style={{ 
+                      width: '74px', 
+                      height: '74px', 
+                      backgroundColor: 'rgba(234, 179, 8, 0.15)', 
+                      color: '#eab308',
+                      border: '2px solid rgba(234, 179, 8, 0.4)'
+                    }}
+                  >
+                    <i className="bi bi-camera-video-fill fs-2"></i>
+                  </div>
+                </div>
+
+                <div className="d-flex justify-content-center mb-2">
+                  <span className="badge rounded-pill px-3 py-1 d-inline-flex align-items-center gap-1.5 fw-semibold" style={{ fontSize: '11px', backgroundColor: 'rgba(34, 197, 94, 0.15)', color: '#22c55e', border: '1px solid rgba(34, 197, 94, 0.3)' }}>
+                    <span className="rounded-circle" style={{ width: '6px', height: '6px', backgroundColor: '#22c55e' }}></span>
+                    Live Mentor Channel Available
+                  </span>
+                </div>
+
+                <h4 className="fw-bold mb-1" style={{ color: 'var(--text-primary)' }}>
+                  {mentorConfig.title || '1-on-1 Mentor Connect'}
+                </h4>
+                <p className="text-secondary small mb-3">
+                  Have doubts about your project, coding assignments, or placement prep? Connect directly with our lead industry instructors.
+                </p>
+
+                {/* Timing Badge */}
+                <div className="p-2.5 rounded-3 border mb-3 text-start d-flex align-items-center gap-2" style={{ backgroundColor: 'var(--bg-color)', borderColor: 'var(--card-border)' }}>
+                  <i className="bi bi-calendar2-week-fill text-warning fs-5"></i>
+                  <div>
+                    <strong className="d-block small" style={{ color: 'var(--text-primary)' }}>Session Schedule</strong>
+                    <span className="text-muted small" style={{ fontSize: '12px' }}>{mentorConfig.timing || 'Daily 6:00 PM – 8:00 PM IST'}</span>
+                  </div>
+                </div>
+
+                {/* Meeting Link Preview with Copy */}
+                <div className="p-2.5 rounded-3 border mb-4 d-flex align-items-center justify-content-between gap-2" style={{ backgroundColor: 'var(--bg-color)', borderColor: 'var(--card-border)' }}>
+                  <div className="text-truncate text-start font-monospace small" style={{ color: 'var(--text-secondary)' }}>
+                    <i className="bi bi-link-45deg me-1"></i>
+                    {mentorConfig.meeting_link || 'https://meet.google.com/new'}
+                  </div>
+                  <button 
+                    type="button" 
+                    className="btn btn-sm btn-outline-secondary rounded-pill px-2.5 py-1 text-nowrap fw-semibold"
+                    style={{ fontSize: '11px' }}
+                    onClick={() => {
+                      navigator.clipboard.writeText(mentorConfig.meeting_link || 'https://meet.google.com/new');
+                      setIsCopied(true);
+                      setTimeout(() => setIsCopied(false), 2500);
+                    }}
+                  >
+                    <i className={`bi ${isCopied ? 'bi-check-lg text-success' : 'bi-clipboard'}`}></i> {isCopied ? 'Copied!' : 'Copy'}
+                  </button>
+                </div>
+
+                {/* Actions */}
+                <div className="d-flex flex-column gap-2">
+                  <a 
+                    href={mentorConfig.meeting_link || 'https://meet.google.com/new'}
+                    target="_blank" 
+                    rel="noopener noreferrer"
+                    className="btn w-100 py-2.5 fw-bold text-dark rounded-3 shadow-sm d-flex align-items-center justify-content-center gap-2"
+                    style={{ backgroundColor: '#eab308', borderColor: '#eab308' }}
+                  >
+                    <span>Join Live Mentor Session</span>
+                    <i className="bi bi-box-arrow-up-right"></i>
+                  </a>
+                  <button 
+                    type="button" 
+                    className="btn btn-sm text-secondary"
+                    onClick={() => {
+                      setIsMentorModalOpen(false);
+                      setIsCopied(false);
+                    }}
+                  >
+                    Close
+                  </button>
+                </div>
               </div>
             </div>
           </div>

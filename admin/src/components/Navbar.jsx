@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 const Navbar = () => {
@@ -14,6 +14,16 @@ const Navbar = () => {
       console.error("Error parsing user from localStorage:", e);
     }
   }
+
+  const [adminAvatar, setAdminAvatar] = useState(() => localStorage.getItem('admin_avatar') || 'https://randomuser.me/api/portraits/men/32.jpg');
+
+  useEffect(() => {
+    const handleAvatarUpdate = () => {
+      setAdminAvatar(localStorage.getItem('admin_avatar') || 'https://randomuser.me/api/portraits/men/32.jpg');
+    };
+    window.addEventListener('admin_avatar_updated', handleAvatarUpdate);
+    return () => window.removeEventListener('admin_avatar_updated', handleAvatarUpdate);
+  }, []);
 
   const handleLogout = (e) => {
     e.preventDefault();
@@ -43,7 +53,23 @@ const Navbar = () => {
           </button>
           <div className="dropdown">
             <a href="#" className="d-flex align-items-center text-decoration-none dropdown-toggle text-dark" data-bs-toggle="dropdown" aria-expanded="false">
-              <img src="https://randomuser.me/api/portraits/men/32.jpg" alt="" width="32" height="32" className="rounded-circle me-2" />
+              {adminAvatar && adminAvatar !== 'none' ? (
+                <img 
+                  src={adminAvatar} 
+                  alt="" 
+                  width="32" 
+                  height="32" 
+                  className="rounded-circle me-2" 
+                  style={{ border: '2px solid #facc15', objectFit: 'cover' }} 
+                />
+              ) : (
+                <div 
+                  className="rounded-circle me-2 d-inline-flex align-items-center justify-content-center fw-bold" 
+                  style={{ width: '32px', height: '32px', backgroundColor: 'rgba(250, 204, 21, 0.2)', border: '2px solid #facc15', color: '#854d0e', fontSize: '12px' }}
+                >
+                  {adminName.slice(0, 2).toUpperCase()}
+                </div>
+              )}
               <strong>{adminName}</strong>
             </a>
             <ul className="dropdown-menu dropdown-menu-end shadow">
