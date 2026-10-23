@@ -1,6 +1,6 @@
 import express from 'express';
 import cors from 'cors';
-import 'dotenv/config';
+import dotenv from 'dotenv';
 import pg from 'pg';
 import dns from 'dns';
 import multer from 'multer';
@@ -12,6 +12,11 @@ import validator from 'validator';
 import { fileURLToPath } from 'url';
 import http from 'http';
 import { Server } from 'socket.io';
+
+// Get __dirname equivalent in ES Modules and load environment variables safely
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+dotenv.config({ path: path.join(__dirname, '.env') });
 
 // Prefer IPv4 resolution to prevent ENOTFOUND on cloud database poolers
 if (dns && dns.setDefaultResultOrder) {
@@ -44,10 +49,6 @@ const io = new Server(server, {
 
 const PORT = process.env.PORT || 5000;
 const JWT_SECRET = process.env.JWT_SECRET || 'nextgen_jwt_secret_key_2026';
-
-// Get __dirname equivalent in ES Modules
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
 
 // ==========================================
 // 2. MIDDLEWARE CONFIGURATION

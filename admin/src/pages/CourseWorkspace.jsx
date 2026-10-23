@@ -17,6 +17,7 @@ const CourseWorkspace = () => {
   const [modules, setModules] = useState([]);
   const [newModuleTitle, setNewModuleTitle] = useState('');
   const [newModuleCycle, setNewModuleCycle] = useState('Growth Cycle 1');
+  const [newParentModuleId, setNewParentModuleId] = useState('');
   const [openModules, setOpenModules] = useState({});
 
   // Edit Module & Sub-Module Titles State
