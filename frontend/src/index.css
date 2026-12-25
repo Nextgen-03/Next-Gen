@@ -798,6 +798,218 @@ footer .form-control::placeholder {
   color: var(--text-primary) !important;
 }
 
+/* Cheat Sheet Tables, Headers, Badges & Light Surfaces (Dark Mode) */
+[data-theme='dark'] .cheat-sheet-content table,
+[data-theme='dark'] .cheat-sheet-content .table {
+  --bs-table-bg: transparent !important;
+  --bs-table-bg-type: transparent !important;
+  --bs-table-bg-state: transparent !important;
+  --bs-table-accent-bg: transparent !important;
+  --bs-table-color: var(--text-primary) !important;
+  --bs-table-border-color: rgba(255, 255, 255, 0.14) !important;
+  --bs-table-striped-bg: rgba(255, 255, 255, 0.03) !important;
+  --bs-table-striped-color: var(--text-primary) !important;
+  --bs-table-hover-bg: rgba(255, 255, 255, 0.05) !important;
+  --bs-table-hover-color: var(--text-primary) !important;
+  background-color: transparent !important;
+  color: var(--text-primary) !important;
+  border-color: rgba(255, 255, 255, 0.14) !important;
+}
+
+[data-theme='dark'] .cheat-sheet-content thead,
+[data-theme='dark'] .cheat-sheet-content thead tr,
+[data-theme='dark'] .cheat-sheet-content thead th,
+[data-theme='dark'] .cheat-sheet-content thead td,
+[data-theme='dark'] .cheat-sheet-content tr th,
+[data-theme='dark'] .cheat-sheet-content .table-light,
+[data-theme='dark'] .cheat-sheet-content .table-light > th,
+[data-theme='dark'] .cheat-sheet-content .table-light > td,
+[data-theme='dark'] .cheat-sheet-content .table-secondary,
+[data-theme='dark'] .cheat-sheet-content .table-secondary > th,
+[data-theme='dark'] .cheat-sheet-content .table-secondary > td {
+  --bs-table-bg: #27272a !important;
+  --bs-table-bg-type: #27272a !important;
+  --bs-table-bg-state: #27272a !important;
+  --bs-table-accent-bg: #27272a !important;
+  --bs-table-color: #facc15 !important;
+  background: #27272a !important;
+  background-color: #27272a !important;
+  box-shadow: none !important;
+  color: #facc15 !important;
+  border-color: rgba(255, 255, 255, 0.18) !important;
+}
+
+[data-theme='dark'] .cheat-sheet-content thead th *,
+[data-theme='dark'] .cheat-sheet-content thead td *,
+[data-theme='dark'] .cheat-sheet-content tr th * {
+  color: #facc15 !important;
+}
+
+[data-theme='dark'] .cheat-sheet-content tbody tr,
+[data-theme='dark'] .cheat-sheet-content tbody td,
+[data-theme='dark'] .cheat-sheet-content tbody th {
+  border-color: rgba(255, 255, 255, 0.12) !important;
+  color: var(--text-primary) !important;
+}
+
+[data-theme='dark'] .cheat-sheet-content tbody td {
+  --bs-table-bg: transparent !important;
+  --bs-table-bg-type: transparent !important;
+  --bs-table-accent-bg: transparent !important;
+  background-color: transparent !important;
+  box-shadow: none !important;
+}
+
+[data-theme='dark'] .cheat-sheet-content tbody th {
+  --bs-table-bg: rgba(255, 255, 255, 0.04) !important;
+  background: rgba(255, 255, 255, 0.04) !important;
+  background-color: rgba(255, 255, 255, 0.04) !important;
+  box-shadow: none !important;
+  color: var(--text-primary) !important;
+}
+
+[data-theme='dark'] .cheat-sheet-content tbody th * {
+  color: var(--text-primary) !important;
+}
+
+[data-theme='dark'] .cheat-sheet-content .table-striped > tbody > tr:nth-of-type(odd) > * {
+  --bs-table-bg-type: rgba(255, 255, 255, 0.03) !important;
+  background-color: rgba(255, 255, 255, 0.03) !important;
+  box-shadow: none !important;
+  color: var(--text-primary) !important;
+}
+
+[data-theme='dark'] .cheat-sheet-content .table-hover > tbody > tr:hover > * {
+  --bs-table-bg-state: rgba(255, 255, 255, 0.05) !important;
+  background-color: rgba(255, 255, 255, 0.05) !important;
+  box-shadow: none !important;
+  color: var(--text-primary) !important;
+}
+
+/* Override light inline backgrounds inside cheat sheet content */
+[data-theme='dark'] .cheat-sheet-content [style*="background: #fff" i],
+[data-theme='dark'] .cheat-sheet-content [style*="background:#fff" i],
+[data-theme='dark'] .cheat-sheet-content [style*="background-color: #fff" i],
+[data-theme='dark'] .cheat-sheet-content [style*="background-color:#fff" i],
+[data-theme='dark'] .cheat-sheet-content [style*="background: white" i],
+[data-theme='dark'] .cheat-sheet-content [style*="background-color: white" i],
+[data-theme='dark'] .cheat-sheet-content [style*="#f8fafc" i],
+[data-theme='dark'] .cheat-sheet-content [style*="#f1f5f9" i],
+[data-theme='dark'] .cheat-sheet-content [style*="#f8f9fa" i],
+[data-theme='dark'] .cheat-sheet-content [style*="#f9fafb" i],
+[data-theme='dark'] .cheat-sheet-content [style*="#f3f4f6" i],
+[data-theme='dark'] .cheat-sheet-content [style*="#e2e8f0" i],
+[data-theme='dark'] .cheat-sheet-content [style*="#e9ecef" i],
+[data-theme='dark'] .cheat-sheet-content [style*="#f4f4f5" i],
+[data-theme='dark'] .cheat-sheet-content [style*="#edf2f7" i],
+[data-theme='dark'] .cheat-sheet-content [style*="#fafafa" i],
+[data-theme='dark'] .cheat-sheet-content [style*="#f5f5f5" i],
+[data-theme='dark'] .cheat-sheet-content [style*="rgb(255, 255, 255)" i],
+[data-theme='dark'] .cheat-sheet-content [style*="rgb(248, 250, 252)" i],
+[data-theme='dark'] .cheat-sheet-content [style*="rgb(241, 245, 249)" i],
+[data-theme='dark'] .cheat-sheet-content [style*="rgb(248, 249, 250)" i] {
+  background: #27272a !important;
+  background-color: #27272a !important;
+  color: var(--text-primary) !important;
+  border-color: rgba(255, 255, 255, 0.14) !important;
+}
+
+/* Override light red/pink error badges & subtle Bootstrap badges */
+[data-theme='dark'] .cheat-sheet-content .bg-danger-subtle,
+[data-theme='dark'] .cheat-sheet-content [style*="#fee2e2" i],
+[data-theme='dark'] .cheat-sheet-content [style*="#fecaca" i],
+[data-theme='dark'] .cheat-sheet-content [style*="#fef2f2" i],
+[data-theme='dark'] .cheat-sheet-content [style*="#f8d7da" i],
+[data-theme='dark'] .cheat-sheet-content [style*="#ffebee" i],
+[data-theme='dark'] .cheat-sheet-content [style*="#fde8e8" i],
+[data-theme='dark'] .cheat-sheet-content [style*="#ffe4e6" i],
+[data-theme='dark'] .cheat-sheet-content [style*="#f5c2c7" i],
+[data-theme='dark'] .cheat-sheet-content [style*="#fbd5d5" i],
+[data-theme='dark'] .cheat-sheet-content [style*="#fed7d7" i],
+[data-theme='dark'] .cheat-sheet-content [style*="#ffd6d6" i],
+[data-theme='dark'] .cheat-sheet-content [style*="#fce7f3" i],
+[data-theme='dark'] .cheat-sheet-content [style*="rgb(254, 226, 226)" i],
+[data-theme='dark'] .cheat-sheet-content [style*="rgb(248, 215, 218)" i] {
+  background: rgba(239, 68, 68, 0.2) !important;
+  background-color: rgba(239, 68, 68, 0.2) !important;
+  color: #fca5a5 !important;
+  border-color: rgba(239, 68, 68, 0.35) !important;
+}
+
+[data-theme='dark'] .cheat-sheet-content .bg-danger-subtle * {
+  color: #fca5a5 !important;
+}
+
+[data-theme='dark'] .cheat-sheet-content .bg-warning-subtle {
+  background-color: rgba(250, 204, 21, 0.18) !important;
+  color: #fde047 !important;
+  border-color: rgba(250, 204, 21, 0.35) !important;
+}
+
+[data-theme='dark'] .cheat-sheet-content .bg-success-subtle {
+  background-color: rgba(16, 185, 129, 0.18) !important;
+  color: #6ee7b7 !important;
+  border-color: rgba(16, 185, 129, 0.35) !important;
+}
+
+[data-theme='dark'] .cheat-sheet-content .bg-info-subtle {
+  background-color: rgba(14, 165, 233, 0.18) !important;
+  color: #7dd3fc !important;
+  border-color: rgba(14, 165, 233, 0.35) !important;
+}
+
+[data-theme='dark'] .cheat-sheet-content .bg-primary-subtle {
+  background-color: rgba(250, 204, 21, 0.16) !important;
+  color: #fde047 !important;
+  border-color: rgba(250, 204, 21, 0.35) !important;
+}
+
+[data-theme='dark'] .cheat-sheet-content .bg-secondary-subtle {
+  background-color: rgba(148, 163, 184, 0.18) !important;
+  color: #e2e8f0 !important;
+  border-color: rgba(148, 163, 184, 0.3) !important;
+}
+
+[data-theme='dark'] .cheat-sheet-content .badge.bg-light {
+  background-color: #27272a !important;
+  color: #facc15 !important;
+  border-color: rgba(255, 255, 255, 0.15) !important;
+}
+
+[data-theme='dark'] .cheat-sheet-content .card,
+[data-theme='dark'] .cheat-sheet-content .card-body {
+  background-color: #121215 !important;
+  border-color: rgba(255, 255, 255, 0.1) !important;
+}
+
+[data-theme='dark'] .cheat-sheet-content .card-header,
+[data-theme='dark'] .cheat-sheet-content .card-footer {
+  background-color: #1f1f23 !important;
+  border-color: rgba(255, 255, 255, 0.1) !important;
+  color: var(--text-primary) !important;
+}
+
+[data-theme='dark'] .cheat-sheet-content .alert-warning {
+  background-color: rgba(250, 204, 21, 0.12) !important;
+  border-color: rgba(250, 204, 21, 0.35) !important;
+}
+
+[data-theme='dark'] .cheat-sheet-content .alert-danger {
+  background-color: rgba(239, 68, 68, 0.14) !important;
+  border-color: rgba(239, 68, 68, 0.35) !important;
+}
+
+[data-theme='dark'] .cheat-sheet-content .alert-success {
+  background-color: rgba(16, 185, 129, 0.14) !important;
+  border-color: rgba(16, 185, 129, 0.35) !important;
+}
+
+[data-theme='dark'] .cheat-sheet-content .alert-light,
+[data-theme='dark'] .cheat-sheet-content .alert-secondary {
+  background-color: #27272a !important;
+  border-color: rgba(255, 255, 255, 0.14) !important;
+}
+
 /* Important Note & Alerts in Problem Description (Dark Mode) */
 [data-theme='dark'] .problem-desc-html .alert,
 [data-theme='dark'] .problem-description-body .alert,
