@@ -793,6 +793,54 @@ footer .form-control::placeholder {
   color: var(--text-primary) !important;
 }
 
+/* Keep subtitle/muted text clearly visible on dark banners inside cheat sheets (Light & Dark Mode) */
+.cheat-sheet-content .bg-dark .text-secondary:not(.badge),
+.cheat-sheet-content .bg-dark .text-muted:not(.badge),
+.cheat-sheet-content .bg-dark .text-body-secondary:not(.badge),
+.cheat-sheet-content .text-white .text-secondary:not(.badge),
+.cheat-sheet-content .text-white .text-muted:not(.badge),
+.cheat-sheet-content .text-white .text-body-secondary:not(.badge),
+.cheat-sheet-content [style*="#0f172a" i] .text-secondary:not(.badge),
+.cheat-sheet-content [style*="#0f172a" i] .text-muted:not(.badge),
+.cheat-sheet-content [style*="#0f172a" i] .text-body-secondary:not(.badge),
+.cheat-sheet-content [style*="#1e293b" i] .text-secondary:not(.badge),
+.cheat-sheet-content [style*="#1e293b" i] .text-muted:not(.badge),
+.cheat-sheet-content [style*="#1e293b" i] .text-body-secondary:not(.badge),
+.cheat-sheet-content [style*="#18181b" i] .text-secondary:not(.badge),
+.cheat-sheet-content [style*="#18181b" i] .text-muted:not(.badge),
+.cheat-sheet-content [style*="#09090b" i] .text-secondary:not(.badge),
+.cheat-sheet-content [style*="#09090b" i] .text-muted:not(.badge),
+.cheat-sheet-content [style*="#111827" i] .text-secondary:not(.badge),
+.cheat-sheet-content [style*="#111827" i] .text-muted:not(.badge),
+.cheat-sheet-content [style*="#020617" i] .text-secondary:not(.badge),
+.cheat-sheet-content [style*="#020617" i] .text-muted:not(.badge),
+.cheat-sheet-content [style*="#000" i] .text-secondary:not(.badge),
+.cheat-sheet-content [style*="#000" i] .text-muted:not(.badge),
+.cheat-sheet-content [style*="rgb(15, 23, 42)" i] .text-secondary:not(.badge),
+.cheat-sheet-content [style*="rgb(15, 23, 42)" i] .text-muted:not(.badge),
+.cheat-sheet-content [style*="rgb(30, 41, 59)" i] .text-secondary:not(.badge),
+.cheat-sheet-content [style*="rgb(30, 41, 59)" i] .text-muted:not(.badge),
+.cheat-sheet-content .bg-dark > p:not([class*="bg-"]),
+.cheat-sheet-content .text-white > p:not([class*="bg-"]),
+.cheat-sheet-content [style*="#0f172a" i] > p:not([class*="bg-"]),
+.cheat-sheet-content [style*="#1e293b" i] > p:not([class*="bg-"]),
+.cheat-sheet-content [style*="#18181b" i] > p:not([class*="bg-"]),
+.cheat-sheet-content [style*="#111827" i] > p:not([class*="bg-"]),
+.cheat-sheet-content [style*="#020617" i] > p:not([class*="bg-"]),
+.cheat-sheet-content [style*="rgb(15, 23, 42)" i] > p:not([class*="bg-"]),
+.cheat-sheet-content [style*="rgb(30, 41, 59)" i] > p:not([class*="bg-"]) {
+  color: #cbd5e1 !important;
+}
+
+.cheat-sheet-content .bg-dark > p:not([class*="bg-"]) code,
+.cheat-sheet-content .text-white > p:not([class*="bg-"]) code,
+.cheat-sheet-content [style*="#0f172a" i] > p:not([class*="bg-"]) code,
+.cheat-sheet-content [style*="#1e293b" i] > p:not([class*="bg-"]) code,
+.cheat-sheet-content [style*="rgb(15, 23, 42)" i] > p:not([class*="bg-"]) code,
+.cheat-sheet-content [style*="rgb(30, 41, 59)" i] > p:not([class*="bg-"]) code {
+  color: #f8fafc !important;
+}
+
 [data-theme='dark'] .cheat-sheet-content,
 [data-theme='dark'] .cheat-sheet-content * {
   color: var(--text-primary) !important;
@@ -946,10 +994,90 @@ footer .form-control::placeholder {
   border-color: rgba(250, 204, 21, 0.35) !important;
 }
 
-[data-theme='dark'] .cheat-sheet-content .bg-success-subtle {
-  background-color: rgba(16, 185, 129, 0.18) !important;
-  color: #6ee7b7 !important;
-  border-color: rgba(16, 185, 129, 0.35) !important;
+/* Override light green correct-answer highlights & subtle success badges */
+[data-theme='dark'] .cheat-sheet-content .bg-success-subtle,
+[data-theme='dark'] .cheat-sheet-content .table-success,
+[data-theme='dark'] .cheat-sheet-content .table-success > th,
+[data-theme='dark'] .cheat-sheet-content .table-success > td,
+[data-theme='dark'] .cheat-sheet-content .list-group-item-success,
+[data-theme='dark'] .cheat-sheet-content .correct,
+[data-theme='dark'] .cheat-sheet-content .is-correct,
+[data-theme='dark'] .cheat-sheet-content .mcq-correct,
+[data-theme='dark'] .cheat-sheet-content .opt-correct,
+[data-theme='dark'] .cheat-sheet-content .option-correct,
+[data-theme='dark'] .cheat-sheet-content .answer-correct,
+[data-theme='dark'] .cheat-sheet-content .quiz-correct,
+[data-theme='dark'] .cheat-sheet-content .btn-correct,
+[data-theme='dark'] .cheat-sheet-content .selected-correct,
+[data-theme='dark'] .cheat-sheet-content [style*="#d4edda" i],
+[data-theme='dark'] .cheat-sheet-content [style*="#d1fae5" i],
+[data-theme='dark'] .cheat-sheet-content [style*="#dcfce7" i],
+[data-theme='dark'] .cheat-sheet-content [style*="#d1e7dd" i],
+[data-theme='dark'] .cheat-sheet-content [style*="#e8f5e9" i],
+[data-theme='dark'] .cheat-sheet-content [style*="#ecfdf5" i],
+[data-theme='dark'] .cheat-sheet-content [style*="#bbf7d0" i],
+[data-theme='dark'] .cheat-sheet-content [style*="#a7f3d0" i],
+[data-theme='dark'] .cheat-sheet-content [style*="#c8e6c9" i],
+[data-theme='dark'] .cheat-sheet-content [style*="#e6f4ea" i],
+[data-theme='dark'] .cheat-sheet-content [style*="#f0fdf4" i],
+[data-theme='dark'] .cheat-sheet-content [style*="#c6f6d5" i],
+[data-theme='dark'] .cheat-sheet-content [style*="#dff0d8" i],
+[data-theme='dark'] .cheat-sheet-content [style*="#dcffe4" i],
+[data-theme='dark'] .cheat-sheet-content [style*="#e6ffed" i],
+[data-theme='dark'] .cheat-sheet-content [style*="#e9f7ef" i],
+[data-theme='dark'] .cheat-sheet-content [style*="#eafaf1" i],
+[data-theme='dark'] .cheat-sheet-content [style*="#d5f5e3" i],
+[data-theme='dark'] .cheat-sheet-content [style*="#d4efdf" i],
+[data-theme='dark'] .cheat-sheet-content [style*="#d8f3dc" i],
+[data-theme='dark'] .cheat-sheet-content [style*="#e2f5ea" i],
+[data-theme='dark'] .cheat-sheet-content [style*="#ddf4e4" i],
+[data-theme='dark'] .cheat-sheet-content [style*="rgb(212, 237, 218)" i],
+[data-theme='dark'] .cheat-sheet-content [style*="rgb(209, 250, 229)" i],
+[data-theme='dark'] .cheat-sheet-content [style*="rgb(220, 252, 231)" i],
+[data-theme='dark'] .cheat-sheet-content [style*="rgb(209, 231, 221)" i],
+[data-theme='dark'] .cheat-sheet-content [style*="rgb(232, 245, 233)" i],
+[data-theme='dark'] .cheat-sheet-content [style*="rgb(236, 253, 245)" i],
+[data-theme='dark'] .cheat-sheet-content [style*="rgb(187, 247, 208)" i],
+[data-theme='dark'] .cheat-sheet-content [style*="rgb(167, 243, 208)" i],
+[data-theme='dark'] .cheat-sheet-content [style*="rgb(200, 230, 201)" i],
+[data-theme='dark'] .cheat-sheet-content [style*="rgb(230, 244, 234)" i],
+[data-theme='dark'] .cheat-sheet-content [style*="rgb(240, 253, 244)" i],
+[data-theme='dark'] .cheat-sheet-content [style*="rgb(198, 246, 213)" i],
+[data-theme='dark'] .cheat-sheet-content [style*="rgb(223, 240, 216)" i],
+[data-theme='dark'] .cheat-sheet-content [style*="rgb(220, 255, 228)" i],
+[data-theme='dark'] .cheat-sheet-content [style*="rgb(230, 255, 237)" i],
+[data-theme='dark'] .cheat-sheet-content [style*="rgb(233, 247, 239)" i],
+[data-theme='dark'] .cheat-sheet-content [style*="rgb(234, 250, 241)" i],
+[data-theme='dark'] .cheat-sheet-content [style*="rgb(213, 245, 227)" i],
+[data-theme='dark'] .cheat-sheet-content [style*="rgb(212, 239, 223)" i],
+[data-theme='dark'] .cheat-sheet-content [style*="rgb(216, 243, 220)" i] {
+  --bs-table-bg: rgba(34, 197, 94, 0.22) !important;
+  background: rgba(34, 197, 94, 0.22) !important;
+  background-color: rgba(34, 197, 94, 0.22) !important;
+  box-shadow: none !important;
+  color: #bbf7d0 !important;
+  border-color: rgba(34, 197, 94, 0.55) !important;
+}
+
+[data-theme='dark'] .cheat-sheet-content .bg-success-subtle *,
+[data-theme='dark'] .cheat-sheet-content .correct *,
+[data-theme='dark'] .cheat-sheet-content .is-correct *,
+[data-theme='dark'] .cheat-sheet-content .mcq-correct *,
+[data-theme='dark'] .cheat-sheet-content .opt-correct *,
+[data-theme='dark'] .cheat-sheet-content .option-correct *,
+[data-theme='dark'] .cheat-sheet-content .answer-correct *,
+[data-theme='dark'] .cheat-sheet-content .quiz-correct *,
+[data-theme='dark'] .cheat-sheet-content .btn-correct *,
+[data-theme='dark'] .cheat-sheet-content .selected-correct *,
+[data-theme='dark'] .cheat-sheet-content [style*="#d4edda" i] *,
+[data-theme='dark'] .cheat-sheet-content [style*="#d1fae5" i] *,
+[data-theme='dark'] .cheat-sheet-content [style*="#dcfce7" i] *,
+[data-theme='dark'] .cheat-sheet-content [style*="#d1e7dd" i] *,
+[data-theme='dark'] .cheat-sheet-content [style*="rgb(212, 237, 218)" i] *,
+[data-theme='dark'] .cheat-sheet-content [style*="rgb(209, 250, 229)" i] *,
+[data-theme='dark'] .cheat-sheet-content [style*="rgb(220, 252, 231)" i] *,
+[data-theme='dark'] .cheat-sheet-content [style*="rgb(209, 231, 221)" i] * {
+  color: #bbf7d0 !important;
 }
 
 [data-theme='dark'] .cheat-sheet-content .bg-info-subtle {
