@@ -71,7 +71,7 @@ const Footer = () => {
             <div className="d-flex gap-3 justify-content-center justify-content-md-end small">
               <a href="#" className="text-secondary text-decoration-none">Privacy Policy</a>
               <a href="#" className="text-secondary text-decoration-none">Terms of Service</a>
-              <a href="#" className="text-secondary text-decoration-none">Cookie Settings</a>
+              <a href="#" className="text-secondary text-decoration-none">Cookie</a>
             </div>
           </div>
         </div>
